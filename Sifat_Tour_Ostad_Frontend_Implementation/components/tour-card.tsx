@@ -1,0 +1,4 @@
+import Link from 'next/link';
+import { Tour } from '@/lib/types';
+
+export function TourCard({ tour }: { tour: Tour }) { const departure = tour.departures[0]; return <article className="tour-card"><div className="tour-image" style={{ backgroundImage: `url(${tour.coverImage.url})` }}><span className="tour-chip">{tour.tag}</span><button className="heart" type="button" aria-label={`Save ${tour.title}`}><span aria-hidden="true">♡</span></button></div><div className="tour-body"><h3>{tour.title}</h3><p>{tour.description}</p><div className="tour-meta"><span>{tour.destination} · {tour.durationDays} days</span><strong>৳ {tour.startingPrice.amount.toLocaleString()}</strong></div><div className="tour-footer"><span className={`availability ${departure.availability}`}>{departure.seatsLeft} seats left</span><Link className="text-link" href={`/tours/${tour.slug}`}>See the story ↗</Link></div></div></article>; }
