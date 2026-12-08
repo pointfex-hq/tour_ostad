@@ -1,8 +1,8 @@
 # Tour Ostad - UI/UX and Backend Handoff
 
-Version: 1.1 — implementation cross-check: 09 December 2026
-Frontend owner: Sifat
-Project: Tour Ostad, Bangladesh tour booking and management platform
+Version: 1.3 — implementation cross-check: 09 December 2026  
+Frontend owner: Sifat  
+Project: Tour Ostad, Bangladesh tour booking and management platform  
 Stack: React 19, Next.js App Router, Node.js LTS, MongoDB, Cloudinary, SSLCommerz
 
 This document connects the accepted UI/UX direction and Sifat's current Next.js implementation with the backend contract needed for the main project. The approved SRS remains the source of truth for business rules. Items marked TBD require PM/client confirmation.
@@ -35,7 +35,7 @@ The current visual prototype is in UI UX design/. It is a buildless HTML/CSS/Jav
 - UI: generous whitespace, rounded cards, soft shadows, image-led discovery, friendly travel language.
 - Currency: BDT with thousands separators.
 - Timezone: Asia/Dhaka.
-- Languages: English first, Bengali-ready via message catalogs.
+- Languages: English and Bengali are supported in the current frontend through `components/language-provider.tsx`; final CMS/backend copy remains a shared responsibility.
 - Responsive target: 360px mobile through desktop.
 
 ### UI views and backend dependencies
@@ -714,9 +714,11 @@ This table maps the Master Plan assignments to this handoff and to the current p
 
 ### Frontend implementation assignments
 
+> Status note: this original traceability table preserves the Master Plan's implementation sequence. For the current file-by-file state after the latest UI QA pass, use section 23 below; its status/evidence rows are authoritative.
+
 | Master Plan task | Handoff location | Current prototype status |
 |---|---|---|
-| SF-01 Next.js app setup | Production Next.js structure; backend build order | Not implemented: prototype is buildless HTML/CSS/JS |
+| SF-01 Next.js app setup | `Sifat_Tour_Ostad_Frontend_Implementation/app/`, `components/`, `lib/`, `package.json`, `.nvmrc`, and build output | Implemented locally: Next.js App Router baseline exists; preserve it during backend merge |
 | SF-02 API client wrapper | API conventions; frontend integration rules; apiFetch example | Not implemented: must be built in the main Next.js app |
 | SF-03 Auth store/protected routes | Auth API; security rules; route structure | Partial: login/account views exist; real store, guards, session refresh, and 404 remain |
 | SF-04 Registration | Auth API and registration field contract | Partial: registration view exists; real validation and duplicate errors remain |
@@ -760,12 +762,12 @@ This table maps the Master Plan assignments to this handoff and to the current p
 
 ## 22. What you can use now and what you must build next
 
-You can use `Sifat_Tour_Ostad_Frontend_Implementation/` as the current frontend baseline. The original `UI UX design/` buildless prototype remains the visual reference, while the implementation folder contains the Next.js App Router routes, shared CSS, mock data, API boundary, booking/payment screens, admin/staff screens, responsive fixes, and automated checks.
+You can use `Sifat_Tour_Ostad_Frontend_Implementation/` as the current frontend baseline. The original `UI UX design/` buildless prototype remains the visual reference, while the implementation folder contains the Next.js App Router routes, shared CSS, mock data, API boundary, booking/payment screens, admin/staff screens, responsive fixes, Bengali localization, shared dropdown controls, and automated checks.
 
 Before calling the frontend complete, the main Next.js project still needs:
 
-1. The production route structure and shared design system.
-2. The API client, auth store, protected routes, 404 page, and real session handling.
+1. The existing production route structure and shared design system must be preserved during backend merge.
+2. Connect the API client, auth store, protected routes, 404 page, and real session handling.
 3. Real catalog, package detail, departure picker, live availability, and loading/empty states.
 4. A full multi-step booking flow with server seat holds, countdown expiry, coupon reconciliation, and success page.
 5. Payment method, SSLCommerz return, manual TrxID, payment status, retry, receipt, invoice, cancellation, and refund screens.
@@ -777,7 +779,7 @@ Therefore, the answer is: the assigned tasks are all represented in the task pla
 
 ## 23. Current implementation audit — 09 December 2026
 
-This is the authoritative cross-check between `Sifat_Tour_Ostad_Task_Plan.md`, `Sifat_Implementation_Checklist.md`, and the current implementation folder.
+This is the authoritative cross-check between `Sifat_Tour_Ostad_Task_Plan.md`, `Sifat_Implementation_Checklist.md`, and the current implementation folder. The latest UI QA pass also verified that no native `<select>` remains under `app/` or `components/`; all dropdowns use the shared hero-style control.
 
 Status meanings:
 
@@ -790,7 +792,7 @@ Status meanings:
 
 | Task | Current evidence | Status | Backend developer action |
 |---|---|---|---|
-| SF-01 app setup | `app/`, `components/`, `lib/`, `middleware.ts`, `package.json`, `.nvmrc` | Implemented | Preserve the App Router routes and Node 22 requirement. |
+| SF-01 app setup | `app/`, `components/`, `lib/`, `middleware.ts`, `package.json`, `.nvmrc`, successful production build | Implemented | Preserve the App Router routes and Node 22 requirement. |
 | SF-02 API wrapper | `lib/api-client.ts`, `docs/Frontend_Backend_Integration.md` | Contract-ready | Implement all missing methods behind the existing `/api/v1` boundary and response envelope. |
 | SF-03 auth store/protected routes | `middleware.ts`, auth routes, `app/not-found.tsx` | Backend/staging required | Provide HTTP-only session behavior, refresh/expiry handling, role checks, and real redirects. |
 | SF-04 registration | `app/auth/register/page.tsx` | Contract-ready | Add server validation, duplicate email/mobile errors, verification-token response, and real API call. |
@@ -802,7 +804,7 @@ Status meanings:
 | Task | Current evidence | Status | Backend developer action |
 |---|---|---|---|
 | SF-07 listing | `app/catalog/page.tsx`, `components/tour-card.tsx`, mock tours | Implemented | Return published packages, pagination metadata, availability, and image alt text. |
-| SF-08 filters/search | catalog filter UI and package query contract | Contract-ready | Implement destination, budget, duration, date, difficulty, sort, pagination, and empty-result responses. |
+| SF-08 filters/search | catalog filter UI, `components/styled-dropdown.tsx`, and package query contract | Contract-ready | Implement destination, budget, duration, date, difficulty, sort, pagination, and empty-result responses. Preserve `type`, `duration`, and `sort` names. |
 | SF-09 detail | `app/tours/[slug]/page.tsx` | Implemented | Supply complete gallery, itinerary, FAQs, terms, reviews, departures, and live prices. |
 | SF-10 departure picker | `components/booking-flow.tsx`, availability contract | Contract-ready | Add selectable published departures, live seats, adult/child/infant tiers, and sold-out protection. |
 
@@ -810,11 +812,11 @@ Status meanings:
 
 | Task | Current evidence | Status | Backend developer action |
 |---|---|---|---|
-| SF-11 step 1 | `components/booking-flow.tsx` | Contract-ready | Replace demo contact values with validated participant/contact forms and call atomic holds. |
+| SF-11 step 1 | `components/booking-flow.tsx`, shared `StyledDropdown` participant controls | Contract-ready | Replace demo contact values with validated participant/contact forms and call atomic holds. |
 | SF-12 step 2 | booking review state and price breakdown | Contract-ready | Add coupon validation, server-total reconciliation, and tamper rejection. |
 | SF-13 hold expiry | hold response contract and checkout route | Backend/staging required | Return `expiresAt`; frontend must count down and redirect after authoritative expiry. |
 | SF-14 success/payment CTA | `app/checkout/[bookingId]/page.tsx` | Contract-ready | Return booking reference, server summary, and valid payment/instruction links. |
-| SF-15 payment methods | checkout and payment routes | Contract-ready | Return configured manual methods only when enabled; keep amount server-authoritative. |
+| SF-15 payment methods | checkout/payment routes and shared `StyledDropdown` method control | Contract-ready | Return configured manual methods only when enabled; keep amount server-authoritative. |
 | SF-16 manual TrxID | `app/payment/[paymentId]/page.tsx` | Contract-ready | Enforce unique TrxID, sender number, amount, optional proof, and duplicate errors. |
 | SF-17 payment status | payment route and state contract | Contract-ready | Return all six statuses, rejection reason, retry eligibility, and latest attempt. |
 | SF-18 receipt/invoice | receipt/invoice API contract | Backend/staging required | Generate verified receipt/PDF and invoice only after authoritative payment state. |
@@ -836,9 +838,9 @@ Status meanings:
 
 | Task | Current evidence | Status | Next action |
 |---|---|---|---|
-| SF-26 UX polish | shared loading/error/status classes, safe API error boundary, empty-state patterns | Contract-ready | Add complete loading/empty/error states to every live async route after API integration. |
-| SF-27 responsive pass | responsive CSS, mobile menu, mobile dropdown fixes, auth form fixes | Contract-ready | Run real browser/device checks at 360, 390, 768, 1024, and desktop on every customer route. |
-| SF-28 bug fixes | `tests/smoke-test.mjs`, build/typecheck history | Documentation/test-owned | Execute integration regression after backend merge and log defects in the Master Plan. |
+| SF-26 UX polish | shared loading/error/status classes, safe API error boundary, empty-state patterns, translated controls | Contract-ready | Add complete loading/empty/error states to every live async route after API integration. |
+| SF-27 responsive pass | responsive CSS, mobile menu, mobile dropdown fixes, auth form fixes, Bengali typography parity | Contract-ready | Run real browser/device checks at 360, 390, 768, 1024, and desktop on every customer route. |
+| SF-28 bug fixes | `tests/smoke-test.mjs`, `npm run typecheck`, `npm test`, `npm run build` | Documentation/test-owned | Execute integration regression after backend merge and log defects in the Master Plan. |
 | SF-29 guide handover | this handoff, UI review PDF, screenshots, sequence, and payment notes | Documentation/test-owned | Abonty owns final guide writing; Sifat supplies approved screenshots and notes. |
 | OT-08 | booking test mapping and E2E flow | Backend/staging required | Execute race, expiry, coupon, guest, manual payment, and full booking flows on staging. |
 | OT-27 | env/callback/IPN rules in this handoff | Documentation/test-owned | Sakib/Sifat/backend confirm sandbox credentials and registered callbacks; never commit secrets. |
@@ -878,3 +880,74 @@ Backend developers should merge and verify in this order:
 - Guest lookup is rate-limited and cannot reveal data for the wrong email.
 - Responsive checks pass from 360px through desktop.
 - TC-BKG-001 through TC-BKG-018, TC-PAY-029, and E2E-01/E2E-02/E2E-04/E2E-07 are recorded in the workbook with evidence.
+
+## 25. Latest UI QA delta — 09 December 2026
+
+The following frontend changes are now part of the merge baseline:
+
+- `components/styled-dropdown.tsx` is the single dropdown implementation for hero search, catalog filters, booking participant counts, contact topic, and payment method.
+- Dropdowns support outside-click and Escape dismissal, selected-state checkmarks, listbox semantics, keyboard-focus styling, hidden named form values, and translated labels/options.
+- `app/catalog/page.tsx` no longer uses native selects. Backend query names remain `q`, `type`, `duration`, and `sort`.
+- `app/contact/page.tsx` uses the `topic` field; `app/payment/[paymentId]/page.tsx` uses the payment `method` field; booking participant controls remain `adult`, `child`, and `infant` values.
+- Bengali copy was expanded for shared navigation, catalog filters, contact, payment, booking flow, and tour cards. `Noto Sans Bengali` is loaded in `app/globals.css` with matching dark text color and heading/control weights.
+- Static checks passed from the implementation folder: `npm run typecheck`, `npm test`, and `npm run build`.
+- Browser/device click-through remains a staging/release task because browser access was unavailable during this local QA pass.
+- Admin routes are now wired to frontend pages: `/admin/bookings`, `/admin/tours`, `/admin/participants`, `/admin/cms`, `/admin/staff`, `/admin/reports`, and `/admin/settings`.
+- Staff workflows are now wired to `/staff/manifest`, `/staff/checkpoints`, and `/staff/incidents`; their current actions are demo-safe until role-protected APIs are connected.
+- Staff checkpoint records are shared with the admin Tour Status Monitor through the browser demo store. Production replacement must expose checkpoint status updates atomically and preserve `id`, `tourId/departureId`, `title`, `location`, `scheduledTime`, `status`, and `updatedAt`.
+
+## 26. Latest frontend add-ons — backend action list
+
+### Admin package and media creation
+
+The new `/admin/tours` form is the frontend contract for creating a package/tour. It captures `title`, `destination`, `durationDays`, `startingPrice`, `adultPrice`, `childPrice`, `departureDate`, `capacity`, optional `coverImageUrl`, optional `galleryImages`, and `description`. Connect submission to `POST /api/v1/admin/packages` and return the created package plus departure identifiers in the shared success envelope.
+
+Server requirements:
+
+- Require an authenticated admin role for create/update/publish actions.
+- Validate positive numeric pricing and capacity, valid ISO date values, and supported image URLs/assets.
+- Keep adult/child prices and availability server-authoritative; never trust browser totals.
+- Use the approved Cloudinary signed-upload workflow for image files and persist only validated asset URLs/public IDs.
+- Return field-level errors through the existing error envelope so the form can show useful validation feedback.
+
+### Staff checkpoint workflow and admin monitoring
+
+The staff workflow is implemented at `/staff/checkpoints`; the admin read-only monitor is embedded in `/admin/tours`. The frontend demo currently shares records through `localStorage` so the workflow can be reviewed locally. This is not a production persistence mechanism.
+
+Canonical record fields:
+
+```ts
+type Checkpoint = {
+  id: string;
+  tourId: string;
+  departureId?: string;
+  title: string;
+  location: string;
+  scheduledTime: string;
+  status: "upcoming" | "in_progress" | "done";
+  updatedAt: string;
+  updatedBy?: string;
+};
+```
+
+Required behavior:
+
+- Staff can list checkpoints, create a checkpoint, mark it in progress/done, and reopen it after a correction.
+- Staff can update only departures assigned to that staff member.
+- Every mutation records the authenticated actor and an ISO timestamp.
+- Admin can select a departure by readable tour title and inspect completion count, progress, status, location, schedule, and latest update.
+- Admin monitoring is read-only from the UI; server authorization must still enforce the admin role.
+- Status transitions must be atomic and return the updated checkpoint so the frontend can refresh without stale state.
+
+Production endpoints:
+
+| Consumer | Endpoint | Purpose |
+|---|---|---|
+| Staff | `GET/PATCH /api/v1/departures/:departureId/checkpoints` | List and update assigned departure checkpoints; use `POST` for create if separated by the backend. |
+| Admin | `GET /api/v1/admin/departures/:departureId/checkpoints` | Read-only monitoring data for the selected departure. |
+| Staff | `GET/PATCH /api/v1/staff/manifests/:departureId` | Read and update participant arrival/check-in state. |
+| Staff | `POST /api/v1/incidents` | Create a departure incident with severity, description, and optional media. |
+
+### Release verification state
+
+The current frontend baseline passes `npm run typecheck`, `npm test`, and `npm run build`; the smoke test verifies 34 required files/contracts and the build includes all admin/staff routes. The UI has no native selects under `app/` or `components/`. Chrome hover/click and device-width verification remain required after backend merge because browser access was unavailable in this local pass.

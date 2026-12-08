@@ -2,6 +2,8 @@
 
 This checklist is tied to `Sifat_Tour_Ostad_Task_Plan.md` and the Master Plan. A checked item means the frontend/documentation deliverable exists in this folder. A partial item means the UI contract is ready but requires the backend or staging environment before it can be fully verified.
 
+Latest local UI QA: 09 December 2026. All app/component dropdowns now use `components/styled-dropdown.tsx`; Bengali translations and Bengali font parity were expanded; admin navigation and staff workflow routes are now implemented; checkpoint status cards and Add Checkpoint spacing were stabilized; `npm run typecheck`, `npm test`, and `npm run build` pass. Browser/device verification remains open because the browser host was unavailable during this pass.
+
 ## Foundation and authentication
 
 - [x] SF-01 - Next.js project structure, scripts, route groups, shared assets, and environment-ready package created.
@@ -16,7 +18,7 @@ Additional auth protection routes are present in app/auth/verify, app/auth/reset
 ## Public catalog and discovery
 
 - [x] SF-07 - Responsive catalog page, tour cards, price, image, duration, and availability badge created.
-- [~] SF-08 - Search/filter/sort UI created; server query wiring and all filter behavior await API integration.
+- [~] SF-08 - Search/filter/sort UI created with shared hero-style dropdown controls; server query wiring and actual filtering behavior await API integration.
 - [x] SF-09 - Tour detail route with gallery, itinerary, inclusions, exclusions, and booking entry point created.
 - [~] SF-10 - Departure data model and live availability contract created; production picker requires backend availability.
 
@@ -48,9 +50,14 @@ Additional auth protection routes are present in app/auth/verify, app/auth/reset
 ## UX, responsive work, and stabilization
 
 - [x] SF-26 - Shared loading/error/success/status patterns and safe error rules documented.
-- [x] SF-27 - Responsive CSS for mobile, tablet, and desktop created.
+- [x] SF-27 - Responsive CSS for mobile, tablet, and desktop created, including mobile dropdown, navigation, hero, and auth-form collision fixes.
 - [~] SF-28 - Smoke-test scripts and acceptance checklist created; integration bug pass starts after backend merge.
 - [x] SF-29 - Backend handoff documentation, route map, API contracts, and screenshot-ready visual baseline created.
+- [x] Admin/staff frontend surface - Admin navigation routes, tables, CMS/settings/report views, staff manifest, checkpoint, and incident workflows created with backend endpoint handoff notes.
+- [x] Staff checkpoint monitoring - Staff can add and complete journey checkpoints; admin can select a tour and monitor checkpoint progress in the Tours and departures view.
+- [x] Admin package creation surface - Admin can open the Tours creation flow and enter package, pricing, departure, capacity, cover-image, gallery-image, and description data; backend persistence is handed off through `POST /api/v1/admin/packages`.
+- [x] Admin tour status monitoring - Admin can select a human-readable tour/departure and review checkpoint totals, progress, statuses, locations, scheduled times, and latest updates.
+- [x] Checkpoint UI stabilization - Staff/admin checkpoint cards use consistent status/action sizing and the Add Checkpoint action is separated from the scheduled-time field on mobile and desktop.
 
 ## Additional responsibilities
 
@@ -73,3 +80,13 @@ Additional auth protection routes are present in app/auth/verify, app/auth/reset
 - [ ] Complete browser/device responsive pass from 360px through desktop.
 - [ ] Record all test results and defects in the Master Plan workbook.
 - [ ] Re-run this checklist after backend merge and mark the partial items complete only after evidence exists.
+
+## Latest backend handoff checklist — 09 December 2026
+
+- [ ] Replace the admin package form's demo confirmation with `POST /api/v1/admin/packages`; validate numeric prices/capacity, dates, admin authorization, and media ownership on the server.
+- [ ] Implement the approved Cloudinary signed-upload flow for cover and gallery images; do not expose credentials in the frontend.
+- [ ] Replace `tour-ostad-checkpoints` browser persistence with authenticated checkpoint API calls.
+- [ ] Enforce staff assignment checks for checkpoint create/update and record `updatedBy` plus ISO `updatedAt`.
+- [ ] Provide admin read-only checkpoint monitoring by `departureId`, including `upcoming`, `in_progress`, and `done` statuses.
+- [ ] Connect manifest, incident, booking, CMS, staff, reports, and settings actions to the routes in `Frontend_Backend_Integration.md`.
+- [ ] Run browser/device verification after the backend merge; the current local pass could not access Chrome.
