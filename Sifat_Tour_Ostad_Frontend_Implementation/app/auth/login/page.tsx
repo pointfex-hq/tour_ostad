@@ -1,0 +1,4 @@
+'use client';
+import Link from 'next/link';
+import { FormEvent, useState } from 'react';
+export default function LoginPage() { const [error, setError] = useState(''); function submit(e: FormEvent) { e.preventDefault(); setError('Demo mode: connect this form to POST /api/v1/auth/login.'); } return <section className="page-shell"><form className="account-card" onSubmit={submit}><div className="eyebrow">Welcome back</div><h1>Good to see you.</h1><p>Sign in to keep your bookings and saved stories close.</p><label className="form-field"><span>Email address</span><input required type="email" /></label><label className="form-field"><span>Password</span><input required type="password" /></label>{error && <p className="form-error">{error}</p>}<button className="primary-button full" type="submit">Sign in to Tour Ostad</button><p>New here? <Link className="text-link" href="/auth/register">Create an account</Link></p></form></section>; }
