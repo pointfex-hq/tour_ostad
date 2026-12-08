@@ -1,8 +1,8 @@
 # Tour Ostad - UI/UX and Backend Handoff
 
-Version: 1.1 — implementation cross-check: 09 December 2026  
-Frontend owner: Sifat  
-Project: Tour Ostad, Bangladesh tour booking and management platform  
+Version: 1.1 — implementation cross-check: 09 December 2026
+Frontend owner: Sifat
+Project: Tour Ostad, Bangladesh tour booking and management platform
 Stack: React 19, Next.js App Router, Node.js LTS, MongoDB, Cloudinary, SSLCommerz
 
 This document connects the accepted UI/UX direction and Sifat's current Next.js implementation with the backend contract needed for the main project. The approved SRS remains the source of truth for business rules. Items marked TBD require PM/client confirmation.
