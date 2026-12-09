@@ -1,0 +1,28 @@
+# CODEOWNERS — Tour Ostad (extends OT-01 workflow)
+# Reviewers are auto-requested on PRs touching these paths.
+# NOTE: patterns are gitignore-style (*, **, ? only). Later lines win.
+# Sakib (PM): fill in @usernames for Mostofa / Abonty / yourself where TBD.
+
+# --- Backend API + server libraries — Rahid (@fhrahid) ---
+# Correct the username if it differs from the commit author name.
+/Sifat_Tour_Ostad_Frontend_Implementation/app/api/ @fhrahid
+/Sifat_Tour_Ostad_Frontend_Implementation/lib/server/ @fhrahid
+/Sifat_Tour_Ostad_Frontend_Implementation/.env.example @fhrahid
+
+# --- Customer frontend — Sifat (@scoobydoosifat, from repo history) ---
+/Sifat_Tour_Ostad_Frontend_Implementation/app/ @scoobydoosifat
+/Sifat_Tour_Ostad_Frontend_Implementation/components/ @scoobydoosifat
+/Sifat_Tour_Ostad_Frontend_Implementation/lib/api-client.ts @scoobydoosifat
+/Sifat_Tour_Ostad_Frontend_Implementation/lib/mock-data.ts @scoobydoosifat
+/Sifat_Tour_Ostad_Frontend_Implementation/middleware.ts @scoobydoosifat
+
+# --- Admin/staff screens — Abonty (uncomment + add username once known) ---
+# Screens stay with Abonty; any API routes under admin/staff remain Rahid's
+# via the app/api/ rule above (API lives under app/api/, not app/admin/).
+# /Sifat_Tour_Ostad_Frontend_Implementation/app/admin/ @abonty-username
+# /Sifat_Tour_Ostad_Frontend_Implementation/app/staff/ @abonty-username
+
+# --- Shared roots — joint review ---
+/CONTRIBUTING.md @fhrahid
+/Sifat_Tour_Ostad_Frontend_Implementation/package.json @fhrahid @scoobydoosifat
+/Sifat_Tour_Ostad_Frontend_Implementation/tests/ @fhrahid @scoobydoosifat
