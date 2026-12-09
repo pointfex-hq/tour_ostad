@@ -1,0 +1,8 @@
+.tour-card{position:relative;display:flex;flex-direction:column}
+.tour-card .tour-body{flex:1;display:flex;flex-direction:column}
+.card-target:after{content:'';position:absolute;inset:0;z-index:1}
+.tour-card .heart,.tour-footer a{position:relative;z-index:2}
+.tour-card .heart{position:absolute;inset:12px 12px auto auto}
+.tour-card .tour-chip{inset:auto auto 12px 12px}
+.tour-card .tour-footer{margin-top:auto;display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+#booking{scroll-margin-top:6rem}
