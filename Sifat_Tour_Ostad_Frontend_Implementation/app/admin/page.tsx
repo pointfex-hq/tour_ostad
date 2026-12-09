@@ -1,3 +1,38 @@
+'use client';
+import {StyledDropdown} from '@/components/styled-dropdown';
+import './analytics.css';
 import Link from 'next/link';
-import { AdminShell } from '@/components/admin-shell';
-export default function AdminPage() { return <AdminShell title="Good morning, Sifat." subtitle="Here is the shape of Tour Ostad today."><div className="metric-grid"><div className="metric"><span>Bookings this month</span><strong>128</strong><small>↗ 18% vs last month</small></div><div className="metric"><span>Revenue</span><strong>৳ 8.4L</strong><small>↗ 12.4% vs last month</small></div><div className="metric"><span>Upcoming departures</span><strong>12</strong><small className="status warn">3 need attention</small></div><div className="metric"><span>Open incidents</span><strong>04</strong><small className="status red">2 high priority</small></div></div><div className="dash-grid"><div className="panel"><h3>Booking rhythm</h3><div className="bar-chart">{[43,65,56,82,74,93,60].map((height, i) => <div className="bar" style={{ height: `${height}%` }} key={i} />)}</div></div><div className="panel"><h3>Needs your eye</h3><div className="departure-row"><b>3 payment reviews</b><span className="status warn">Review</span></div><div className="departure-row"><b>Sajek · 18 Dec</b><span className="status">Good</span></div><div className="departure-row"><b>Incident #104</b><span className="status red">Open</span></div><Link className="text-link admin-inline-link" href="/admin/bookings">Open booking queue →</Link></div></div><div className="panel"><h3>Upcoming departures</h3><div className="departure-row"><b>Sajek, Slow and High</b><span className="status">On track</span></div><div className="departure-row"><b>Saint Martin Blue</b><span className="status warn">Filling</span></div><div className="departure-row"><b>Sylhet Tea Trails</b><span className="status">On track</span></div><Link className="text-link admin-inline-link" href="/admin/tours">Manage departures →</Link></div></AdminShell>; }
+import {useEffect,useState} from 'react';
+import {AdminShell} from '@/components/admin-shell';
+import {apiFetch} from '@/lib/api-client';
+
+type Summary = {
+ bookings:number; revenue:number; openIncidents:number; trends?:Record<string,number>; paymentReviews:number;
+ series:{label:string;count:number}[];
+ departures:{id:string;title:string;image:string;date:string;travellers:number;status:string}[];
+};
+export default function AdminPage(){
+ const [months,setMonths]=useState('3');
+ const [summary,setSummary]=useState<Summary|null>(null);
+ const [error,setError]=useState(false);
+ useEffect(()=>{
+   let active=true;
+   setSummary(null);setError(false);
+   apiFetch<Summary>('/admin/dashboard?months='+months).then(data=>{
+     if(!Array.isArray(data.series)||!Array.isArray(data.departures)) throw Error();
+     if(active)setSummary(data);
+   }).catch(()=>{if(active)setError(true)});
+   return ()=>{active=false};
+ },[months]);
+ const series=summary?.series || [];
+ const max=Math.max(1,...series.map(point=>point.count));
+ const points=series.map((point,i)=>[15+270*i/Math.max(1,series.length-1),95-80*point.count/max]);
+ return <AdminShell title="Operations overview" subtitle="Bookings, revenue and departures">
+ <div className="analytics-range"><StyledDropdown label="Reporting period (months)" name="months" options={['1','3','6','12']} value={months} onChange={setMonths}/></div>
+ {error && <p role="status">Analytics are currently unavailable.</p>}
+ <div className="metric-grid">{Object.entries({'Bookings':summary?.bookings,'Revenue (BDT)':summary?.revenue,'Departures':summary?.departures.length,'Open incidents':summary?.openIncidents}).map(([label,value],i)=><div className="metric" key={label}><span><i aria-hidden="true">{['▤','৳','◷','⚑'][i]}</i> {label}</span><strong>{value?.toLocaleString() ?? '—'}</strong>{summary?.trends?.[label] !== undefined && <small>{summary.trends[label]}% vs previous period</small>}</div>)}</div>
+ <div className="dash-grid"><section className="panel"><h2>Monthly bookings</h2>{series.length ? <><svg viewBox="0 0 300 110" role="img" aria-label="Booking trend"><polyline fill="none" stroke="var(--teal)" strokeWidth="3" points={points.map(p=>p.join(',')).join(' ')}/>{points.map(([x,y],i)=><circle key={i} cx={x} cy={y} r="4" fill="var(--teal)"><title>{series[i].label}: {series[i].count}</title></circle>)}</svg><p>{series.map(p=>p.label+' · '+p.count).join(' / ')}</p></>:<p>No booking figures available for this period.</p>}</section>
+ <section className="panel"><h2>Needs your attention</h2><Link href="/admin/bookings">Payment reviews {summary?.paymentReviews}</Link><p><Link href="/admin/tours">Review tour schedules</Link></p></section></div>
+ <section className="panel"><h2>Upcoming departures</h2>{summary?.departures.map(d=><div className="departure-row" key={d.id}><img width="60" height="48" alt="" src={d.image}/><span>{d.title} · {d.date}</span><span>{d.travellers} travellers · {d.status}</span></div>)}<Link href="/admin/tours">View all departures</Link></section>
+ </AdminShell>;
+}
