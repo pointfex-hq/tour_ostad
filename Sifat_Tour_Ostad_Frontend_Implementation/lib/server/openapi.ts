@@ -1,0 +1,202 @@
+// RH-04: OpenAPI 3.0 specification for the v1 API (SRS 6.2).
+// Rule: every new endpoint is added here in the same commit that builds it.
+// Served as JSON by app/api/v1/openapi/route.ts; importable by Swagger UI,
+// Postman (OT-15) and the frontend teams. Keep it in sync with the routes.
+
+export const OPENAPI_VERSION = '3.0.3';
+
+export function buildOpenApiSpec(): Record<string, unknown> {
+  return {
+    openapi: OPENAPI_VERSION,
+    info: {
+      title: 'Tour Ostad API',
+      version: '0.1.0',
+      description:
+        'Backend API routes of the single Next.js full-stack codebase (SRS 2.5). ' +
+        'All responses use the shared envelope (RH-03): success is { data, meta }, ' +
+        'failure is { error: { code, message, fields?, correlationId } }.',
+    },
+    servers: [{ url: '/api/v1', description: 'Versioned API base' }],
+    paths: {
+      '/health': {
+        get: {
+          tags: ['system'],
+          summary: 'Liveness check (RH-01)',
+          operationId: 'getHealth',
+          responses: {
+            '200': {
+              description: 'API layer is running.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: { $ref: '#/components/schemas/HealthData' },
+                      meta: { $ref: '#/components/schemas/Meta' },
+                    },
+                  },
+                },
+              },
+            },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/admin/activity': {
+        get: {
+          tags: ['admin'],
+          summary: 'Filterable audit activity feed (RH-26)',
+          operationId: 'listActivity',
+          description:
+            'Admin only. Until RH-08 lands, callers present `x-actor-role: admin` ' +
+            '(interim check); anything else receives 403 and zero record data.',
+          parameters: [
+            { name: 'actorId', in: 'query', schema: { type: 'string' } },
+            { name: 'action', in: 'query', schema: { type: 'string' } },
+            { name: 'targetType', in: 'query', schema: { type: 'string' } },
+            { name: 'targetId', in: 'query', schema: { type: 'string' } },
+            {
+              name: 'outcome',
+              in: 'query',
+              schema: { type: 'string', enum: ['success', 'failure'] },
+            },
+            { name: 'from', in: 'query', schema: { type: 'string', format: 'date-time' } },
+            { name: 'to', in: 'query', schema: { type: 'string', format: 'date-time' } },
+            { name: 'limit', in: 'query', schema: { type: 'integer', default: 25 } },
+            { name: 'offset', in: 'query', schema: { type: 'integer', default: 0 } },
+          ],
+          responses: {
+            '200': {
+              description: 'Newest-first page of audit events.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: {
+                        type: 'object',
+                        properties: {
+                          events: {
+                            type: 'array',
+                            items: { $ref: '#/components/schemas/AuditEvent' },
+                          },
+                          total: { type: 'integer' },
+                          limit: { type: 'integer' },
+                          offset: { type: 'integer' },
+                        },
+                      },
+                      meta: { $ref: '#/components/schemas/Meta' },
+                    },
+                  },
+                },
+              },
+            },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/openapi': {
+        get: {
+          tags: ['system'],
+          summary: 'This OpenAPI document (RH-04)',
+          operationId: 'getOpenApi',
+          responses: {
+            '200': { description: 'The OpenAPI 3.0 specification as JSON.' },
+          },
+        },
+      },
+    },
+    components: {
+      schemas: {
+        Meta: {
+          type: 'object',
+          properties: { correlationId: { type: 'string', format: 'uuid' } },
+        },
+        ApiError: {
+          type: 'object',
+          properties: {
+            error: {
+              type: 'object',
+              required: ['code', 'message', 'correlationId'],
+              properties: {
+                code: {
+                  type: 'string',
+                  enum: [
+                    'VALIDATION_ERROR',
+                    'UNAUTHORIZED',
+                    'FORBIDDEN',
+                    'NOT_FOUND',
+                    'CONFLICT',
+                    'RATE_LIMITED',
+                    'SERVICE_ERROR',
+                  ],
+                },
+                message: { type: 'string' },
+                fields: { type: 'object', additionalProperties: { type: 'string' } },
+                correlationId: { type: 'string' },
+              },
+            },
+          },
+        },
+        HealthData: {
+          type: 'object',
+          properties: {
+            status: { type: 'string', example: 'ok' },
+            service: { type: 'string', example: 'tour-ostad' },
+            version: { type: 'string', example: '0.1.0' },
+            env: { type: 'string', example: 'development' },
+            mongodb: { type: 'string', example: 'configured' },
+            time: { type: 'string', format: 'date-time' },
+          },
+        },
+        AuditEvent: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', format: 'uuid' },
+            occurredAt: { type: 'string', format: 'date-time' },
+            actorId: { type: 'string', nullable: true },
+            actorType: {
+              type: 'string',
+              enum: ['user', 'staff', 'system', 'guest', 'provider'],
+            },
+            actorRole: { type: 'string', nullable: true },
+            action: { type: 'string' },
+            targetType: { type: 'string' },
+            targetId: { type: 'string' },
+            outcome: { type: 'string', enum: ['success', 'failure'] },
+            reason: { type: 'string', nullable: true },
+            correlationId: { type: 'string', nullable: true },
+            detail: { type: 'object', nullable: true },
+          },
+        },
+      },
+      responses: {
+        ValidationError: {
+          description: 'Invalid input; fix the highlighted fields.',
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/ApiError' },
+            },
+          },
+        },
+        Forbidden: {
+          description: 'Authenticated but not permitted. No record data returned.',
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/ApiError' },
+            },
+          },
+        },
+        RateLimited: {
+          description: 'Threshold exceeded; retry after X-RateLimit-Reset.',
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/ApiError' },
+            },
+          },
+        },
+      },
+    },
+  };
+}
