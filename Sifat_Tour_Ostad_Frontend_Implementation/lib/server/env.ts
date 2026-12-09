@@ -10,10 +10,8 @@ export type AppEnv = {
   logLevel: 'debug' | 'info' | 'warn' | 'error';
 };
 
-function requiredInProduction(name: string, value: string | undefined): string | null {
-  if (process.env.NODE_ENV === 'production' && !value) {
-    throw new Error(`[RH-01] Missing required env var ${name} in production.`);
-  }
+function optional(name: string, value: string | undefined): string | null {
+  void name;
   return value ?? null;
 }
 
@@ -26,10 +24,10 @@ export function getEnv(): AppEnv {
     appName: 'tour-ostad',
     appVersion: process.env.APP_VERSION ?? '0.1.0',
     nodeEnv: process.env.NODE_ENV ?? 'development',
-    mongodbUri: requiredInProduction(
-      'MONGODB_URI',
-      process.env.MONGODB_URI,
-    ),
+    // Optional here on purpose: liveness (RH-01) must not fail just because
+    // the database is not configured yet. RH-02 enforces presence when it
+    // actually opens the MongoDB connection.
+    mongodbUri: optional('MONGODB_URI', process.env.MONGODB_URI),
     logLevel: ['debug', 'info', 'warn', 'error'].includes(level)
       ? (level as AppEnv['logLevel'])
       : 'info',

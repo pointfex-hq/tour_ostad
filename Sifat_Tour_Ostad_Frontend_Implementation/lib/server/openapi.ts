@@ -146,6 +146,7 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             service: { type: 'string', example: 'tour-ostad' },
             version: { type: 'string', example: '0.1.0' },
             env: { type: 'string', example: 'development' },
+            mongodb: { type: 'string', example: 'configured' },
             time: { type: 'string', format: 'date-time' },
           },
         },

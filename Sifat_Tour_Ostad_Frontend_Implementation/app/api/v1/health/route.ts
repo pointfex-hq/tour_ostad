@@ -26,6 +26,7 @@ export async function GET(request: Request) {
         service: env.appName,
         version: env.appVersion,
         env: env.nodeEnv,
+        mongodb: env.mongodbUri ? 'configured' : 'not-configured',
         time: new Date().toISOString(),
       },
       { correlationId: correlation },
