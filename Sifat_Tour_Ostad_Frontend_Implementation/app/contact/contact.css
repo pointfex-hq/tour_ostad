@@ -1,0 +1,5 @@
+.contact-layout{display:grid;grid-template-columns:1.2fr 1fr;gap:clamp(1rem,4vw,4rem);align-items:start}
+.contact-layout .account-card{width:100%;margin:0}.contact-layout form>button{margin-top:1.5rem}
+.contact-planner{background:#e9f6ef;padding:1.5rem;border-radius:24px}.contact-planner p{margin:1rem 0}
+.contact-photos{display:grid;grid-template-columns:2fr 1fr;gap:8px}.contact-photos img{width:100%;height:95px;object-fit:cover;border-radius:12px}.contact-photos img:first-child{grid-row:span 2;height:198px}
+@media(max-width:800px){.contact-layout{grid-template-columns:minmax(0,1fr)}}
