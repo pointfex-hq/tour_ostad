@@ -1,0 +1,5 @@
+.scene{display:grid;grid-template-columns:1fr minmax(0,28rem);align-items:center;gap:2rem;padding:clamp(2rem,6vw,6rem);background:linear-gradient(90deg,#103b34cc,transparent),url('/assets/sylhet-card.png') center/cover}
+.intro{color:white}.intro h1{font-size:clamp(2.8rem,6vw,6rem);line-height:1.05;color:inherit}.intro p{margin-top:1rem}
+.card{display:grid;gap:1rem;background:white;padding:clamp(1.3rem,3vw,3rem);border-radius:1.5rem;box-shadow:0 18px 48px #14392b30}
+.card label{display:grid;gap:.4rem;font-weight:650}.card input{width:100%;border:1px solid #91aaa0;border-radius:.65rem;padding:.75rem;font:inherit}.card input:focus-visible{outline:2px solid var(--teal)}.card input:user-invalid{border-color:#ae3535}.card button:disabled{opacity:.65}
+@media(max-width:700px){.scene{grid-template-columns:minmax(0,1fr);padding:1.25rem;gap:1.5rem}}
