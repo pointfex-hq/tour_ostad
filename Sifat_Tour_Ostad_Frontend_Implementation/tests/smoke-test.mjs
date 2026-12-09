@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const root = path.resolve(decodeURIComponent(new URL('..', import.meta.url).pathname));
+const testDir = decodeURIComponent(new URL('..', import.meta.url).pathname);
+// Windows file URLs look like /C:/path — strip the leading slash so
+// path.resolve does not produce C:\C:\... (no plan code: drive-by fix,
+// Sifat/Sakib please review).
+const root = path.resolve(testDir.replace(/^\/([A-Za-z]:)/, '$1'));
 const required = [
   'package.json', 'app/layout.tsx', 'app/page.tsx', 'app/catalog/page.tsx',
   'app/tours/[slug]/page.tsx', 'app/auth/login/page.tsx', 'app/auth/register/page.tsx',
