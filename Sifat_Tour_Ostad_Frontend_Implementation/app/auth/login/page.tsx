@@ -1,4 +1,39 @@
 'use client';
 import Link from 'next/link';
-import { FormEvent, useState } from 'react';
-export default function LoginPage() { const [error, setError] = useState(''); function submit(e: FormEvent) { e.preventDefault(); setError('Demo mode: connect this form to POST /api/v1/auth/login.'); } return <section className="page-shell"><form className="account-card" onSubmit={submit}><div className="eyebrow">Welcome back</div><h1>Good to see you.</h1><p>Sign in to keep your bookings and saved stories close.</p><label className="form-field"><span>Email address</span><input required type="email" /></label><label className="form-field"><span>Password</span><input required type="password" /></label>{error && <p className="form-error">{error}</p>}<button className="primary-button full" type="submit">Sign in to Tour Ostad</button><p>New here? <Link className="text-link" href="/auth/register">Create an account</Link></p></form></section>; }
+import { FormEvent, useRef, useState } from 'react';
+import { apiFetch, type ApiError } from '@/lib/api-client';
+import styles from './form.module.css';
+
+export default function AuthPage() {
+  const [visible,setVisible] = useState(false);
+  const [busy,setBusy] = useState(false);
+  const [message,setMessage] = useState('');
+  const submitting = useRef(false);
+  async function submit(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if(submitting.current) return;
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    
+    submitting.current = true;
+    setBusy(true);
+    setMessage('');
+    try {
+      await apiFetch('/auth/login',{method:'POST',body:JSON.stringify(data)});
+      if(process.env.NEXT_PUBLIC_USE_MOCK_API !== 'false') setMessage('Demo mode. Live authentication is available when the server is connected.');
+      else window.location.assign('/account');
+    } catch(error) {
+      setMessage((error as ApiError)?.error?.message || 'We could not process your request. Please try again.');
+    } finally { submitting.current=false; setBusy(false); }
+  }
+  return <section className={styles.scene}><div className={styles.intro}><h1>Welcome back.</h1><p>Your next journey through Bangladesh starts here.</p></div>
+    <form className={styles.card} onSubmit={submit}><h2>Sign in to Tour Ostad</h2>
+      
+      <label>Email address<input required name="email" type="email" autoComplete="email"/></label>
+      <label>Password<input required name="password" type={visible?'text':'password'} autoComplete="current-password"/></label>
+      
+      <button className="text-link" type="button" aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible?'Hide':'Show'} password</button>
+      {message && <p role="status">{message}</p>}
+      <button disabled={busy} className="primary-button">{busy?'Please wait…':'Sign in'}</button>
+      <Link className="text-link" href="/auth/register">New here? Create an account</Link>
+    </form></section>;
+}
