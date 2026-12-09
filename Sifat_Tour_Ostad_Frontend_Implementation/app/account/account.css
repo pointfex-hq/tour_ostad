@@ -1,0 +1,8 @@
+.saved-layout {align-items:stretch;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.saved-layout .account-card {display:flex;flex-direction:column;align-items:flex-start;gap:.9rem;width:100%;max-width:none;margin:0;padding:clamp(1rem,2.5vw,2rem)}
+.saved-layout .account-card > * {margin:0}
+.saved-layout .detail-card {width:100%;box-shadow:none;background:#f4f9f6}
+.saved-layout .primary-button,.saved-layout .outline-button {display:inline-flex;align-items:center;min-height:44px}
+.saved-layout .primary-button {margin-top:auto}
+.saved-layout .departure-row {gap:1rem;flex-wrap:wrap}
+@media(max-width:760px){.saved-layout {grid-template-columns:minmax(0,1fr)}}
