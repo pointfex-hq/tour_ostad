@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#03b89c" />
+  <title>Tour Ostad — Explore Bangladesh</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="announcement"><span class="spark">✦</span> New season, new stories — discover Bangladesh with Tour Ostad <button data-view="catalog">Explore departures</button></div>
+
+  <header class="site-header">
+    <a class="brand" href="#home" data-view="home" aria-label="Tour Ostad home">
+      <img src="assets/Logo.png" alt="Tour Ostad logo" />
+      <span>Tour <b>Ostad</b></span>
+    </a>
+    <nav class="desktop-nav" aria-label="Main navigation">
+      <button class="nav-link active" data-view="home">Discover</button>
+      <button class="nav-link" data-view="catalog">Tours</button>
+      <button class="nav-link" data-view="about">Our story</button>
+      <button class="nav-link" data-view="contact">Contact</button>
+    </nav>
+    <div class="header-actions">
+      <button class="language" data-toast="Language switcher ready">EN <span>/</span> BN</button>
+      <button class="icon-button" data-view="account" aria-label="Open account">♡</button>
+      <button class="outline-button" data-view="login">Sign in</button>
+      <button class="menu-button" id="menuButton" aria-label="Open menu">☰</button>
+    </div>
+  </header>
+
+  <main id="app" tabindex="-1"></main>
+
+  <footer class="footer">
+    <div class="footer-main">
+      <div class="footer-brand"><img src="assets/Logo.png" alt="" /><span>Tour <b>Ostad</b></span><p>Go a little further.<br>Come back with a story.</p></div>
+      <div><h4>Explore</h4><button data-view="catalog">All tours</button><button data-view="catalog">Upcoming departures</button><button data-view="about">Why Tour Ostad</button></div>
+      <div><h4>Need help?</h4><button data-view="contact">Talk to us</button><button data-view="faq">FAQs</button><button data-view="terms">Terms & policies</button></div>
+      <div class="footer-newsletter"><h4>Get the good stuff</h4><p>New routes, soft launches, and travel notes. No noise.</p><div class="subscribe"><input placeholder="Your email address" type="email"><button data-toast="You're on the list">Join</button></div></div>
+    </div>
+    <div class="footer-bottom"><span>© 2026 Tour Ostad</span><span>Made for curious people in Bangladesh <i>✦</i></span></div>
+  </footer>
+
+  <div class="toast" id="toast" role="status"></div>
+  <div class="modal-backdrop" id="modalBackdrop" hidden><section class="modal" id="modal" role="dialog" aria-modal="true"></section></div>
+  <script src="app.js"></script>
+</body>
+</html>

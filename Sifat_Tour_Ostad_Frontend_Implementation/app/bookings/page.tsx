@@ -1,0 +1,3 @@
+import Link from 'next/link';
+import { demoBooking } from '@/lib/mock-data';
+export default function BookingsPage() { return <section className="page-shell"><div className="page-heading"><div className="eyebrow">Your journeys</div><h1>My bookings.</h1><p>Keep every booking, status, payment, and receipt in one place.</p></div><div className="panel"><div className="departure-row"><div><b>{demoBooking.tour.title}</b><br /><span>{demoBooking.reference} · {demoBooking.departure.date}</span></div><span className="status">{demoBooking.status}</span><Link className="text-link" href={`/checkout/${demoBooking.id}`}>Open</Link></div></div></section>; }
