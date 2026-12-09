@@ -1,11 +1,13 @@
 'use client';
+import {StyledDropdown} from '@/components/styled-dropdown';
+import './analytics.css';
 import Link from 'next/link';
 import {useEffect,useState} from 'react';
 import {AdminShell} from '@/components/admin-shell';
 import {apiFetch} from '@/lib/api-client';
 
 type Summary = {
- bookings:number; revenue:number; openIncidents:number; paymentReviews:number;
+ bookings:number; revenue:number; openIncidents:number; trends?:Record<string,number>; paymentReviews:number;
  series:{label:string;count:number}[];
  departures:{id:string;title:string;image:string;date:string;travellers:number;status:string}[];
 };
@@ -26,9 +28,9 @@ export default function AdminPage(){
  const max=Math.max(1,...series.map(point=>point.count));
  const points=series.map((point,i)=>[15+270*i/Math.max(1,series.length-1),95-80*point.count/max]);
  return <AdminShell title="Operations overview" subtitle="Bookings, revenue and departures">
- <label>Reporting period <select value={months} onChange={e=>setMonths(e.target.value)}>{['1','3','6','12'].map(value=><option key={value} value={value}>{value} month(s)</option>)}</select></label>
+ <div className="analytics-range"><StyledDropdown label="Reporting period (months)" name="months" options={['1','3','6','12']} value={months} onChange={setMonths}/></div>
  {error && <p role="status">Analytics are currently unavailable.</p>}
- <div className="metric-grid">{Object.entries({'Bookings':summary?.bookings,'Revenue (BDT)':summary?.revenue,'Departures':summary?.departures.length,'Open incidents':summary?.openIncidents}).map(([label,value])=><div className="metric" key={label}><span>{label}</span><strong>{value?.toLocaleString() ?? '—'}</strong></div>)}</div>
+ <div className="metric-grid">{Object.entries({'Bookings':summary?.bookings,'Revenue (BDT)':summary?.revenue,'Departures':summary?.departures.length,'Open incidents':summary?.openIncidents}).map(([label,value],i)=><div className="metric" key={label}><span><i aria-hidden="true">{['▤','৳','◷','⚑'][i]}</i> {label}</span><strong>{value?.toLocaleString() ?? '—'}</strong>{summary?.trends?.[label] !== undefined && <small>{summary.trends[label]}% vs previous period</small>}</div>)}</div>
  <div className="dash-grid"><section className="panel"><h2>Monthly bookings</h2>{series.length ? <><svg viewBox="0 0 300 110" role="img" aria-label="Booking trend"><polyline fill="none" stroke="var(--teal)" strokeWidth="3" points={points.map(p=>p.join(',')).join(' ')}/>{points.map(([x,y],i)=><circle key={i} cx={x} cy={y} r="4" fill="var(--teal)"><title>{series[i].label}: {series[i].count}</title></circle>)}</svg><p>{series.map(p=>p.label+' · '+p.count).join(' / ')}</p></>:<p>No booking figures available for this period.</p>}</section>
  <section className="panel"><h2>Needs your attention</h2><Link href="/admin/bookings">Payment reviews {summary?.paymentReviews}</Link><p><Link href="/admin/tours">Review tour schedules</Link></p></section></div>
  <section className="panel"><h2>Upcoming departures</h2>{summary?.departures.map(d=><div className="departure-row" key={d.id}><img width="60" height="48" alt="" src={d.image}/><span>{d.title} · {d.date}</span><span>{d.travellers} travellers · {d.status}</span></div>)}<Link href="/admin/tours">View all departures</Link></section>
