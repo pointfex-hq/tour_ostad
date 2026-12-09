@@ -3,3 +3,13 @@
 .card{display:grid;gap:1rem;background:white;padding:clamp(1.3rem,3vw,3rem);border-radius:1.5rem;box-shadow:0 18px 48px #14392b30}
 .card label{display:grid;gap:.4rem;font-weight:650}.card input{width:100%;border:1px solid #91aaa0;border-radius:.65rem;padding:.75rem;font:inherit}.card input:focus-visible{outline:2px solid var(--teal)}.card input:user-invalid{border-color:#ae3535}.card button:disabled{opacity:.65}
 @media(max-width:700px){.scene{grid-template-columns:minmax(0,1fr);padding:1.25rem;gap:1.5rem}}
+
+.scene {padding-block:clamp(1rem,3vh,2rem);grid-template-columns:minmax(0,1fr) minmax(0,32rem)}
+.card {grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem 1rem;padding:clamp(1.2rem,2.6vw,2rem)}
+.card > :is(h2,button,a,p), .card label:has(input[type=email]) {grid-column:1/-1}
+.card label {font-size:.94rem;gap:.2rem}
+.card input {min-height:44px;padding:.5rem .7rem}
+.card h2 {line-height:1.2;margin:0}
+.card>a,.card>button {text-align:center}
+@media(max-width:700px){.scene{grid-template-columns:minmax(0,1fr);gap:.8rem}.intro h1{font-size:2rem}.intro p{margin-top:.25rem}}
+@media(max-width:400px){.card{gap:.55rem .5rem}.card label{font-size:.85rem}}
