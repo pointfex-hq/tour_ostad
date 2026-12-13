@@ -7,4 +7,5 @@ dist/
 !.env.example
 *.log
 tsconfig.tsbuildinfo
+.database-test/
 .DS_Store
