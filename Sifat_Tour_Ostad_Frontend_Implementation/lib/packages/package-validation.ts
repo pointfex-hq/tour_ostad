@@ -19,6 +19,8 @@ export const packageCreateSchema = z.object({
   startingPrice: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   inclusions: z.array(z.string().trim().min(1).max(240)).max(100).default([]),
   exclusions: z.array(z.string().trim().min(1).max(240)).max(100).default([]),
+  terms: nullableText,
+  cancellationPolicy: nullableText,
   faq: z
     .array(
       z.object({

@@ -19,6 +19,7 @@
     "tests/package-crud.test.ts",
     "tests/itinerary-crud.test.ts",
     "tests/departure-crud.test.ts",
-    "tests/public-catalog.test.ts"
+    "tests/public-catalog.test.ts",
+    "tests/tour-detail.test.ts"
   ]
 }
