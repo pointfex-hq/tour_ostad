@@ -96,6 +96,101 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/admin/packages': {
+        get: {
+          tags: ['admin', 'catalog'],
+          summary: 'List packages for administration (MO-03)',
+          operationId: 'listAdminPackages',
+          parameters: [
+            { name: 'q', in: 'query', schema: { type: 'string' } },
+            {
+              name: 'status',
+              in: 'query',
+              schema: { type: 'string', enum: ['Draft', 'Published', 'Archived'] },
+            },
+            { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', default: 25 } },
+          ],
+          responses: {
+            '200': { description: 'Paginated package list.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+        post: {
+          tags: ['admin', 'catalog'],
+          summary: 'Create a draft package (MO-03)',
+          operationId: 'createPackage',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/PackageWrite' } },
+            },
+          },
+          responses: {
+            '200': { description: 'Draft package created.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/packages/{packageId}': {
+        get: {
+          tags: ['admin', 'catalog'],
+          summary: 'Read one package (MO-03)',
+          operationId: 'getAdminPackage',
+          parameters: [{ $ref: '#/components/parameters/PackageId' }],
+          responses: {
+            '200': { description: 'Package returned.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+          },
+        },
+        patch: {
+          tags: ['admin', 'catalog'],
+          summary: 'Update a non-archived package (MO-03)',
+          operationId: 'updatePackage',
+          parameters: [{ $ref: '#/components/parameters/PackageId' }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/PackagePatch' } },
+            },
+          },
+          responses: {
+            '200': { description: 'Package updated.' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/packages/{packageId}/publish': {
+        post: {
+          tags: ['admin', 'catalog'],
+          summary: 'Publish a complete package (MO-03)',
+          operationId: 'publishPackage',
+          parameters: [{ $ref: '#/components/parameters/PackageId' }],
+          responses: {
+            '200': { description: 'Package published.' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/packages/{packageId}/archive': {
+        post: {
+          tags: ['admin', 'catalog'],
+          summary: 'Archive a package (MO-03)',
+          operationId: 'archivePackage',
+          parameters: [{ $ref: '#/components/parameters/PackageId' }],
+          responses: {
+            '200': { description: 'Package archived.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+          },
+        },
+      },
       '/openapi': {
         get: {
           tags: ['system'],
@@ -108,6 +203,14 @@ export function buildOpenApiSpec(): Record<string, unknown> {
       },
     },
     components: {
+      parameters: {
+        PackageId: {
+          name: 'packageId',
+          in: 'path',
+          required: true,
+          schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+        },
+      },
       schemas: {
         Meta: {
           type: 'object',
@@ -150,6 +253,69 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             time: { type: 'string', format: 'date-time' },
           },
         },
+        PackageWrite: {
+          type: 'object',
+          required: [
+            'slug',
+            'title',
+            'description',
+            'destination',
+            'durationDays',
+            'difficulty',
+            'startingPrice',
+          ],
+          properties: {
+            slug: { type: 'string', example: 'sajek-slow-high' },
+            title: { type: 'string' },
+            titleBn: { type: 'string', nullable: true },
+            description: { type: 'string' },
+            descriptionBn: { type: 'string', nullable: true },
+            destination: { type: 'string' },
+            durationDays: { type: 'integer', minimum: 1 },
+            difficulty: {
+              type: 'string',
+              enum: ['easy', 'moderate', 'challenging'],
+            },
+            startingPrice: { type: 'integer', minimum: 0, description: 'Exact BDT amount.' },
+            inclusions: { type: 'array', items: { type: 'string' } },
+            exclusions: { type: 'array', items: { type: 'string' } },
+            faq: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  question: { type: 'string' },
+                  answer: { type: 'string' },
+                },
+              },
+            },
+            coverMediaId: { type: 'string', nullable: true },
+            galleryMediaIds: { type: 'array', items: { type: 'string' } },
+          },
+        },
+        PackagePatch: {
+          type: 'object',
+          minProperties: 1,
+          properties: {
+            slug: { type: 'string' },
+            title: { type: 'string' },
+            titleBn: { type: 'string', nullable: true },
+            description: { type: 'string' },
+            descriptionBn: { type: 'string', nullable: true },
+            destination: { type: 'string' },
+            durationDays: { type: 'integer', minimum: 1 },
+            difficulty: {
+              type: 'string',
+              enum: ['easy', 'moderate', 'challenging'],
+            },
+            startingPrice: { type: 'integer', minimum: 0 },
+            inclusions: { type: 'array', items: { type: 'string' } },
+            exclusions: { type: 'array', items: { type: 'string' } },
+            faq: { type: 'array', items: { type: 'object' } },
+            coverMediaId: { type: 'string', nullable: true },
+            galleryMediaIds: { type: 'array', items: { type: 'string' } },
+          },
+        },
         AuditEvent: {
           type: 'object',
           properties: {
@@ -172,6 +338,12 @@ export function buildOpenApiSpec(): Record<string, unknown> {
         },
       },
       responses: {
+        Unauthorized: {
+          description: 'Missing authenticated actor.',
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/ApiError' } },
+          },
+        },
         ValidationError: {
           description: 'Invalid input; fix the highlighted fields.',
           content: {
@@ -186,6 +358,18 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             'application/json': {
               schema: { $ref: '#/components/schemas/ApiError' },
             },
+          },
+        },
+        NotFound: {
+          description: 'Resource not found.',
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/ApiError' } },
+          },
+        },
+        Conflict: {
+          description: 'Uniqueness or lifecycle conflict.',
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/ApiError' } },
           },
         },
         RateLimited: {
