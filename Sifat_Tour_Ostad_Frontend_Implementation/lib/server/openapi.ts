@@ -136,6 +136,20 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/bookings/holds': {
+        post: {
+          tags: ['booking'],
+          summary: 'Create an atomic 15-minute seat hold (MO-09)',
+          operationId: 'createSeatHold',
+          parameters: [{ name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 200 } }],
+          responses: {
+            '200': { description: 'Pending booking and active hold created or replayed.' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
       '/admin/activity': {
         get: {
           tags: ['admin'],
