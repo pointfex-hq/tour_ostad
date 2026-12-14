@@ -11,7 +11,11 @@
   },
   "include": [
     "lib/db/**/*.ts",
+    "lib/cms/**/*.ts",
+    "lib/server/api-envelope.ts",
+    "lib/server/openapi.ts",
     "tests/database-contract.test.ts",
-    "tests/demo-seed.test.ts"
+    "tests/demo-seed.test.ts",
+    "tests/cms-api.test.ts"
   ]
 }
