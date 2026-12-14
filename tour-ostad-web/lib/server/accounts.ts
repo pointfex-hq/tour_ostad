@@ -41,16 +41,16 @@ async function createToken({ db, session }: Context, userId: ObjectId, type: str
   return { raw, id: result.insertedId };
 }
 
-async function emailLink(context: Context, userId: ObjectId, address: string, type: 'EmailVerification' | 'PasswordReset') {
+export async function emailLink(context: Context, userId: ObjectId, address: string, type: 'EmailVerification' | 'PasswordReset' | 'StaffInvite') {
   const { raw, id } = await createToken(context, userId, type, type === 'EmailVerification' ? 86400 : 1800);
-  const path = type === 'EmailVerification' ? '/auth/verify' : '/auth/reset-password';
+  const path = { EmailVerification: '/auth/verify', PasswordReset: '/auth/reset-password', StaffInvite: '/auth/staff-setup' }[type];
   const url = new URL(path, getEnv().appBaseUrl);
   url.searchParams.set('token', raw);
   const now = new Date();
   await context.db.collection(C.notifications).insertOne({
     recipientUserId: userId, recipientAddress: address, eventId: id.toHexString(), subjectType: 'account',
     subjectId: userId.toHexString(), templateKey: type, channel: 'Email', status: 'Queued',
-    subject: type === 'EmailVerification' ? 'Verify your email address' : 'Reset your password',
+    subject: { EmailVerification: 'Verify your email address', PasswordReset: 'Reset your password', StaffInvite: 'Set up your staff account' }[type],
     body: url.toString(), attemptCount: 0, createdAt: now, updatedAt: now, nextAttemptAt: now,
   }, { session: context.session });
 }
@@ -63,7 +63,7 @@ async function consume({ db, session }: Context, type: string, raw: string) {
   return token.userId as ObjectId;
 }
 
-async function transaction<T>(handler: (ctx: Context) => Promise<T>) {
+export async function transaction<T>(handler: (ctx: Context) => Promise<T>) {
   const db = await getDatabase();
   return db.client.withSession(session => session.withTransaction(() => handler({ db, session })));
 }
@@ -110,6 +110,27 @@ export const verifyEmail = authRoute('verify', async (request, correlation) => {
     if (!result.modifiedCount) throw new ApiError('CONFLICT', 'Account cannot be verified.');
   });
   return ok({ verified: true }, { requestId: correlation });
+});
+
+export const setupStaff = authRoute('staff-setup', async (request, correlation) => {
+  const input = await parseJsonBody(request, z.object({ token: tokenSchema, password }));
+  const passwordHash = await hashPassword(input.password);
+  await transaction(async ctx => {
+    const userId = await consume(ctx, 'StaffInvite', input.token);
+    const now = new Date();
+    const staff = await ctx.db.collection(C.staff).findOneAndUpdate({ userId, status: 'InvitationPending' },
+      { $set: { status: 'Active', joinedAt: now, updatedAt: now } }, { session: ctx.session });
+    if (!staff) throw new ApiError('CONFLICT', 'Invitation is no longer pending.');
+    const user = await ctx.db.collection(C.users).updateOne({ _id: userId, status: 'Unverified' },
+      { $set: { status: 'Active', passwordHash, emailVerifiedAt: now, updatedAt: now } }, { session: ctx.session });
+    if (!user.modifiedCount) throw new ApiError('CONFLICT', 'Account is no longer pending.');
+    const role = await ctx.db.collection(C.roles).findOneAndUpdate({ name: staff.role },
+      { $setOnInsert: { createdAt: now, updatedAt: now } }, { session: ctx.session, upsert: true, returnDocument: 'after' });
+    await ctx.db.collection(C.userRoles).insertOne({ userId, roleId: role!._id, assignedBy: staff.invitedBy, createdAt: now }, { session: ctx.session });
+    await recordAudit({ actorId: userId.toHexString(), actorType: 'staff', action: 'staff.activated',
+      targetType: 'staff', targetId: staff._id.toHexString(), outcome: 'success', correlationId: correlation }, ctx);
+  });
+  return ok({ activated: true }, { requestId: correlation });
 });
 
 const refreshSeconds = 30 * 86400;
