@@ -96,6 +96,86 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/admin/notifications': {
+        get: {
+          tags: ['admin', 'notifications'],
+          summary: 'List notification delivery logs (MO-25)',
+          operationId: 'listNotificationLogs',
+          description: 'Admin-only, newest-first delivery log. Recipient addresses are masked.',
+          parameters: [
+            {
+              name: 'status',
+              in: 'query',
+              schema: { type: 'string', enum: ['Queued', 'Sending', 'Sent', 'Failed', 'Read'] },
+            },
+            {
+              name: 'channel',
+              in: 'query',
+              schema: { type: 'string', enum: ['InApp', 'Email', 'SMS', 'WhatsApp'] },
+            },
+            { name: 'templateKey', in: 'query', schema: { type: 'string' } },
+            { name: 'subjectType', in: 'query', schema: { type: 'string' } },
+            { name: 'from', in: 'query', schema: { type: 'string', format: 'date-time' } },
+            { name: 'to', in: 'query', schema: { type: 'string', format: 'date-time' } },
+            { name: 'page', in: 'query', schema: { type: 'integer', default: 1, minimum: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', default: 25, minimum: 1, maximum: 100 } },
+          ],
+          responses: {
+            '200': {
+              description: 'Paginated notification delivery records.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: { type: 'array', items: { $ref: '#/components/schemas/NotificationLog' } },
+                      meta: { $ref: '#/components/schemas/Meta' },
+                    },
+                  },
+                },
+              },
+            },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/admin/notifications/{notificationId}/retry': {
+        post: {
+          tags: ['admin', 'notifications'],
+          summary: 'Queue another attempt for a failed notification (MO-25)',
+          operationId: 'retryFailedNotification',
+          parameters: [
+            {
+              name: 'notificationId',
+              in: 'path',
+              required: true,
+              schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+            },
+          ],
+          responses: {
+            '200': {
+              description: 'Failed delivery returned to the durable queue.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: { $ref: '#/components/schemas/NotificationLog' },
+                      meta: { $ref: '#/components/schemas/Meta' },
+                    },
+                  },
+                },
+              },
+            },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { description: 'Notification not found.' },
+            '409': { description: 'Not failed or the maximum of three attempts was reached.' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
       '/openapi': {
         get: {
           tags: ['system'],
@@ -148,6 +228,40 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             env: { type: 'string', example: 'development' },
             mongodb: { type: 'string', example: 'configured' },
             time: { type: 'string', format: 'date-time' },
+          },
+        },
+        NotificationLog: {
+          type: 'object',
+          required: [
+            'id',
+            'recipient',
+            'eventId',
+            'templateKey',
+            'channel',
+            'status',
+            'attemptCount',
+            'maxAttempts',
+            'retryEligible',
+          ],
+          properties: {
+            id: { type: 'string' },
+            recipient: { type: 'string', description: 'Masked destination or recipient user ID.' },
+            eventId: { type: 'string' },
+            subjectType: { type: 'string' },
+            subjectId: { type: 'string' },
+            templateKey: { type: 'string' },
+            channel: { type: 'string', enum: ['InApp', 'Email', 'SMS', 'WhatsApp'] },
+            status: { type: 'string', enum: ['Queued', 'Sending', 'Sent', 'Failed', 'Read'] },
+            attemptCount: { type: 'integer', minimum: 0 },
+            maxAttempts: { type: 'integer', example: 3 },
+            retryEligible: { type: 'boolean' },
+            nextAttemptAt: { type: 'string', format: 'date-time', nullable: true },
+            sentAt: { type: 'string', format: 'date-time', nullable: true },
+            failureReason: { type: 'string', nullable: true },
+            errorCode: { type: 'string', nullable: true },
+            providerMessageId: { type: 'string', nullable: true },
+            createdAt: { type: 'string', format: 'date-time' },
+            updatedAt: { type: 'string', format: 'date-time' },
           },
         },
         AuditEvent: {

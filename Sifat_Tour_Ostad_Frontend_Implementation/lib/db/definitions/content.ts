@@ -50,6 +50,7 @@ export const contentCollections: CollectionDefinition[] = [
     [
       { key: { recipientUserId: 1, status: 1, createdAt: -1 }, name: 'ix_notifications_recipient_status_created' },
       { key: { status: 1, nextAttemptAt: 1 }, name: 'ix_notifications_delivery_retry' },
+      { key: { status: 1, createdAt: -1 }, name: 'ix_notifications_admin_status_created' },
       {
         key: { eventId: 1, recipientAddress: 1, channel: 1 },
         name: 'uq_notifications_event_recipient_channel',
