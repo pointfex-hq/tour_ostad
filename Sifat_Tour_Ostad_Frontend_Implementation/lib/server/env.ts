@@ -7,6 +7,8 @@ export type AppEnv = {
   appVersion: string;
   nodeEnv: string;
   mongodbUri: string | null;
+  mongodbDatabase: string;
+  guestLookupTokenSecret: string | null;
   logLevel: 'debug' | 'info' | 'warn' | 'error';
 };
 
@@ -28,6 +30,8 @@ export function getEnv(): AppEnv {
     // the database is not configured yet. RH-02 enforces presence when it
     // actually opens the MongoDB connection.
     mongodbUri: optional('MONGODB_URI', process.env.MONGODB_URI),
+    mongodbDatabase: process.env.MONGODB_DB_NAME ?? 'tour_ostad',
+    guestLookupTokenSecret: optional('GUEST_LOOKUP_TOKEN_SECRET', process.env.GUEST_LOOKUP_TOKEN_SECRET),
     logLevel: ['debug', 'info', 'warn', 'error'].includes(level)
       ? (level as AppEnv['logLevel'])
       : 'info',

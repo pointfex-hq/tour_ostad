@@ -1,6 +1,7 @@
 import { COLLECTIONS } from '../collection-names';
 import { defineCollection, type CollectionDefinition } from '../collection-definition';
 import {
+  arrayOf,
   auditFields,
   dateField,
   enumString,
@@ -49,8 +50,25 @@ export const bookingCollections: CollectionDefinition[] = [
       total: moneyObject,
       couponId: { bsonType: ['objectId', 'null'] },
       confirmedAt: optionalDateField,
+      rejectedAt: optionalDateField,
       cancelledAt: optionalDateField,
       completedAt: optionalDateField,
+      idempotencyKey: optionalString,
+      holdExpiresAt: optionalDateField,
+      submittedAt: optionalDateField,
+      statusHistory: arrayOf({
+        bsonType: 'object',
+        required: ['previousStatus', 'newStatus', 'actorId', 'actorType', 'reason', 'idempotencyKey', 'occurredAt'],
+        properties: {
+          previousStatus: enumString(['Pending', 'Confirmed', 'Cancelled', 'Completed', 'Rejected']),
+          newStatus: enumString(['Pending', 'Confirmed', 'Cancelled', 'Completed', 'Rejected']),
+          actorId: requiredString,
+          actorType: enumString(['staff', 'system', 'payment']),
+          reason: requiredString,
+          idempotencyKey: requiredString,
+          occurredAt: dateField,
+        },
+      }),
       ...auditFields,
     },
     [
@@ -73,6 +91,7 @@ export const bookingCollections: CollectionDefinition[] = [
       { key: { guestEmailNormalized: 1, reference: 1 }, name: 'ix_bookings_guest_lookup' },
       { key: { departureId: 1, status: 1 }, name: 'ix_bookings_departure_status' },
       { key: { status: 1, createdAt: -1 }, name: 'ix_bookings_status_created' },
+      { key: { idempotencyKey: 1 }, name: 'uq_bookings_idempotency', unique: true, sparse: true },
     ],
   ),
   defineCollection(
@@ -86,12 +105,14 @@ export const bookingCollections: CollectionDefinition[] = [
       expiresAt: dateField,
       consumedAt: optionalDateField,
       releasedAt: optionalDateField,
+      idempotencyKey: optionalString,
       createdAt: dateField,
       updatedAt: dateField,
     },
     ['bookingId', 'departureId', 'participantCounts', 'seatCount', 'status', 'expiresAt', 'createdAt', 'updatedAt'],
     [
       { key: { bookingId: 1 }, name: 'uq_seat_holds_booking', unique: true },
+      { key: { idempotencyKey: 1 }, name: 'uq_seat_holds_idempotency', unique: true, sparse: true },
       { key: { expiresAt: 1 }, name: 'ttl_seat_holds_expires_at', expireAfterSeconds: 0 },
       { key: { departureId: 1, status: 1, expiresAt: 1 }, name: 'ix_seat_holds_departure_active' },
     ],
@@ -127,6 +148,7 @@ export const bookingCollections: CollectionDefinition[] = [
       maximumDiscount: { oneOf: [moneyObject, { bsonType: 'null' }] },
       usageLimit: { bsonType: ['int', 'long', 'null'], minimum: 1 },
       perCustomerLimit: { bsonType: ['int', 'long'], minimum: 1 },
+      redeemedCount: nonNegativeInteger,
       validFrom: dateField,
       validUntil: dateField,
       packageIds: { bsonType: 'array', items: objectIdField },
@@ -155,13 +177,17 @@ export const bookingCollections: CollectionDefinition[] = [
       couponId: objectIdField,
       bookingId: objectIdField,
       userId: { bsonType: ['objectId', 'null'] },
+      customerKeyHash: optionalString,
       discountAmount: moneyObject,
+      idempotencyKey: optionalString,
       createdAt: dateField,
     },
     ['couponId', 'bookingId', 'discountAmount', 'createdAt'],
     [
       { key: { couponId: 1, bookingId: 1 }, name: 'uq_coupon_redemption_booking', unique: true },
       { key: { couponId: 1, userId: 1 }, name: 'ix_coupon_redemption_user' },
+      { key: { couponId: 1, customerKeyHash: 1 }, name: 'ix_coupon_redemption_customer' },
+      { key: { idempotencyKey: 1 }, name: 'uq_coupon_redemption_idempotency', unique: true, sparse: true },
     ],
   ),
 ];
