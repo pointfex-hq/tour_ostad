@@ -26,6 +26,7 @@ export const catalogCollections: CollectionDefinition[] = [
       destination: requiredString,
       durationDays: positiveInteger,
       difficulty: enumString(['easy', 'moderate', 'challenging']),
+      confirmationMode: enumString(['AutoPayment', 'AdminApproval']),
       status: enumString(['Draft', 'Published', 'Archived']),
       startingPrice: moneyObject,
       coverMediaId: { bsonType: ['objectId', 'null'] },
