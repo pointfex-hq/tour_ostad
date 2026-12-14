@@ -14,6 +14,7 @@
     "lib/itinerary/**/*.ts",
     "lib/packages/**/*.ts",
     "tests/database-contract.test.ts",
+    "tests/demo-seed.test.ts",
     "tests/package-crud.test.ts",
     "tests/itinerary-crud.test.ts"
   ]
