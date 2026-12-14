@@ -18,6 +18,8 @@ export type PackageDto = {
   startingPrice: { amount: number; currency: 'BDT' };
   inclusions: string[];
   exclusions: string[];
+  terms: string | null;
+  cancellationPolicy: string | null;
   faq: Array<{ question: string; answer: string }>;
   coverMediaId: string | null;
   galleryMediaIds: string[];
@@ -67,6 +69,8 @@ function packageDocument(input: PackageCreateInput, now: Date): Document {
     galleryMediaIds: input.galleryMediaIds.map((value) => new ObjectId(value)),
     inclusions: input.inclusions,
     exclusions: input.exclusions,
+    terms: input.terms ?? null,
+    cancellationPolicy: input.cancellationPolicy ?? null,
     faq: input.faq,
     publishedAt: null,
     archivedAt: null,
@@ -94,6 +98,8 @@ function packageUpdate(input: PackageUpdateInput, now: Date): Document {
   }
   if (input.inclusions !== undefined) update.inclusions = input.inclusions;
   if (input.exclusions !== undefined) update.exclusions = input.exclusions;
+  if (input.terms !== undefined) update.terms = input.terms;
+  if (input.cancellationPolicy !== undefined) update.cancellationPolicy = input.cancellationPolicy;
   if (input.faq !== undefined) update.faq = input.faq;
   return update;
 }
@@ -116,6 +122,8 @@ function toDto(document: Document): PackageDto {
     },
     inclusions: (document.inclusions as string[]) ?? [],
     exclusions: (document.exclusions as string[]) ?? [],
+    terms: (document.terms as string | null) ?? null,
+    cancellationPolicy: (document.cancellationPolicy as string | null) ?? null,
     faq: (document.faq as PackageDto['faq']) ?? [],
     coverMediaId: document.coverMediaId ? (document.coverMediaId as ObjectId).toHexString() : null,
     galleryMediaIds: ((document.galleryMediaIds as ObjectId[]) ?? []).map((value) => value.toHexString()),

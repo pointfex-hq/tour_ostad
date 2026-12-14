@@ -32,6 +32,8 @@ export const catalogCollections: CollectionDefinition[] = [
       galleryMediaIds: arrayOf(objectIdField),
       inclusions: arrayOf(requiredString),
       exclusions: arrayOf(requiredString),
+      terms: optionalString,
+      cancellationPolicy: optionalString,
       faq: arrayOf({
         bsonType: 'object',
         required: ['question', 'answer'],

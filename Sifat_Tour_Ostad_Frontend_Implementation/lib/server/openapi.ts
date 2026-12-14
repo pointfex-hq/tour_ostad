@@ -93,6 +93,49 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/packages/{slug}': {
+        get: {
+          tags: ['catalog'],
+          summary: 'Read a published package detail (MO-07)',
+          operationId: 'getPublicPackageDetail',
+          parameters: [
+            { $ref: '#/components/parameters/PackageSlug' },
+            { name: 'lang', in: 'query', schema: { type: 'string', enum: ['en', 'bn'], default: 'en' } },
+          ],
+          responses: {
+            '200': { description: 'Full localized package, itinerary, media, departures, prices, and reviews.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/departures/{departureId}/availability': {
+        get: {
+          tags: ['catalog'],
+          summary: 'Read live public departure availability (MO-07)',
+          operationId: 'getDepartureAvailability',
+          parameters: [{ $ref: '#/components/parameters/DepartureId' }],
+          responses: {
+            '200': {
+              description: 'Server-derived seats and exact participant prices.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: { $ref: '#/components/schemas/DepartureAvailability' },
+                      meta: { $ref: '#/components/schemas/Meta' },
+                    },
+                  },
+                },
+              },
+            },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
       '/admin/activity': {
         get: {
           tags: ['admin'],
@@ -472,6 +515,12 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           required: true,
           schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
         },
+        PackageSlug: {
+          name: 'slug',
+          in: 'path',
+          required: true,
+          schema: { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
+        },
       },
       schemas: {
         Meta: {
@@ -568,6 +617,29 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             tag: { type: 'string' },
           },
         },
+        DepartureAvailability: {
+          type: 'object',
+          required: [
+            'departureId',
+            'capacity',
+            'confirmedSeats',
+            'heldSeats',
+            'availableSeats',
+            'status',
+            'priceTiers',
+            'holdMinutes',
+          ],
+          properties: {
+            departureId: { type: 'string' },
+            capacity: { type: 'integer', minimum: 1 },
+            confirmedSeats: { type: 'integer', minimum: 0 },
+            heldSeats: { type: 'integer', minimum: 0 },
+            availableSeats: { type: 'integer', minimum: 0 },
+            status: { type: 'string', enum: ['available', 'limited', 'sold_out', 'not_open'] },
+            priceTiers: { $ref: '#/components/schemas/DeparturePrices' },
+            holdMinutes: { type: 'integer', minimum: 1, example: 15 },
+          },
+        },
         PackageWrite: {
           type: 'object',
           required: [
@@ -594,6 +666,8 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             startingPrice: { type: 'integer', minimum: 0, description: 'Exact BDT amount.' },
             inclusions: { type: 'array', items: { type: 'string' } },
             exclusions: { type: 'array', items: { type: 'string' } },
+            terms: { type: 'string', nullable: true },
+            cancellationPolicy: { type: 'string', nullable: true },
             faq: {
               type: 'array',
               items: {
@@ -626,6 +700,8 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             startingPrice: { type: 'integer', minimum: 0 },
             inclusions: { type: 'array', items: { type: 'string' } },
             exclusions: { type: 'array', items: { type: 'string' } },
+            terms: { type: 'string', nullable: true },
+            cancellationPolicy: { type: 'string', nullable: true },
             faq: { type: 'array', items: { type: 'object' } },
             coverMediaId: { type: 'string', nullable: true },
             galleryMediaIds: { type: 'array', items: { type: 'string' } },

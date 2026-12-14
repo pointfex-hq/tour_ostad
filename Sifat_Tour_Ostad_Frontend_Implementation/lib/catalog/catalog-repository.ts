@@ -117,14 +117,16 @@ export function buildCatalogPipeline(filters: CatalogFilters, now: Date): Docume
   return pipeline;
 }
 
-function optimizedMediaUrl(document: Document | undefined): string | null {
+export function optimizedMediaUrl(document: Document | undefined): string | null {
   if (!document) return null;
   const publicId = document.publicId as string;
   if (document.provider === 'Cloudinary') {
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
     if (!cloudName) return null;
     const encoded = publicId.split('/').map(encodeURIComponent).join('/');
-    return `https://res.cloudinary.com/${encodeURIComponent(cloudName)}/image/upload/f_auto,q_auto,w_900/${encoded}`;
+    const resourceType = document.resourceType === 'video' ? 'video' : document.resourceType === 'document' ? 'raw' : 'image';
+    const transformation = resourceType === 'image' ? 'f_auto,q_auto,w_900/' : resourceType === 'video' ? 'q_auto/' : '';
+    return `https://res.cloudinary.com/${encodeURIComponent(cloudName)}/${resourceType}/upload/${transformation}${encoded}`;
   }
   if (document.provider === 'Unsplash') {
     try {
