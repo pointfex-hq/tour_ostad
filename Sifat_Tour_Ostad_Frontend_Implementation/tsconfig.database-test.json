@@ -12,9 +12,13 @@
   "include": [
     "lib/db/**/*.ts",
     "lib/notifications/**/*.ts",
+    "lib/cms/**/*.ts",
+    "lib/server/api-envelope.ts",
+    "lib/server/openapi.ts",
     "tests/database-contract.test.ts",
     "tests/demo-seed.test.ts",
     "tests/notification-service.test.ts",
-    "tests/notification-log-retry.test.ts"
+    "tests/notification-log-retry.test.ts",
+    "tests/cms-api.test.ts"
   ]
 }
