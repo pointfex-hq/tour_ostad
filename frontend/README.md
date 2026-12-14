@@ -1,6 +1,6 @@
-# Tour Ostad - Sifat Frontend Implementation
+# Tour Ostad Frontend
 
-This folder is Sifat's production-oriented frontend workspace for the Tour Ostad project. It preserves the accepted visual direction from `UI UX design/` while organizing the work into a Next.js App Router structure that backend developers can merge against.
+This folder is Sifat's production-oriented frontend workspace for the Tour Ostad project. It preserves the accepted visual direction from `../UI UX design/` while organizing the work into a Next.js App Router structure that backend developers can merge against.
 
 ## Run locally
 
