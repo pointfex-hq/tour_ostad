@@ -278,6 +278,118 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/admin/departures': {
+        get: {
+          tags: ['admin', 'catalog'],
+          summary: 'List departures with live capacity (MO-05)',
+          operationId: 'listAdminDepartures',
+          parameters: [
+            { name: 'packageId', in: 'query', schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+            {
+              name: 'status',
+              in: 'query',
+              schema: {
+                type: 'string',
+                enum: ['Draft', 'Published', 'Scheduled', 'InProgress', 'Completed', 'Cancelled'],
+              },
+            },
+            { name: 'from', in: 'query', schema: { type: 'string', format: 'date-time' } },
+            { name: 'to', in: 'query', schema: { type: 'string', format: 'date-time' } },
+            { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', default: 25 } },
+          ],
+          responses: {
+            '200': { description: 'Paginated departures with price tiers and availability.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/packages/{packageId}/departures': {
+        post: {
+          tags: ['admin', 'catalog'],
+          summary: 'Create a draft departure and price tiers (MO-05)',
+          operationId: 'createDeparture',
+          parameters: [{ $ref: '#/components/parameters/PackageId' }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/DepartureWrite' } },
+            },
+          },
+          responses: {
+            '200': { description: 'Draft departure created atomically.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/departures/{departureId}': {
+        get: {
+          tags: ['admin', 'catalog'],
+          summary: 'Read one departure with availability (MO-05)',
+          operationId: 'getAdminDeparture',
+          parameters: [{ $ref: '#/components/parameters/DepartureId' }],
+          responses: {
+            '200': { description: 'Departure returned.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+          },
+        },
+        patch: {
+          tags: ['admin', 'catalog'],
+          summary: 'Update an editable departure (MO-05)',
+          operationId: 'updateDeparture',
+          parameters: [{ $ref: '#/components/parameters/DepartureId' }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/DeparturePatch' } },
+            },
+          },
+          responses: {
+            '200': { description: 'Departure updated after capacity protection.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/departures/{departureId}/publish': {
+        post: {
+          tags: ['admin', 'catalog'],
+          summary: 'Publish a ready draft departure (MO-05)',
+          operationId: 'publishDeparture',
+          parameters: [{ $ref: '#/components/parameters/DepartureId' }],
+          responses: {
+            '200': { description: 'Departure published.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/departures/{departureId}/cancel': {
+        post: {
+          tags: ['admin', 'catalog'],
+          summary: 'Cancel a published or scheduled departure (MO-05)',
+          operationId: 'cancelDeparture',
+          parameters: [{ $ref: '#/components/parameters/DepartureId' }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/DepartureCancel' } },
+            },
+          },
+          responses: {
+            '200': { description: 'Departure cancelled and active holds released.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
       '/openapi': {
         get: {
           tags: ['system'],
@@ -299,6 +411,12 @@ export function buildOpenApiSpec(): Record<string, unknown> {
         },
         ItineraryDayId: {
           name: 'dayId',
+          in: 'path',
+          required: true,
+          schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+        },
+        DepartureId: {
+          name: 'departureId',
           in: 'path',
           required: true,
           schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
@@ -454,6 +572,48 @@ export function buildOpenApiSpec(): Record<string, unknown> {
               items: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
             },
           },
+        },
+        DeparturePrices: {
+          type: 'object',
+          required: ['adult', 'child', 'infant'],
+          properties: {
+            adult: { type: 'integer', minimum: 0 },
+            child: { type: 'integer', minimum: 0 },
+            infant: { type: 'integer', minimum: 0 },
+          },
+        },
+        DepartureWrite: {
+          type: 'object',
+          required: ['startDate', 'endDate', 'meetingPoint', 'capacity', 'prices'],
+          properties: {
+            startDate: { type: 'string', format: 'date-time' },
+            endDate: { type: 'string', format: 'date-time' },
+            meetingPoint: { type: 'string', minLength: 3, maxLength: 300 },
+            capacity: { type: 'integer', minimum: 1, maximum: 10000 },
+            bookingOpensAt: { type: 'string', format: 'date-time', nullable: true },
+            bookingClosesAt: { type: 'string', format: 'date-time', nullable: true },
+            cancellationCutoffHours: { type: 'integer', minimum: 0, maximum: 8760, default: 48 },
+            prices: { $ref: '#/components/schemas/DeparturePrices' },
+          },
+        },
+        DeparturePatch: {
+          type: 'object',
+          minProperties: 1,
+          properties: {
+            startDate: { type: 'string', format: 'date-time' },
+            endDate: { type: 'string', format: 'date-time' },
+            meetingPoint: { type: 'string', minLength: 3, maxLength: 300 },
+            capacity: { type: 'integer', minimum: 1, maximum: 10000 },
+            bookingOpensAt: { type: 'string', format: 'date-time', nullable: true },
+            bookingClosesAt: { type: 'string', format: 'date-time', nullable: true },
+            cancellationCutoffHours: { type: 'integer', minimum: 0, maximum: 8760 },
+            prices: { $ref: '#/components/schemas/DeparturePrices' },
+          },
+        },
+        DepartureCancel: {
+          type: 'object',
+          required: ['reason'],
+          properties: { reason: { type: 'string', minLength: 5, maxLength: 500 } },
         },
         AuditEvent: {
           type: 'object',

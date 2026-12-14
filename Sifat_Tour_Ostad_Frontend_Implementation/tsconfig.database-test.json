@@ -11,10 +11,12 @@
   },
   "include": [
     "lib/db/**/*.ts",
+    "lib/departures/**/*.ts",
     "lib/itinerary/**/*.ts",
     "lib/packages/**/*.ts",
     "tests/database-contract.test.ts",
     "tests/package-crud.test.ts",
-    "tests/itinerary-crud.test.ts"
+    "tests/itinerary-crud.test.ts",
+    "tests/departure-crud.test.ts"
   ]
 }
