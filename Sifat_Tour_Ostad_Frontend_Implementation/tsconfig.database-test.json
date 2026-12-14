@@ -16,6 +16,7 @@
     "lib/departures/**/*.ts",
     "lib/itinerary/**/*.ts",
     "lib/packages/**/*.ts",
+    "lib/notifications/**/*.ts",
     "tests/database-contract.test.ts",
     "tests/demo-seed.test.ts",
     "tests/package-crud.test.ts",
@@ -28,6 +29,8 @@
     "tests/booking-submit.test.ts",
     "tests/booking-state.test.ts",
     "tests/guest-lookup.test.ts",
-    "tests/coupon-api.test.ts"
+    "tests/coupon-api.test.ts",
+    "tests/notification-service.test.ts",
+    "tests/notification-log-retry.test.ts"
   ]
 }
