@@ -13,6 +13,7 @@
     "lib/db/**/*.ts",
     "lib/notifications/**/*.ts",
     "tests/database-contract.test.ts",
+    "tests/demo-seed.test.ts",
     "tests/notification-service.test.ts",
     "tests/notification-log-retry.test.ts"
   ]
