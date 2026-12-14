@@ -11,11 +11,15 @@
   },
   "include": [
     "lib/db/**/*.ts",
+    "lib/itinerary/**/*.ts",
+    "lib/packages/**/*.ts",
     "lib/cms/**/*.ts",
     "lib/server/api-envelope.ts",
     "lib/server/openapi.ts",
     "tests/database-contract.test.ts",
     "tests/demo-seed.test.ts",
+    "tests/package-crud.test.ts",
+    "tests/itinerary-crud.test.ts",
     "tests/cms-api.test.ts"
   ]
 }
