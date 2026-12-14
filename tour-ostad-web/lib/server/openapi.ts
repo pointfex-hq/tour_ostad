@@ -52,6 +52,53 @@ export function buildOpenApiSpec(): Record<string, unknown> {
       '/auth/verify-email': { post: { tags: ['auth'], operationId: 'verifyEmail', responses: { '200': { description: 'Account request completed.' } } } },
       '/auth/forgot-password': { post: { tags: ['auth'], operationId: 'forgotPassword', responses: { '200': { description: 'Account request completed.' } } } },
       '/auth/reset-password': { post: { tags: ['auth'], operationId: 'resetPassword', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/resend-verification': { post: { tags: ['auth'], operationId: 'resendVerification', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/staff-setup': { post: { tags: ['auth'], operationId: 'setupStaff', responses: { '200': { description: 'Account request completed.' } } } },
+      '/me': {
+        get: { operationId: 'getProfile', tags: ['profile'], responses: { '200': { description: 'Own authenticated profile.' } } },
+        patch: { operationId: 'updateProfile', tags: ['profile'], responses: { '200': { description: 'Own authenticated profile.' } } },
+      },
+      '/me/change-password': { post: { tags: ['profile'], operationId: 'changePassword', responses: { '200': { description: 'Password changed; sessions revoked.' } } } },
+      '/staff/my-departures': { get: { tags: ['operations'], operationId: 'listMyDepartures', responses: { '200': { description: 'Departures assigned to the authenticated staff member.' } } } },
+      '/departures/{departureId}/attendance': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        post: { operationId: 'attendance', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/departures/{departureId}/allocations': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        post: { operationId: 'allocate', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/tasks': {
+        get: { operationId: 'listTasks', tags: ['operations'], responses: { '200': { description: 'Tasks visible to the authenticated staff member.' } } },
+        post: { operationId: 'createTask', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/tasks/{taskId}': {
+        parameters: [{ in: 'path', name: 'taskId', required: true, schema: { type: 'string' } }],
+        patch: { operationId: 'updateTask', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+        delete: { operationId: 'deleteTask', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/announcements': { post: { tags: ['operations'], operationId: 'broadcast', responses: { '200': { description: 'Authorized departure operation.' } } } },
+      '/incidents': { post: { tags: ['operations'], operationId: 'reportIncident', responses: { '200': { description: 'Authorized departure operation.' } } } },
+      '/participants/{participantId}': {
+        parameters: [{ in: 'path', name: 'participantId', required: true, schema: { type: 'string' } }],
+        get: { operationId: 'getParticipantContact', tags: ['operations'], responses: { '200': { description: 'Masked emergency contact for authorized roles.' } } },
+        patch: { operationId: 'updateParticipantContact', tags: ['operations'], responses: { '200': { description: 'Encrypted emergency contact update.' } } },
+      },
+      '/admin/staff': {
+        get: { operationId: 'listStaff', tags: ['admin'], responses: { '200': { description: 'Admin staff roster.' } } },
+        post: { operationId: 'inviteStaff', tags: ['admin'], responses: { '200': { description: 'Staff invitation created.' } } },
+      },
+      '/admin/staff/{staffId}': {
+        parameters: [{ in: 'path', name: 'staffId', required: true, schema: { type: 'string' } }],
+        patch: { operationId: 'updateStaff', tags: ['admin'], responses: { '200': { description: 'Staff status or invitation updated.' } } },
+      },
+      '/admin/staff/{staffId}/ledger': {
+        parameters: [{ in: 'path', name: 'staffId', required: true, schema: { type: 'string' } }],
+        get: { operationId: 'listLedger', tags: ['admin'], responses: { '200': { description: 'Staff disbursal ledger.' } } },
+        post: { operationId: 'createLedgerEntry', tags: ['admin'], responses: { '200': { description: 'Staff disbursal ledger.' } } },
+        patch: { operationId: 'updateLedgerEntry', tags: ['admin'], responses: { '200': { description: 'Staff disbursal ledger.' } } },
+      },
+      '/admin/operations/live': { get: { tags: ['admin'], operationId: 'liveOperations', responses: { '200': { description: 'Active-tour progress overview.' } } } },
 
       '/health': {
         get: {
