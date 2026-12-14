@@ -1,0 +1,116 @@
+// Run after npm run build and npm test, with RH_TEST_MONGO_URI pointing at a local replica set.
+const assert = require('node:assert/strict');
+const { randomBytes } = require('node:crypto');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const { MongoClient, ObjectId } = require('mongodb');
+const { installCoreDatabaseSchema } = require('../.database-test/lib/db/install-core-schema');
+const { seedDemoData } = require('../.database-test/lib/db/seeds/seed-demo-data');
+const { DEMO_IDS } = require('../.database-test/lib/db/seeds/demo-data');
+
+async function run() {
+  const uri = process.env.RH_TEST_MONGO_URI;
+  if (!uri || !['localhost', '127.0.0.1'].includes(new URL(uri).hostname)) throw new Error('A local test replica set is required.');
+  const client = new MongoClient(uri);
+  const db = client.db(`rh_test_${new ObjectId()}`);
+  const listener = require('node:net').createServer();
+  listener.listen(0, '127.0.0.1');
+  await once(listener, 'listening');
+  const port = listener.address().port;
+  await new Promise(resolve => listener.close(resolve));
+  const base = `http://127.0.0.1:${port}/api/v1`;
+  const secret = randomBytes(32).toString('hex');
+  let server;
+  async function start() {
+    server = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '-H', '127.0.0.1', '-p', String(port)],
+      { env: { ...process.env, ACCESS_TOKEN_SECRET: secret, MONGODB_URI: uri, MONGODB_DB_NAME: db.databaseName } });
+    server.stderr.on('data', data => process.stderr.write(data));
+    server.stdout.resume();
+    for (let i = 0; i < 100; i++) {
+      if (server.exitCode !== null) throw new Error('Test server exited.');
+      if (await fetch(base + '/health').then(r => r.ok).catch(() => false)) return;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    throw new Error('Test server failed to start.');
+  }
+  async function stop() {
+    if (server && server.exitCode === null && !server.signalCode) {
+      const done = once(server, 'exit'); server.kill(); await done;
+    }
+  }
+  async function api(path, method, body, status = 200, cookie = '', headers = {}) {
+    const response = await fetch(base + path, { method, headers: { cookie, 'content-type': 'application/json', ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body) });
+    const result = await response.json();
+    assert.equal(response.status, status, `${method} ${path}: ${result?.error?.message || response.status}`);
+    return { data: result.data, cookie: response.headers.getSetCookie().map(c => c.split(';')[0]).join('; ') };
+  }
+  const link = async (address, type) => {
+    const row = await db.collection('notifications').findOne({ recipientAddress: address, templateKey: type }, { sort: { _id: -1 } });
+    return new URL(row.body).searchParams.get('token');
+  };
+  try {
+    await installCoreDatabaseSchema(db);
+    await seedDemoData(db, { environment: 'test' });
+    await start();
+    const input = { name: 'Test admin', email: 'rh@example.test', mobile: '01712345678', password: 'test-password-123' };
+    await api('/auth/register', 'POST', input);
+    await api('/auth/register', 'POST', input, 409);
+    await api('/auth/login', 'POST', input, 401);
+    const verification = { token: await link(input.email, 'EmailVerification') };
+    await api('/auth/verify-email', 'POST', verification);
+    await api('/auth/verify-email', 'POST', verification, 401);
+    const customer = (await api('/auth/login', 'POST', input)).cookie;
+    await api('/admin/activity', 'GET', undefined, 403, customer);
+    await api('/admin/activity', 'GET', undefined, 401, '', { 'x-actor-role': 'admin', 'x-actor-id': 'ignored' });
+    const user = await db.collection('users').findOne({ email: input.email });
+    await db.collection('userRoles').insertOne({ userId: user._id, roleId: DEMO_IDS.roles.admin, assignedBy: user._id, createdAt: new Date() });
+    const admin = (await api('/auth/refresh', 'POST', {}, 200, customer)).cookie;
+    await api('/auth/refresh', 'POST', {}, 401, customer);
+    await api('/me', 'GET', undefined, 401, customer);
+    const profile = await api('/me', 'PATCH', { name: 'Updated' }, 200, admin);
+    assert.equal(profile.data.name, 'Updated');
+    const staffInput = { name: 'Test guide', email: 'guide@example.test', mobile: '01712345679', employeeCode: 'RH-test', role: 'Guide' };
+    const invite = await api('/admin/staff', 'POST', staffInput, 200, admin);
+    const first = await link(staffInput.email, 'StaffInvite');
+    await api(`/admin/staff/${invite.data.id}`, 'PATCH', { reissue: true }, 200, admin);
+    await api('/auth/staff-setup', 'POST', { token: first, password: input.password }, 401);
+    await api('/auth/staff-setup', 'POST', { token: await link(staffInput.email, 'StaffInvite'), password: input.password });
+    const guide = (await api('/auth/login', 'POST', { email: staffInput.email, password: input.password })).cookie;
+    const dep = DEMO_IDS.departures.sajekAvailable.toHexString();
+    const checkpoints = `/departures/${dep}/checkpoints`;
+    await api(checkpoints, 'GET', undefined, 403, guide);
+    await api(`/admin/departures/${dep}/assignments`, 'POST', { staffId: invite.data.id, assignmentRole: 'SupportGuide' }, 200, admin);
+    assert.equal((await api('/staff/my-departures', 'GET', undefined, 200, guide)).data.length, 1);
+    await api(`/admin/staff/${invite.data.id}`, 'PATCH', { status: 'Disabled' }, 409, admin);
+    const checkpoint = { title: 'Meet group', location: 'Dhaka', scheduledTime: '09:00' };
+    await api(checkpoints, 'POST', { ...checkpoint, updatedBy: 'not-a-server-actor' }, 422, guide);
+    const created = (await api(checkpoints, 'POST', checkpoint, 200, guide)).data;
+    const changed = (await api(checkpoints, 'PATCH', { id: created.id, status: 'done' }, 200, guide)).data;
+    assert.equal(created.updatedBy, (await db.collection('users').findOne({ email: staffInput.email }))._id.toHexString());
+    assert.equal(changed.updatedBy, created.updatedBy);
+    assert.ok(Date.parse(changed.updatedAt) >= Date.parse(created.updatedAt));
+    await api('/admin' + checkpoints, 'GET', undefined, 403, guide);
+    assert.equal((await api('/admin' + checkpoints, 'GET', undefined, 200, admin)).data.progress, 100);
+    // Force ONLY audit inserts to fail on this disposable DB. Business write must roll back.
+    await db.command({ collMod: 'auditEvents', validator: { action: { $ne: 'checkpoint.created' } } });
+    await api(checkpoints, 'POST', checkpoint, 503, guide);
+    assert.equal(await db.collection('departureCheckpoints').countDocuments(), 1);
+    await installCoreDatabaseSchema(db);
+    await stop(); await start();
+    assert.equal((await api('/admin/activity?action=checkpoint.created', 'GET', undefined, 200, admin)).data.total, 1);
+    await api('/auth/forgot-password', 'POST', { email: input.email });
+    const reset = { token: await link(input.email, 'PasswordReset'), password: 'replacement-123' };
+    await api('/auth/reset-password', 'POST', reset);
+    await api('/auth/reset-password', 'POST', reset, 401);
+    await api('/me', 'GET', undefined, 401, admin);
+    await api('/auth/logout', 'POST', {}, 200, guide);
+    await api('/auth/refresh', 'POST', {}, 401, guide);
+    console.log('PASS: real HTTP sessions, staff invite, assignment isolation, checkpoint history, rollback and restart persistence.');
+  } finally {
+    await stop();
+    await db.dropDatabase();
+    await client.close();
+  }
+}
+run().catch(error => { console.error(error.message); process.exitCode = 1; });

@@ -11,6 +11,7 @@ export type AppEnv = {
   mongodbDatabase: string;
   guestLookupTokenSecret: string | null;
   accessTokenSecret: string | null;
+  contactKey: string | null;
   logLevel: 'debug' | 'info' | 'warn' | 'error';
 };
 
@@ -36,6 +37,7 @@ export function getEnv(): AppEnv {
     mongodbDatabase: process.env.MONGODB_DB_NAME ?? 'tour_ostad',
     guestLookupTokenSecret: optional('GUEST_LOOKUP_TOKEN_SECRET', process.env.GUEST_LOOKUP_TOKEN_SECRET),
     accessTokenSecret: optional('ACCESS_TOKEN_SECRET', process.env.ACCESS_TOKEN_SECRET),
+    contactKey: optional('CONTACT_ENCRYPTION_KEY', process.env.CONTACT_ENCRYPTION_KEY),
     logLevel: ['debug', 'info', 'warn', 'error'].includes(level)
       ? (level as AppEnv['logLevel'])
       : 'info',
