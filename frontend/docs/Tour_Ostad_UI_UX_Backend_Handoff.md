@@ -718,7 +718,7 @@ This table maps the Master Plan assignments to this handoff and to the current p
 
 | Master Plan task | Handoff location | Current prototype status |
 |---|---|---|
-| SF-01 Next.js app setup | `Sifat_Tour_Ostad_Frontend_Implementation/app/`, `components/`, `lib/`, `package.json`, `.nvmrc`, and build output | Implemented locally: Next.js App Router baseline exists; preserve it during backend merge |
+| SF-01 Next.js app setup | `frontend/app/`, `components/`, `lib/`, `package.json`, `.nvmrc`, and build output | Implemented locally: Next.js App Router baseline exists; preserve it during backend merge |
 | SF-02 API client wrapper | API conventions; frontend integration rules; apiFetch example | Not implemented: must be built in the main Next.js app |
 | SF-03 Auth store/protected routes | Auth API; security rules; route structure | Partial: login/account views exist; real store, guards, session refresh, and 404 remain |
 | SF-04 Registration | Auth API and registration field contract | Partial: registration view exists; real validation and duplicate errors remain |
@@ -762,7 +762,7 @@ This table maps the Master Plan assignments to this handoff and to the current p
 
 ## 22. What you can use now and what you must build next
 
-You can use `Sifat_Tour_Ostad_Frontend_Implementation/` as the current frontend baseline. The original `UI UX design/` buildless prototype remains the visual reference, while the implementation folder contains the Next.js App Router routes, shared CSS, mock data, API boundary, booking/payment screens, admin/staff screens, responsive fixes, Bengali localization, shared dropdown controls, and automated checks.
+You can use `frontend/` as the current frontend baseline. The original `UI UX design/` buildless prototype remains the visual reference, while the `frontend/` folder contains the Next.js App Router routes, shared CSS, mock data, API boundary, booking/payment screens, admin/staff screens, responsive fixes, Bengali localization, shared dropdown controls, and automated checks.
 
 Before calling the frontend complete, the main Next.js project still needs:
 

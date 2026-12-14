@@ -45,7 +45,7 @@ One commit per task where possible; reference follow-ups as
 - Link the task's Expected Deliverable ("Done When") from the Master Plan
   in the PR body and show how it is met.
 - A PR needs: passing `npm run typecheck`, passing smoke test
-  (`npm test` inside `Sifat_Tour_Ostad_Frontend_Implementation/`),
+  (`npm test` inside `frontend/`),
   no secrets in diff, and an OpenAPI entry for every new endpoint (RH-04).
 - PM (Sakib) merges. `main` deploys to staging automatically once CI
   (OT-05) lands; until then the author confirms staging manually (OT-04).
