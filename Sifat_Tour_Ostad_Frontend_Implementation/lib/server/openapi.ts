@@ -42,6 +42,276 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/packages': {
+        get: {
+          tags: ['catalog'],
+          summary: 'Search the published package catalog (MO-06)',
+          operationId: 'listPublicPackages',
+          parameters: [
+            { name: 'q', in: 'query', schema: { type: 'string', maxLength: 160 } },
+            { name: 'destination', in: 'query', schema: { type: 'string' } },
+            { name: 'minPrice', in: 'query', schema: { type: 'integer', minimum: 0 } },
+            { name: 'maxPrice', in: 'query', schema: { type: 'integer', minimum: 0 } },
+            { name: 'durationMin', in: 'query', schema: { type: 'integer', minimum: 1 } },
+            { name: 'durationMax', in: 'query', schema: { type: 'integer', minimum: 1 } },
+            { name: 'departureFrom', in: 'query', schema: { type: 'string', format: 'date' } },
+            { name: 'departureTo', in: 'query', schema: { type: 'string', format: 'date' } },
+            {
+              name: 'difficulty',
+              in: 'query',
+              schema: { type: 'string', enum: ['easy', 'moderate', 'challenging'] },
+            },
+            {
+              name: 'sort',
+              in: 'query',
+              schema: {
+                type: 'string',
+                enum: ['recommended', 'price_asc', 'price_desc', 'duration_asc', 'departure_asc', 'newest'],
+              },
+            },
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 12 } },
+            { name: 'lang', in: 'query', schema: { type: 'string', enum: ['en', 'bn'], default: 'en' } },
+          ],
+          responses: {
+            '200': {
+              description: 'Published package cards plus pagination metadata.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: { type: 'array', items: { $ref: '#/components/schemas/PublicPackageCard' } },
+                      meta: { $ref: '#/components/schemas/Meta' },
+                    },
+                  },
+                },
+              },
+            },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/packages/{slug}': {
+        get: {
+          tags: ['catalog'],
+          summary: 'Read a published package detail (MO-07)',
+          operationId: 'getPublicPackageDetail',
+          parameters: [
+            { $ref: '#/components/parameters/PackageSlug' },
+            { name: 'lang', in: 'query', schema: { type: 'string', enum: ['en', 'bn'], default: 'en' } },
+          ],
+          responses: {
+            '200': { description: 'Full localized package, itinerary, media, departures, prices, and reviews.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/departures/{departureId}/availability': {
+        get: {
+          tags: ['catalog'],
+          summary: 'Read live public departure availability (MO-07)',
+          operationId: 'getDepartureAvailability',
+          parameters: [{ $ref: '#/components/parameters/DepartureId' }],
+          responses: {
+            '200': {
+              description: 'Server-derived seats and exact participant prices.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: { $ref: '#/components/schemas/DepartureAvailability' },
+                      meta: { $ref: '#/components/schemas/Meta' },
+                    },
+                  },
+                },
+              },
+            },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/bookings/holds': {
+        post: {
+          tags: ['booking'],
+          summary: 'Create an atomic 15-minute seat hold (MO-09)',
+          operationId: 'createSeatHold',
+          parameters: [{ name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 200 } }],
+          responses: {
+            '200': { description: 'Pending booking and active hold created or replayed.' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/bookings/{bookingId}/hold': {
+        get: {
+          tags: ['booking'],
+          summary: 'Read authoritative hold countdown and lazily expire it (MO-10)',
+          operationId: 'getBookingHoldState',
+          parameters: [
+            { name: 'bookingId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+            { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 200 } },
+          ],
+          responses: {
+            '200': { description: 'No-store authoritative Active/Expired hold state.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/bookings/{bookingId}/submit': {
+        post: {
+          tags: ['booking'],
+          summary: 'Submit participant details and consume an active hold (MO-11)',
+          operationId: 'submitBooking',
+          parameters: [
+            { name: 'bookingId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+            { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 200 } },
+          ],
+          responses: {
+            '200': { description: 'Booking submitted idempotently; hold consumed.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/bookings/{bookingId}/coupon': {
+        post: {
+          tags: ['booking', 'promotion'],
+          summary: 'Validate and apply one coupon to a pending booking (MO-15)',
+          operationId: 'applyBookingCoupon',
+          parameters: [
+            { name: 'bookingId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+            { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 200 } },
+          ],
+          requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CouponApply' } } } },
+          responses: {
+            '200': { description: 'Server-calculated discount and authoritative booking price.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/bookings/guest-lookup': {
+        post: {
+          tags: ['booking'],
+          summary: 'Look up a guest booking by reference and email (MO-14)',
+          operationId: 'lookupGuestBooking',
+          description: 'Rate-limited exact match. Wrong reference/email returns the same generic not-found response.',
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/GuestBookingLookup' } } },
+          },
+          responses: {
+            '200': { description: 'Non-PII booking summary plus a short-lived signed read token.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/admin/bookings/{bookingId}/approve': {
+        post: {
+          tags: ['admin', 'booking'],
+          summary: 'Approve a submitted pending booking (MO-12)',
+          operationId: 'approveBooking',
+          description: 'Requires interim admin actor headers until RH-08. Confirmation is atomic and idempotent.',
+          parameters: [
+            { name: 'bookingId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+            { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 200 } },
+          ],
+          requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/BookingApproval' } } } },
+          responses: {
+            '200': { description: 'Booking confirmed once and departure confirmed-seat count incremented once.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/bookings/{bookingId}/reject': {
+        post: {
+          tags: ['admin', 'booking'],
+          summary: 'Reject a submitted pending booking (MO-12)',
+          operationId: 'rejectBooking',
+          description: 'Requires a reason, appends status history, and releases the seat reservation exactly once.',
+          parameters: [
+            { name: 'bookingId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+            { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 200 } },
+          ],
+          requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/BookingRejection' } } } },
+          responses: {
+            '200': { description: 'Booking rejected idempotently with status-history evidence.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/coupons': {
+        get: {
+          tags: ['admin', 'promotion'],
+          summary: 'List coupon policies (MO-15)',
+          operationId: 'listCoupons',
+          parameters: [
+            { name: 'q', in: 'query', schema: { type: 'string', maxLength: 80 } },
+            { name: 'status', in: 'query', schema: { type: 'string', enum: ['Draft', 'Active', 'Disabled', 'Expired'] } },
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 } },
+          ],
+          responses: {
+            '200': { description: 'Paginated coupon policies and usage counts.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+          },
+        },
+        post: {
+          tags: ['admin', 'promotion'],
+          summary: 'Create a coupon policy (MO-15)',
+          operationId: 'createCoupon',
+          requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CouponWrite' } } } },
+          responses: {
+            '200': { description: 'Coupon policy created.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/coupons/{couponId}': {
+        patch: {
+          tags: ['admin', 'promotion'],
+          summary: 'Update a coupon policy (MO-15)',
+          operationId: 'updateCoupon',
+          parameters: [{ name: 'couponId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
+          requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CouponPatch' } } } },
+          responses: {
+            '200': { description: 'Coupon policy updated.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
       '/admin/activity': {
         get: {
           tags: ['admin'],
@@ -390,6 +660,184 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/admin/notifications': {
+        get: {
+          tags: ['admin', 'notifications'],
+          summary: 'List notification delivery logs (MO-25)',
+          operationId: 'listNotificationLogs',
+          description: 'Admin-only, newest-first delivery log. Recipient addresses are masked.',
+          parameters: [
+            {
+              name: 'status',
+              in: 'query',
+              schema: { type: 'string', enum: ['Queued', 'Sending', 'Sent', 'Failed', 'Read'] },
+            },
+            {
+              name: 'channel',
+              in: 'query',
+              schema: { type: 'string', enum: ['InApp', 'Email', 'SMS', 'WhatsApp'] },
+            },
+            { name: 'templateKey', in: 'query', schema: { type: 'string' } },
+            { name: 'subjectType', in: 'query', schema: { type: 'string' } },
+            { name: 'from', in: 'query', schema: { type: 'string', format: 'date-time' } },
+            { name: 'to', in: 'query', schema: { type: 'string', format: 'date-time' } },
+            { name: 'page', in: 'query', schema: { type: 'integer', default: 1, minimum: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', default: 25, minimum: 1, maximum: 100 } },
+          ],
+          responses: {
+            '200': {
+              description: 'Paginated notification delivery records.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: { type: 'array', items: { $ref: '#/components/schemas/NotificationLog' } },
+                      meta: { $ref: '#/components/schemas/Meta' },
+                    },
+                  },
+                },
+              },
+            },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/cms/public/{slug}': {
+        get: {
+          tags: ['cms'],
+          summary: 'Read eligible published CMS content (MO-27)',
+          operationId: 'getPublicCmsContent',
+          parameters: [
+            { name: 'slug', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'lang', in: 'query', schema: { type: 'string', enum: ['en', 'bn'], default: 'en' } },
+          ],
+          responses: {
+            '200': {
+              description: 'Published content within its optional display interval.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: { $ref: '#/components/schemas/CmsContent' },
+                      meta: { $ref: '#/components/schemas/Meta' },
+                    },
+                  },
+                },
+              },
+            },
+            '404': { description: 'No eligible published content exists.' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/admin/notifications/{notificationId}/retry': {
+        post: {
+          tags: ['admin', 'notifications'],
+          summary: 'Queue another attempt for a failed notification (MO-25)',
+          operationId: 'retryFailedNotification',
+          parameters: [
+            {
+              name: 'notificationId',
+              in: 'path',
+              required: true,
+              schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+            },
+          ],
+          responses: {
+            '200': {
+              description: 'Failed delivery returned to the durable queue.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: { $ref: '#/components/schemas/NotificationLog' },
+                      meta: { $ref: '#/components/schemas/Meta' },
+                    },
+                  },
+                },
+              },
+            },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { description: 'Notification not found.' },
+            '409': { description: 'Not failed or the maximum of three attempts was reached.' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/admin/cms': {
+        get: {
+          tags: ['admin', 'cms'],
+          summary: 'List CMS content (MO-27)',
+          operationId: 'listCmsContent',
+          parameters: [
+            { name: 'contentType', in: 'query', schema: { type: 'string' } },
+            { name: 'status', in: 'query', schema: { type: 'string', enum: ['Draft', 'Published', 'Archived'] } },
+            { name: 'language', in: 'query', schema: { type: 'string', enum: ['en', 'bn'] } },
+            { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', default: 25, maximum: 100 } },
+          ],
+          responses: {
+            '200': { description: 'Paginated CMS content.' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+          },
+        },
+        post: {
+          tags: ['admin', 'cms'],
+          summary: 'Create CMS content (MO-27)',
+          operationId: 'createCmsContent',
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/CmsContentWrite' } } },
+          },
+          responses: {
+            '200': { description: 'CMS content created.' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '409': { description: 'Slug/language already exists.' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/cms/{slug}': {
+        get: {
+          tags: ['admin', 'cms'],
+          summary: 'Read CMS content including version history (MO-27)',
+          operationId: 'getAdminCmsContent',
+          parameters: [
+            { name: 'slug', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'lang', in: 'query', schema: { type: 'string', enum: ['en', 'bn'], default: 'en' } },
+          ],
+          responses: {
+            '200': { description: 'CMS content and version history.' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { description: 'CMS content not found.' },
+          },
+        },
+        patch: {
+          tags: ['admin', 'cms'],
+          summary: 'Create the next CMS content version (MO-27)',
+          operationId: 'updateCmsContent',
+          parameters: [
+            { name: 'slug', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'lang', in: 'query', schema: { type: 'string', enum: ['en', 'bn'], default: 'en' } },
+          ],
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/CmsContentWrite' } } },
+          },
+          responses: {
+            '200': { description: 'New CMS version stored; prior version retained in history.' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { description: 'CMS content not found.' },
+            '409': { description: 'Concurrent edit conflict.' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
       '/openapi': {
         get: {
           tags: ['system'],
@@ -421,11 +869,23 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           required: true,
           schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
         },
+        PackageSlug: {
+          name: 'slug',
+          in: 'path',
+          required: true,
+          schema: { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
+        },
       },
       schemas: {
         Meta: {
           type: 'object',
-          properties: { correlationId: { type: 'string', format: 'uuid' } },
+          properties: {
+            correlationId: { type: 'string', format: 'uuid' },
+            page: { type: 'integer', minimum: 1 },
+            pageSize: { type: 'integer', minimum: 1 },
+            total: { type: 'integer', minimum: 0 },
+            totalPages: { type: 'integer', minimum: 0 },
+          },
         },
         ApiError: {
           type: 'object',
@@ -464,6 +924,76 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             time: { type: 'string', format: 'date-time' },
           },
         },
+        PublicPackageCard: {
+          type: 'object',
+          required: [
+            'id',
+            'slug',
+            'title',
+            'shortDescription',
+            'destination',
+            'durationDays',
+            'difficulty',
+            'startingPrice',
+            'availability',
+            'coverImage',
+          ],
+          properties: {
+            id: { type: 'string' },
+            slug: { type: 'string' },
+            title: { type: 'string' },
+            shortDescription: { type: 'string' },
+            destination: { type: 'string' },
+            durationDays: { type: 'integer' },
+            difficulty: { type: 'string', enum: ['easy', 'moderate', 'challenging'] },
+            startingPrice: {
+              type: 'object',
+              properties: {
+                amount: { type: 'integer', minimum: 0 },
+                currency: { type: 'string', enum: ['BDT'] },
+              },
+            },
+            nextDeparture: { type: 'string', format: 'date-time', nullable: true },
+            availability: {
+              type: 'object',
+              properties: {
+                status: { type: 'string', enum: ['available', 'limited', 'sold_out', 'not_open'] },
+                seatsLeft: { type: 'integer', minimum: 0 },
+              },
+            },
+            coverImage: {
+              type: 'object',
+              properties: {
+                url: { type: 'string', nullable: true },
+                alt: { type: 'string' },
+              },
+            },
+            tag: { type: 'string' },
+          },
+        },
+        DepartureAvailability: {
+          type: 'object',
+          required: [
+            'departureId',
+            'capacity',
+            'confirmedSeats',
+            'heldSeats',
+            'availableSeats',
+            'status',
+            'priceTiers',
+            'holdMinutes',
+          ],
+          properties: {
+            departureId: { type: 'string' },
+            capacity: { type: 'integer', minimum: 1 },
+            confirmedSeats: { type: 'integer', minimum: 0 },
+            heldSeats: { type: 'integer', minimum: 0 },
+            availableSeats: { type: 'integer', minimum: 0 },
+            status: { type: 'string', enum: ['available', 'limited', 'sold_out', 'not_open'] },
+            priceTiers: { $ref: '#/components/schemas/DeparturePrices' },
+            holdMinutes: { type: 'integer', minimum: 1, example: 15 },
+          },
+        },
         PackageWrite: {
           type: 'object',
           required: [
@@ -487,9 +1017,12 @@ export function buildOpenApiSpec(): Record<string, unknown> {
               type: 'string',
               enum: ['easy', 'moderate', 'challenging'],
             },
+            confirmationMode: { type: 'string', enum: ['AutoPayment', 'AdminApproval'], default: 'AdminApproval' },
             startingPrice: { type: 'integer', minimum: 0, description: 'Exact BDT amount.' },
             inclusions: { type: 'array', items: { type: 'string' } },
             exclusions: { type: 'array', items: { type: 'string' } },
+            terms: { type: 'string', nullable: true },
+            cancellationPolicy: { type: 'string', nullable: true },
             faq: {
               type: 'array',
               items: {
@@ -519,9 +1052,12 @@ export function buildOpenApiSpec(): Record<string, unknown> {
               type: 'string',
               enum: ['easy', 'moderate', 'challenging'],
             },
+            confirmationMode: { type: 'string', enum: ['AutoPayment', 'AdminApproval'] },
             startingPrice: { type: 'integer', minimum: 0 },
             inclusions: { type: 'array', items: { type: 'string' } },
             exclusions: { type: 'array', items: { type: 'string' } },
+            terms: { type: 'string', nullable: true },
+            cancellationPolicy: { type: 'string', nullable: true },
             faq: { type: 'array', items: { type: 'object' } },
             coverMediaId: { type: 'string', nullable: true },
             galleryMediaIds: { type: 'array', items: { type: 'string' } },
@@ -614,6 +1150,145 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           type: 'object',
           required: ['reason'],
           properties: { reason: { type: 'string', minLength: 5, maxLength: 500 } },
+        },
+        BookingApproval: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { reason: { type: 'string', minLength: 5, maxLength: 500 } },
+        },
+        BookingRejection: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['reason'],
+          properties: { reason: { type: 'string', minLength: 5, maxLength: 500 } },
+        },
+        GuestBookingLookup: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['reference', 'email'],
+          properties: {
+            reference: { type: 'string', minLength: 4, maxLength: 32, example: 'TO-2026-12AB34CD' },
+            email: { type: 'string', format: 'email', maxLength: 254 },
+          },
+        },
+        CouponApply: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['code'],
+          properties: { code: { type: 'string', minLength: 2, maxLength: 40 } },
+        },
+        CouponWrite: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'code', 'status', 'discountType', 'discountValue', 'minimumBookingAmount',
+            'maximumDiscount', 'usageLimit', 'perCustomerLimit', 'validFrom', 'validUntil', 'packageIds',
+          ],
+          properties: {
+            code: { type: 'string', minLength: 2, maxLength: 40 },
+            status: { type: 'string', enum: ['Draft', 'Active', 'Disabled'] },
+            discountType: { type: 'string', enum: ['Fixed', 'Percentage'] },
+            discountValue: { type: 'integer', minimum: 1 },
+            minimumBookingAmount: { type: 'integer', minimum: 0 },
+            maximumDiscount: { type: 'integer', minimum: 1, nullable: true },
+            usageLimit: { type: 'integer', minimum: 1, nullable: true },
+            perCustomerLimit: { type: 'integer', minimum: 1 },
+            validFrom: { type: 'string', format: 'date-time' },
+            validUntil: { type: 'string', format: 'date-time' },
+            packageIds: { type: 'array', uniqueItems: true, items: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+          },
+        },
+        CouponPatch: {
+          type: 'object',
+          minProperties: 1,
+          additionalProperties: false,
+          properties: {
+            code: { type: 'string', minLength: 2, maxLength: 40 },
+            status: { type: 'string', enum: ['Draft', 'Active', 'Disabled'] },
+            discountType: { type: 'string', enum: ['Fixed', 'Percentage'] },
+            discountValue: { type: 'integer', minimum: 1 },
+            minimumBookingAmount: { type: 'integer', minimum: 0 },
+            maximumDiscount: { type: 'integer', minimum: 1, nullable: true },
+            usageLimit: { type: 'integer', minimum: 1, nullable: true },
+            perCustomerLimit: { type: 'integer', minimum: 1 },
+            validFrom: { type: 'string', format: 'date-time' },
+            validUntil: { type: 'string', format: 'date-time' },
+            packageIds: { type: 'array', uniqueItems: true, items: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+          },
+        },
+        NotificationLog: {
+          type: 'object',
+          required: [
+            'id',
+            'recipient',
+            'eventId',
+            'templateKey',
+            'channel',
+            'status',
+            'attemptCount',
+            'maxAttempts',
+            'retryEligible',
+          ],
+          properties: {
+            id: { type: 'string' },
+            recipient: { type: 'string', description: 'Masked destination or recipient user ID.' },
+            eventId: { type: 'string' },
+            subjectType: { type: 'string' },
+            subjectId: { type: 'string' },
+            templateKey: { type: 'string' },
+            channel: { type: 'string', enum: ['InApp', 'Email', 'SMS', 'WhatsApp'] },
+            status: { type: 'string', enum: ['Queued', 'Sending', 'Sent', 'Failed', 'Read'] },
+            attemptCount: { type: 'integer', minimum: 0 },
+            maxAttempts: { type: 'integer', example: 3 },
+            retryEligible: { type: 'boolean' },
+            nextAttemptAt: { type: 'string', format: 'date-time', nullable: true },
+            sentAt: { type: 'string', format: 'date-time', nullable: true },
+            failureReason: { type: 'string', nullable: true },
+            errorCode: { type: 'string', nullable: true },
+            providerMessageId: { type: 'string', nullable: true },
+            createdAt: { type: 'string', format: 'date-time' },
+            updatedAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        CmsContent: {
+          type: 'object',
+          required: ['id', 'slug', 'contentType', 'language', 'title', 'body', 'version'],
+          properties: {
+            id: { type: 'string' },
+            slug: { type: 'string' },
+            contentType: { type: 'string', enum: ['Page', 'Banner', 'FAQ', 'Terms', 'About', 'Home'] },
+            language: { type: 'string', enum: ['en', 'bn'] },
+            title: { type: 'string' },
+            body: { type: 'string' },
+            status: { type: 'string', enum: ['Draft', 'Published', 'Archived'] },
+            version: { type: 'integer', minimum: 1 },
+            mediaIds: { type: 'array', items: { type: 'string' } },
+            altText: { type: 'string', nullable: true },
+            targetUrl: { type: 'string', nullable: true },
+            displayOrder: { type: 'integer', minimum: 0 },
+            startsAt: { type: 'string', format: 'date-time', nullable: true },
+            endsAt: { type: 'string', format: 'date-time', nullable: true },
+            publishedAt: { type: 'string', format: 'date-time', nullable: true },
+            createdAt: { type: 'string', format: 'date-time' },
+            updatedAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        CmsContentWrite: {
+          type: 'object',
+          properties: {
+            slug: { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
+            contentType: { type: 'string', enum: ['Page', 'Banner', 'FAQ', 'Terms', 'About', 'Home'] },
+            language: { type: 'string', enum: ['en', 'bn'] },
+            title: { type: 'string', maxLength: 200 },
+            body: { type: 'string', maxLength: 50000, description: 'Plain text; HTML is rejected.' },
+            status: { type: 'string', enum: ['Draft', 'Published', 'Archived'] },
+            mediaIds: { type: 'array', maxItems: 20, items: { type: 'string' } },
+            altText: { type: 'string', nullable: true, maxLength: 300 },
+            targetUrl: { type: 'string', nullable: true },
+            displayOrder: { type: 'integer', minimum: 0 },
+            startsAt: { type: 'string', format: 'date-time', nullable: true },
+            endsAt: { type: 'string', format: 'date-time', nullable: true },
+          },
         },
         AuditEvent: {
           type: 'object',

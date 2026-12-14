@@ -10,7 +10,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node tests/smoke-test.mjs && npm run test:db-contract",
-    "test:db-contract": "tsc -p tsconfig.database-test.json && node --test .database-test/tests/database-contract.test.js .database-test/tests/demo-seed.test.js .database-test/tests/package-crud.test.js .database-test/tests/itinerary-crud.test.js .database-test/tests/departure-crud.test.js"
+    "test:db-contract": "tsc -p tsconfig.database-test.json && node --test .database-test/tests/database-contract.test.js .database-test/tests/demo-seed.test.js .database-test/tests/package-crud.test.js .database-test/tests/itinerary-crud.test.js .database-test/tests/departure-crud.test.js .database-test/tests/public-catalog.test.js .database-test/tests/tour-detail.test.js .database-test/tests/seat-hold.test.js .database-test/tests/hold-expiry.test.js .database-test/tests/booking-submit.test.js .database-test/tests/booking-state.test.js .database-test/tests/guest-lookup.test.js .database-test/tests/coupon-api.test.js .database-test/tests/notification-service.test.js .database-test/tests/notification-log-retry.test.js .database-test/tests/cms-api.test.js"
   },
   "dependencies": {
     "mongodb": "7.10.0",
