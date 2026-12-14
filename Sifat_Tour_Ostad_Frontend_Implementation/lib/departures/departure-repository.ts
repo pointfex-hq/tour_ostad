@@ -1,6 +1,7 @@
 import { Long, MongoServerError, ObjectId, type ClientSession, type Db, type Document } from 'mongodb';
 import { COLLECTIONS } from '../db/collection-names';
 import { ApiError } from '../server/api-envelope';
+import { deriveDepartureAvailability } from './departure-availability';
 import type {
   DepartureCreateInput,
   DepartureStatus,
@@ -102,26 +103,6 @@ function assertEditable(status: DepartureStatus): void {
   }
 }
 
-function availability(
-  document: Document,
-  confirmedSeats: number,
-  heldSeats: number,
-  now: Date,
-): Pick<DepartureDto, 'availableSeats' | 'availability'> {
-  const capacity = exactInteger(document.capacity, 'capacity');
-  const availableSeats = Math.max(0, capacity - confirmedSeats - heldSeats);
-  const opensAt = document.bookingOpensAt as Date | null;
-  const closesAt = document.bookingClosesAt as Date | null;
-  const isOpen =
-    (document.status === 'Published' || document.status === 'Scheduled') &&
-    (!opensAt || opensAt <= now) &&
-    (!closesAt || closesAt >= now);
-  if (!isOpen) return { availableSeats, availability: 'not_open' };
-  if (availableSeats === 0) return { availableSeats, availability: 'sold_out' };
-  const limitedAt = Math.max(3, Math.ceil(capacity * 0.2));
-  return { availableSeats, availability: availableSeats <= limitedAt ? 'limited' : 'available' };
-}
-
 function toDto(document: Document, prices: PriceMap, heldSeats: number, now: Date): DepartureDto {
   const confirmedSeats = exactInteger(document.confirmedSeats, 'confirmed seat count');
   return {
@@ -133,7 +114,15 @@ function toDto(document: Document, prices: PriceMap, heldSeats: number, now: Dat
     capacity: exactInteger(document.capacity, 'capacity'),
     confirmedSeats,
     heldSeats,
-    ...availability(document, confirmedSeats, heldSeats, now),
+    ...deriveDepartureAvailability({
+      status: document.status as string,
+      capacity: exactInteger(document.capacity, 'capacity'),
+      confirmedSeats,
+      heldSeats,
+      bookingOpensAt: (document.bookingOpensAt as Date | null) ?? null,
+      bookingClosesAt: (document.bookingClosesAt as Date | null) ?? null,
+      now,
+    }),
     prices,
     status: document.status as DepartureStatus,
     bookingOpensAt: iso(document.bookingOpensAt),

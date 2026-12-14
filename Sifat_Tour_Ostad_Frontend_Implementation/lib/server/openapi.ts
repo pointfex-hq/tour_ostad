@@ -42,6 +42,57 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/packages': {
+        get: {
+          tags: ['catalog'],
+          summary: 'Search the published package catalog (MO-06)',
+          operationId: 'listPublicPackages',
+          parameters: [
+            { name: 'q', in: 'query', schema: { type: 'string', maxLength: 160 } },
+            { name: 'destination', in: 'query', schema: { type: 'string' } },
+            { name: 'minPrice', in: 'query', schema: { type: 'integer', minimum: 0 } },
+            { name: 'maxPrice', in: 'query', schema: { type: 'integer', minimum: 0 } },
+            { name: 'durationMin', in: 'query', schema: { type: 'integer', minimum: 1 } },
+            { name: 'durationMax', in: 'query', schema: { type: 'integer', minimum: 1 } },
+            { name: 'departureFrom', in: 'query', schema: { type: 'string', format: 'date' } },
+            { name: 'departureTo', in: 'query', schema: { type: 'string', format: 'date' } },
+            {
+              name: 'difficulty',
+              in: 'query',
+              schema: { type: 'string', enum: ['easy', 'moderate', 'challenging'] },
+            },
+            {
+              name: 'sort',
+              in: 'query',
+              schema: {
+                type: 'string',
+                enum: ['recommended', 'price_asc', 'price_desc', 'duration_asc', 'departure_asc', 'newest'],
+              },
+            },
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 12 } },
+            { name: 'lang', in: 'query', schema: { type: 'string', enum: ['en', 'bn'], default: 'en' } },
+          ],
+          responses: {
+            '200': {
+              description: 'Published package cards plus pagination metadata.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: { type: 'array', items: { $ref: '#/components/schemas/PublicPackageCard' } },
+                      meta: { $ref: '#/components/schemas/Meta' },
+                    },
+                  },
+                },
+              },
+            },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
       '/admin/activity': {
         get: {
           tags: ['admin'],
@@ -425,7 +476,13 @@ export function buildOpenApiSpec(): Record<string, unknown> {
       schemas: {
         Meta: {
           type: 'object',
-          properties: { correlationId: { type: 'string', format: 'uuid' } },
+          properties: {
+            correlationId: { type: 'string', format: 'uuid' },
+            page: { type: 'integer', minimum: 1 },
+            pageSize: { type: 'integer', minimum: 1 },
+            total: { type: 'integer', minimum: 0 },
+            totalPages: { type: 'integer', minimum: 0 },
+          },
         },
         ApiError: {
           type: 'object',
@@ -462,6 +519,53 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             env: { type: 'string', example: 'development' },
             mongodb: { type: 'string', example: 'configured' },
             time: { type: 'string', format: 'date-time' },
+          },
+        },
+        PublicPackageCard: {
+          type: 'object',
+          required: [
+            'id',
+            'slug',
+            'title',
+            'shortDescription',
+            'destination',
+            'durationDays',
+            'difficulty',
+            'startingPrice',
+            'availability',
+            'coverImage',
+          ],
+          properties: {
+            id: { type: 'string' },
+            slug: { type: 'string' },
+            title: { type: 'string' },
+            shortDescription: { type: 'string' },
+            destination: { type: 'string' },
+            durationDays: { type: 'integer' },
+            difficulty: { type: 'string', enum: ['easy', 'moderate', 'challenging'] },
+            startingPrice: {
+              type: 'object',
+              properties: {
+                amount: { type: 'integer', minimum: 0 },
+                currency: { type: 'string', enum: ['BDT'] },
+              },
+            },
+            nextDeparture: { type: 'string', format: 'date-time', nullable: true },
+            availability: {
+              type: 'object',
+              properties: {
+                status: { type: 'string', enum: ['available', 'limited', 'sold_out', 'not_open'] },
+                seatsLeft: { type: 'integer', minimum: 0 },
+              },
+            },
+            coverImage: {
+              type: 'object',
+              properties: {
+                url: { type: 'string', nullable: true },
+                alt: { type: 'string' },
+              },
+            },
+            tag: { type: 'string' },
           },
         },
         PackageWrite: {
