@@ -96,83 +96,185 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
-      '/admin/notifications': {
+      '/admin/packages': {
         get: {
-          tags: ['admin', 'notifications'],
-          summary: 'List notification delivery logs (MO-25)',
-          operationId: 'listNotificationLogs',
-          description: 'Admin-only, newest-first delivery log. Recipient addresses are masked.',
+          tags: ['admin', 'catalog'],
+          summary: 'List packages for administration (MO-03)',
+          operationId: 'listAdminPackages',
           parameters: [
+            { name: 'q', in: 'query', schema: { type: 'string' } },
             {
               name: 'status',
               in: 'query',
-              schema: { type: 'string', enum: ['Queued', 'Sending', 'Sent', 'Failed', 'Read'] },
+              schema: { type: 'string', enum: ['Draft', 'Published', 'Archived'] },
             },
-            {
-              name: 'channel',
-              in: 'query',
-              schema: { type: 'string', enum: ['InApp', 'Email', 'SMS', 'WhatsApp'] },
-            },
-            { name: 'templateKey', in: 'query', schema: { type: 'string' } },
-            { name: 'subjectType', in: 'query', schema: { type: 'string' } },
-            { name: 'from', in: 'query', schema: { type: 'string', format: 'date-time' } },
-            { name: 'to', in: 'query', schema: { type: 'string', format: 'date-time' } },
-            { name: 'page', in: 'query', schema: { type: 'integer', default: 1, minimum: 1 } },
-            { name: 'pageSize', in: 'query', schema: { type: 'integer', default: 25, minimum: 1, maximum: 100 } },
+            { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', default: 25 } },
           ],
           responses: {
-            '200': {
-              description: 'Paginated notification delivery records.',
-              content: {
-                'application/json': {
-                  schema: {
-                    type: 'object',
-                    properties: {
-                      data: { type: 'array', items: { $ref: '#/components/schemas/NotificationLog' } },
-                      meta: { $ref: '#/components/schemas/Meta' },
-                    },
-                  },
-                },
-              },
-            },
+            '200': { description: 'Paginated package list.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
             '403': { $ref: '#/components/responses/Forbidden' },
             '422': { $ref: '#/components/responses/ValidationError' },
-            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+        post: {
+          tags: ['admin', 'catalog'],
+          summary: 'Create a draft package (MO-03)',
+          operationId: 'createPackage',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/PackageWrite' } },
+            },
+          },
+          responses: {
+            '200': { description: 'Draft package created.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
           },
         },
       },
-      '/admin/notifications/{notificationId}/retry': {
-        post: {
-          tags: ['admin', 'notifications'],
-          summary: 'Queue another attempt for a failed notification (MO-25)',
-          operationId: 'retryFailedNotification',
-          parameters: [
-            {
-              name: 'notificationId',
-              in: 'path',
-              required: true,
-              schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+      '/admin/packages/{packageId}': {
+        get: {
+          tags: ['admin', 'catalog'],
+          summary: 'Read one package (MO-03)',
+          operationId: 'getAdminPackage',
+          parameters: [{ $ref: '#/components/parameters/PackageId' }],
+          responses: {
+            '200': { description: 'Package returned.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+          },
+        },
+        patch: {
+          tags: ['admin', 'catalog'],
+          summary: 'Update a non-archived package (MO-03)',
+          operationId: 'updatePackage',
+          parameters: [{ $ref: '#/components/parameters/PackageId' }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/PackagePatch' } },
             },
+          },
+          responses: {
+            '200': { description: 'Package updated.' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/packages/{packageId}/publish': {
+        post: {
+          tags: ['admin', 'catalog'],
+          summary: 'Publish a complete package (MO-03)',
+          operationId: 'publishPackage',
+          parameters: [{ $ref: '#/components/parameters/PackageId' }],
+          responses: {
+            '200': { description: 'Package published.' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/packages/{packageId}/archive': {
+        post: {
+          tags: ['admin', 'catalog'],
+          summary: 'Archive a package (MO-03)',
+          operationId: 'archivePackage',
+          parameters: [{ $ref: '#/components/parameters/PackageId' }],
+          responses: {
+            '200': { description: 'Package archived.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+          },
+        },
+      },
+      '/admin/packages/{packageId}/itinerary': {
+        get: {
+          tags: ['admin', 'catalog'],
+          summary: 'List ordered itinerary days (MO-04)',
+          operationId: 'listItineraryDays',
+          parameters: [{ $ref: '#/components/parameters/PackageId' }],
+          responses: {
+            '200': { description: 'Itinerary days in contiguous order.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+          },
+        },
+        post: {
+          tags: ['admin', 'catalog'],
+          summary: 'Append an itinerary day to a draft package (MO-04)',
+          operationId: 'createItineraryDay',
+          parameters: [{ $ref: '#/components/parameters/PackageId' }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ItineraryDayWrite' } },
+            },
+          },
+          responses: {
+            '200': { description: 'Itinerary day created.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/packages/{packageId}/itinerary/{dayId}': {
+        patch: {
+          tags: ['admin', 'catalog'],
+          summary: 'Edit a draft itinerary day (MO-04)',
+          operationId: 'updateItineraryDay',
+          parameters: [
+            { $ref: '#/components/parameters/PackageId' },
+            { $ref: '#/components/parameters/ItineraryDayId' },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ItineraryDayPatch' } },
+            },
+          },
+          responses: {
+            '200': { description: 'Itinerary day updated.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+        delete: {
+          tags: ['admin', 'catalog'],
+          summary: 'Delete a draft itinerary day and compact order (MO-04)',
+          operationId: 'deleteItineraryDay',
+          parameters: [
+            { $ref: '#/components/parameters/PackageId' },
+            { $ref: '#/components/parameters/ItineraryDayId' },
           ],
           responses: {
-            '200': {
-              description: 'Failed delivery returned to the durable queue.',
-              content: {
-                'application/json': {
-                  schema: {
-                    type: 'object',
-                    properties: {
-                      data: { $ref: '#/components/schemas/NotificationLog' },
-                      meta: { $ref: '#/components/schemas/Meta' },
-                    },
-                  },
-                },
-              },
+            '200': { description: 'Day deleted; remaining ordered itinerary returned.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+          },
+        },
+      },
+      '/admin/packages/{packageId}/itinerary/reorder': {
+        put: {
+          tags: ['admin', 'catalog'],
+          summary: 'Reorder every itinerary day atomically (MO-04)',
+          operationId: 'reorderItineraryDays',
+          parameters: [{ $ref: '#/components/parameters/PackageId' }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ItineraryReorder' } },
             },
-            '403': { $ref: '#/components/responses/Forbidden' },
-            '404': { description: 'Notification not found.' },
-            '409': { description: 'Not failed or the maximum of three attempts was reached.' },
-            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+          responses: {
+            '200': { description: 'Contiguously reordered itinerary returned.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
           },
         },
       },
@@ -274,6 +376,86 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/admin/notifications': {
+        get: {
+          tags: ['admin', 'notifications'],
+          summary: 'List notification delivery logs (MO-25)',
+          operationId: 'listNotificationLogs',
+          description: 'Admin-only, newest-first delivery log. Recipient addresses are masked.',
+          parameters: [
+            {
+              name: 'status',
+              in: 'query',
+              schema: { type: 'string', enum: ['Queued', 'Sending', 'Sent', 'Failed', 'Read'] },
+            },
+            {
+              name: 'channel',
+              in: 'query',
+              schema: { type: 'string', enum: ['InApp', 'Email', 'SMS', 'WhatsApp'] },
+            },
+            { name: 'templateKey', in: 'query', schema: { type: 'string' } },
+            { name: 'subjectType', in: 'query', schema: { type: 'string' } },
+            { name: 'from', in: 'query', schema: { type: 'string', format: 'date-time' } },
+            { name: 'to', in: 'query', schema: { type: 'string', format: 'date-time' } },
+            { name: 'page', in: 'query', schema: { type: 'integer', default: 1, minimum: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', default: 25, minimum: 1, maximum: 100 } },
+          ],
+          responses: {
+            '200': {
+              description: 'Paginated notification delivery records.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: { type: 'array', items: { $ref: '#/components/schemas/NotificationLog' } },
+                      meta: { $ref: '#/components/schemas/Meta' },
+                    },
+                  },
+                },
+              },
+            },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/admin/notifications/{notificationId}/retry': {
+        post: {
+          tags: ['admin', 'notifications'],
+          summary: 'Queue another attempt for a failed notification (MO-25)',
+          operationId: 'retryFailedNotification',
+          parameters: [
+            {
+              name: 'notificationId',
+              in: 'path',
+              required: true,
+              schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+            },
+          ],
+          responses: {
+            '200': {
+              description: 'Failed delivery returned to the durable queue.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: { $ref: '#/components/schemas/NotificationLog' },
+                      meta: { $ref: '#/components/schemas/Meta' },
+                    },
+                  },
+                },
+              },
+            },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { description: 'Notification not found.' },
+            '409': { description: 'Not failed or the maximum of three attempts was reached.' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
       '/openapi': {
         get: {
           tags: ['system'],
@@ -286,6 +468,20 @@ export function buildOpenApiSpec(): Record<string, unknown> {
       },
     },
     components: {
+      parameters: {
+        PackageId: {
+          name: 'packageId',
+          in: 'path',
+          required: true,
+          schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+        },
+        ItineraryDayId: {
+          name: 'dayId',
+          in: 'path',
+          required: true,
+          schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+        },
+      },
       schemas: {
         Meta: {
           type: 'object',
@@ -326,6 +522,115 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             env: { type: 'string', example: 'development' },
             mongodb: { type: 'string', example: 'configured' },
             time: { type: 'string', format: 'date-time' },
+          },
+        },
+        PackageWrite: {
+          type: 'object',
+          required: [
+            'slug',
+            'title',
+            'description',
+            'destination',
+            'durationDays',
+            'difficulty',
+            'startingPrice',
+          ],
+          properties: {
+            slug: { type: 'string', example: 'sajek-slow-high' },
+            title: { type: 'string' },
+            titleBn: { type: 'string', nullable: true },
+            description: { type: 'string' },
+            descriptionBn: { type: 'string', nullable: true },
+            destination: { type: 'string' },
+            durationDays: { type: 'integer', minimum: 1 },
+            difficulty: {
+              type: 'string',
+              enum: ['easy', 'moderate', 'challenging'],
+            },
+            startingPrice: { type: 'integer', minimum: 0, description: 'Exact BDT amount.' },
+            inclusions: { type: 'array', items: { type: 'string' } },
+            exclusions: { type: 'array', items: { type: 'string' } },
+            faq: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  question: { type: 'string' },
+                  answer: { type: 'string' },
+                },
+              },
+            },
+            coverMediaId: { type: 'string', nullable: true },
+            galleryMediaIds: { type: 'array', items: { type: 'string' } },
+          },
+        },
+        PackagePatch: {
+          type: 'object',
+          minProperties: 1,
+          properties: {
+            slug: { type: 'string' },
+            title: { type: 'string' },
+            titleBn: { type: 'string', nullable: true },
+            description: { type: 'string' },
+            descriptionBn: { type: 'string', nullable: true },
+            destination: { type: 'string' },
+            durationDays: { type: 'integer', minimum: 1 },
+            difficulty: {
+              type: 'string',
+              enum: ['easy', 'moderate', 'challenging'],
+            },
+            startingPrice: { type: 'integer', minimum: 0 },
+            inclusions: { type: 'array', items: { type: 'string' } },
+            exclusions: { type: 'array', items: { type: 'string' } },
+            faq: { type: 'array', items: { type: 'object' } },
+            coverMediaId: { type: 'string', nullable: true },
+            galleryMediaIds: { type: 'array', items: { type: 'string' } },
+          },
+        },
+        ItineraryDayWrite: {
+          type: 'object',
+          required: ['title', 'body'],
+          properties: {
+            dayNumber: { type: 'integer', minimum: 1, maximum: 90 },
+            title: { type: 'string', minLength: 3, maxLength: 160 },
+            titleBn: { type: 'string', nullable: true },
+            body: { type: 'string', minLength: 10, maxLength: 5000 },
+            bodyBn: { type: 'string', nullable: true },
+            location: { type: 'string', nullable: true },
+            mediaIds: {
+              type: 'array',
+              maxItems: 20,
+              items: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+            },
+          },
+        },
+        ItineraryDayPatch: {
+          type: 'object',
+          minProperties: 1,
+          properties: {
+            title: { type: 'string', minLength: 3, maxLength: 160 },
+            titleBn: { type: 'string', nullable: true },
+            body: { type: 'string', minLength: 10, maxLength: 5000 },
+            bodyBn: { type: 'string', nullable: true },
+            location: { type: 'string', nullable: true },
+            mediaIds: {
+              type: 'array',
+              maxItems: 20,
+              items: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+            },
+          },
+        },
+        ItineraryReorder: {
+          type: 'object',
+          required: ['orderedDayIds'],
+          properties: {
+            orderedDayIds: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 90,
+              uniqueItems: true,
+              items: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+            },
           },
         },
         NotificationLog: {
@@ -424,6 +729,12 @@ export function buildOpenApiSpec(): Record<string, unknown> {
         },
       },
       responses: {
+        Unauthorized: {
+          description: 'Missing authenticated actor.',
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/ApiError' } },
+          },
+        },
         ValidationError: {
           description: 'Invalid input; fix the highlighted fields.',
           content: {
@@ -438,6 +749,18 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             'application/json': {
               schema: { $ref: '#/components/schemas/ApiError' },
             },
+          },
+        },
+        NotFound: {
+          description: 'Resource not found.',
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/ApiError' } },
+          },
+        },
+        Conflict: {
+          description: 'Uniqueness or lifecycle conflict.',
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/ApiError' } },
           },
         },
         RateLimited: {
