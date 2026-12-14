@@ -1,0 +1,44 @@
+.trip-guide {
+  margin: 3rem auto;
+}
+.trip-guide h2 {
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
+  margin: 1.5rem 0 0.8rem;
+}
+.trip-guide p {
+  max-width: 70ch;
+  line-height: 1.75;
+}
+.trip-facts,
+.trip-costs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 1rem;
+  margin-top: 1.4rem;
+}
+.trip-facts span,
+.trip-costs section {
+  background: #eaf7f1;
+  padding: 1.25rem;
+  border-radius: 18px;
+}
+.trip-guide b,
+.trip-guide strong {
+  display: block;
+  color: var(--teal-dark);
+}
+.trip-guide details {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.trip-guide summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.trip-guide details p,
+.trip-costs p {
+  margin: 0.8rem 0;
+}
+.trip-costs section:last-child {
+  background: #fff5ea;
+}
