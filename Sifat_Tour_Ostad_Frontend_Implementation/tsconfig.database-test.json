@@ -11,6 +11,7 @@
   },
   "include": [
     "lib/db/**/*.ts",
-    "tests/database-contract.test.ts"
+    "tests/database-contract.test.ts",
+    "tests/demo-seed.test.ts"
   ]
 }
