@@ -51,6 +51,8 @@ export const bookingCollections: CollectionDefinition[] = [
       confirmedAt: optionalDateField,
       cancelledAt: optionalDateField,
       completedAt: optionalDateField,
+      idempotencyKey: optionalString,
+      holdExpiresAt: optionalDateField,
       ...auditFields,
     },
     [
@@ -73,6 +75,7 @@ export const bookingCollections: CollectionDefinition[] = [
       { key: { guestEmailNormalized: 1, reference: 1 }, name: 'ix_bookings_guest_lookup' },
       { key: { departureId: 1, status: 1 }, name: 'ix_bookings_departure_status' },
       { key: { status: 1, createdAt: -1 }, name: 'ix_bookings_status_created' },
+      { key: { idempotencyKey: 1 }, name: 'uq_bookings_idempotency', unique: true, sparse: true },
     ],
   ),
   defineCollection(
