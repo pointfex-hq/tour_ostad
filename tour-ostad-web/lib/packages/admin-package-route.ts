@@ -21,7 +21,7 @@ export async function runAdminPackageRoute(
   const correlation = correlationId(request);
   try {
     const limit = enforceRateLimit(request, rateLimitKey, 120);
-    const actor = requireAdminActor(request);
+    const actor = await requireAdminActor(request);
     const db = await getDatabase();
     const result = await handler({ db, actor, correlation });
     const response = ok(result.data, { correlationId: correlation, ...result.meta });

@@ -13,7 +13,7 @@ export async function runAdminBookingRoute(
   const correlation = correlationId(request);
   try {
     const limit = enforceRateLimit(request, 'admin-booking-transition', 120);
-    const actor = requireAdminActor(request);
+    const actor = await requireAdminActor(request);
     const data = await handler({ db: await getDatabase(), actor, correlation });
     const response = ok(data, { correlationId: correlation });
     applyRateLimitHeaders(response, limit);

@@ -16,7 +16,7 @@ export async function runAdminCmsRoute(
   const correlation = correlationId(request);
   try {
     const rateLimit = enforceRateLimit(request, scope, 120);
-    const actor = requireAdminActor(request);
+    const actor = await requireAdminActor(request);
     const result = await handler({ db: await getDatabase(), actor, correlation });
     const response = ok(result.data, { correlationId: correlation, ...result.meta });
     response.headers.set('Cache-Control', 'private, no-store');
