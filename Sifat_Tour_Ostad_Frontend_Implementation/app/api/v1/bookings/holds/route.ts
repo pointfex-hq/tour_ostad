@@ -1,5 +1,5 @@
 import { createSeatHold } from '@/lib/bookings/seat-hold-repository';
-import { seatHoldSchema } from '@/lib/bookings/seat-hold-validation';
+import { requireIdempotencyKey, seatHoldSchema } from '@/lib/bookings/seat-hold-validation';
 import { getDatabase } from '@/lib/db/get-database';
 import { recordAudit } from '@/lib/server/audit';
 import { ApiError, correlationId, fail, ok } from '@/lib/server/api-envelope';
@@ -14,8 +14,9 @@ export async function POST(request: Request) {
   const correlation = correlationId(request);
   try {
     enforceRateLimit(request, 'booking-hold', 30);
-    const key = request.headers.get('idempotency-key')?.trim();
-    if (!key || key.length < 8 || key.length > 200) throw new ApiError('VALIDATION_ERROR', 'A valid Idempotency-Key header is required.', { idempotencyKey: 'Use 8-200 characters.' });
+    let key: string;
+    try { key = requireIdempotencyKey(request); }
+    catch { throw new ApiError('VALIDATION_ERROR', 'A valid Idempotency-Key header is required.', { idempotencyKey: 'Use 8-200 characters.' }); }
     const input = await parseJsonBody(request, seatHoldSchema);
     const result = await createSeatHold(await getDatabase(), input, key);
     recordAudit({ actorType: 'guest', action: 'booking.hold.created', targetType: 'booking', targetId: result.bookingId, outcome: 'success', correlationId: correlation });

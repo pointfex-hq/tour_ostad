@@ -21,9 +21,16 @@ export function calculateSubtotal(participants: SeatHoldInput['participants'], p
 
 async function existingResponse(db: Db, key: string, now: Date, session: ClientSession) {
   const hold = await db.collection(COLLECTIONS.seatHolds).findOne({ idempotencyKey: key }, { session });
-  if (!hold) return null;
-  const booking = await db.collection(COLLECTIONS.bookings).findOne({ _id: hold.bookingId }, { session });
-  if (!booking) throw new ApiError('SERVICE_ERROR', 'Idempotent hold is missing its booking.');
+  const booking = await db.collection(COLLECTIONS.bookings).findOne(
+    hold ? { _id: hold.bookingId } : { idempotencyKey: key },
+    { session },
+  );
+  if (!booking) return null;
+  if (!hold) {
+    const expiresAt = booking.holdExpiresAt as Date | null;
+    if (!expiresAt) throw new ApiError('SERVICE_ERROR', 'Idempotent booking is missing hold expiry.');
+    return response(booking, { expiresAt, status: expiresAt <= now ? 'Expired' : 'Active' }, now);
+  }
   return response(booking, hold, now);
 }
 
@@ -33,7 +40,11 @@ function response(booking: Document, hold: Document, now: Date) {
     bookingId: (booking._id as ObjectId).toHexString(),
     reference: booking.reference as string,
     status: booking.status as string,
-    hold: { expiresAt: expiresAt.toISOString(), secondsRemaining: Math.max(0, Math.ceil((expiresAt.getTime() - now.getTime()) / 1000)) },
+    hold: {
+      status: expiresAt <= now && hold.status === 'Active' ? 'Expired' : (hold.status as string),
+      expiresAt: expiresAt.toISOString(),
+      secondsRemaining: Math.max(0, Math.ceil((expiresAt.getTime() - now.getTime()) / 1000)),
+    },
     price: {
       subtotal: exact((booking.subtotal as Document).amount),
       discount: exact((booking.discount as Document).amount),
@@ -72,6 +83,7 @@ export async function createSeatHold(db: Db, input: SeatHoldInput, idempotencyKe
       const subtotal = calculateSubtotal(input.participants, prices);
       const money = (amount: number) => ({ amount: Long.fromNumber(amount), currency: 'BDT' });
       const bookingId = new ObjectId();
+      const expiresAt = new Date(now.getTime() + HOLD_MS);
       const booking: Document = {
         _id: bookingId,
         reference: `TO-${now.getUTCFullYear()}-${bookingId.toHexString().slice(-8).toUpperCase()}`,
@@ -83,12 +95,13 @@ export async function createSeatHold(db: Db, input: SeatHoldInput, idempotencyKe
         participantCounts: Object.fromEntries(Object.entries(input.participants).map(([key, value]) => [key, Long.fromNumber(value)])),
         contact: input.contact,
         subtotal: money(subtotal), discount: money(0), serviceFee: money(0), total: money(subtotal),
-        couponId: null, confirmedAt: null, cancelledAt: null, completedAt: null, createdAt: now, updatedAt: now,
+        couponId: null, confirmedAt: null, cancelledAt: null, completedAt: null,
+        idempotencyKey, holdExpiresAt: expiresAt, createdAt: now, updatedAt: now,
       };
       const hold: Document = {
         _id: new ObjectId(), bookingId, departureId,
         participantCounts: booking.participantCounts,
-        seatCount: Long.fromNumber(requested), status: 'Active', expiresAt: new Date(now.getTime() + HOLD_MS),
+        seatCount: Long.fromNumber(requested), status: 'Active', expiresAt,
         consumedAt: null, releasedAt: null, idempotencyKey, createdAt: now, updatedAt: now,
       };
       await db.collection(COLLECTIONS.departures).updateOne({ _id: departureId }, { $set: { updatedAt: now } }, { session });
@@ -101,8 +114,13 @@ export async function createSeatHold(db: Db, input: SeatHoldInput, idempotencyKe
   } catch (error) {
     if (error instanceof MongoServerError && error.code === 11000) {
       const hold = await db.collection(COLLECTIONS.seatHolds).findOne({ idempotencyKey });
-      const booking = hold ? await db.collection(COLLECTIONS.bookings).findOne({ _id: hold.bookingId }) : null;
-      if (hold && booking) return response(booking, hold, now);
+      const booking = await db.collection(COLLECTIONS.bookings).findOne(
+        hold ? { _id: hold.bookingId } : { idempotencyKey },
+      );
+      if (booking) {
+        const fallback = hold ?? { expiresAt: booking.holdExpiresAt, status: 'Expired' };
+        return response(booking, fallback, now);
+      }
     }
     throw error;
   } finally { await session.endSession(); }

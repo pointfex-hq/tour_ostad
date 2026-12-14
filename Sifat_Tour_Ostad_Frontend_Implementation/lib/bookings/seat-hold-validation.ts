@@ -18,3 +18,11 @@ export const seatHoldSchema = z.object({
 );
 
 export type SeatHoldInput = z.infer<typeof seatHoldSchema>;
+
+export function requireIdempotencyKey(request: Request): string {
+  const key = request.headers.get('idempotency-key')?.trim();
+  if (!key || key.length < 8 || key.length > 200) {
+    throw new Error('A valid Idempotency-Key header is required.');
+  }
+  return key;
+}

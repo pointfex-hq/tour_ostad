@@ -150,6 +150,23 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/bookings/{bookingId}/hold': {
+        get: {
+          tags: ['booking'],
+          summary: 'Read authoritative hold countdown and lazily expire it (MO-10)',
+          operationId: 'getBookingHoldState',
+          parameters: [
+            { name: 'bookingId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+            { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 200 } },
+          ],
+          responses: {
+            '200': { description: 'No-store authoritative Active/Expired hold state.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
       '/admin/activity': {
         get: {
           tags: ['admin'],

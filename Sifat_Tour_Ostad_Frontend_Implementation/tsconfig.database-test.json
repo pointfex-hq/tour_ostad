@@ -22,6 +22,7 @@
     "tests/departure-crud.test.ts",
     "tests/public-catalog.test.ts",
     "tests/tour-detail.test.ts",
-    "tests/seat-hold.test.ts"
+    "tests/seat-hold.test.ts",
+    "tests/hold-expiry.test.ts"
   ]
 }
