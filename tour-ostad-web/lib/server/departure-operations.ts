@@ -1,5 +1,6 @@
 import { ObjectId, type ClientSession, type Db, type Document } from 'mongodb';
 import { z } from 'zod';
+import { createHash } from 'node:crypto';
 import { COLLECTIONS as C } from '../db/collection-names';
 import { getDatabase } from '../db/get-database';
 import { sessionActor } from './admin-actor';
@@ -97,7 +98,7 @@ export const checkIn = scoped('assigned', async (_request, ctx) => {
   const assignment = ctx.assignment!;
   if (assignment.checkedInAt) return { checkedInAt: assignment.checkedInAt };
   const now = new Date();
-  const earliest = ctx.departure.checkInOpensAt ?? assignment.startsAt;
+  const earliest = ctx.departure.checkInOpensAt ?? new Date(+assignment.startsAt - 12 * 3600000);
   if (now < earliest || now > assignment.endsAt || ['Cancelled', 'Completed'].includes(ctx.departure.status)) {
     throw new ApiError('CONFLICT', 'Duty check-in is outside the departure window.');
   }
@@ -122,6 +123,68 @@ export const manifest = scoped('either', async (_request, { db, session, departu
   const bookings = await db.collection(C.bookings).distinct('_id', { departureId: departure._id, status: 'Confirmed' }, { session });
   return db.collection(C.participants).find({ departureId: departure._id, bookingId: { $in: bookings } },
     { session, projection: { name: 1, type: 1, roomLabel: 1, seatLabel: 1, arrivalStatus: 1, bookingId: 1 } }).toArray();
+});
+
+export const attendance = scoped('either', async (request, ctx) => {
+  const key = request.headers.get('idempotency-key');
+  if (!key || key.length > 160) throw new ApiError('VALIDATION_ERROR', 'Idempotency-Key is required.');
+  const input = await ctx.read(z.object({ checkpointId: id, entries: z.array(z.object({
+    participantId: id, status: z.enum(['Present', 'Absent']),
+  }).strict()).min(1).max(500) }).strict());
+  if (new Set(input.entries.map(row => row.participantId)).size !== input.entries.length) throw new ApiError('VALIDATION_ERROR', 'Duplicate participant.');
+  const opt = { session: ctx.session };
+  const departureId = ctx.departure._id;
+  const _id = createHash('sha256').update(JSON.stringify([ctx.actor.id, departureId, key])).digest('hex');
+  const payload = createHash('sha256').update(JSON.stringify(input)).digest('hex');
+  const snapshots = ctx.db.collection<{ _id: string; payload: string; entries: typeof input.entries; departureId: ObjectId;
+    checkpointId: ObjectId; createdAt: Date; recordedBy: ObjectId }>('attendanceSnapshots');
+  const previous = await snapshots.findOne({ _id }, opt);
+  if (previous) {
+    if (previous.payload !== payload) throw new ApiError('CONFLICT', 'Key already used for a different roll call.');
+    return { id: _id, entries: previous.entries };
+  }
+  if (!await ctx.db.collection('departureCheckpoints').findOne({ _id: new ObjectId(input.checkpointId), departureId }, opt)) {
+    throw new ApiError('NOT_FOUND', 'Checkpoint not found on departure.');
+  }
+  const bookings = await ctx.db.collection(C.bookings).distinct('_id', { departureId, status: 'Confirmed' }, opt);
+  for (const entry of input.entries) {
+    const result = await ctx.db.collection(C.participants).updateOne({ _id: new ObjectId(entry.participantId),
+      departureId, bookingId: { $in: bookings } }, { $set: { arrivalStatus: entry.status, updatedAt: new Date() } }, opt);
+    if (!result.matchedCount) throw new ApiError('NOT_FOUND', 'Participant not on confirmed manifest.');
+  }
+  await snapshots.insertOne({ _id, departureId, payload, checkpointId: new ObjectId(input.checkpointId),
+    entries: input.entries, recordedBy: new ObjectId(ctx.actor.id), createdAt: new Date() }, opt);
+  await audit(ctx, 'attendance.recorded', { snapshot: _id, count: input.entries.length });
+  return { id: _id, entries: input.entries };
+});
+
+export const allocate = scoped('either', async (_request, ctx) => {
+  if (!ctx.actor.roles.some(role => ['Admin', 'TourManager'].includes(role))) throw new ApiError('FORBIDDEN', 'Manager role required.');
+  const input = await ctx.read(z.object({ participantId: id, seatLabel: z.string().trim().min(1).max(32).optional(),
+    roomLabel: z.string().trim().min(1).max(32).optional() }).strict().refine(row => row.roomLabel || row.seatLabel));
+  const opt = { session: ctx.session };
+  const departureId = ctx.departure._id;
+  // Concurrent allocations on one departure must observe each other's capacity decisions.
+  await ctx.db.collection(C.departures).updateOne({ _id: departureId }, { $inc: { allocationVersion: 1 } }, opt);
+  const participants = ctx.db.collection(C.participants);
+  const _id = new ObjectId(input.participantId);
+  const others = { departureId, _id: { $ne: _id } };
+  if (input.roomLabel) {
+    const room = (ctx.departure.rooms as { label: string; capacity: number }[] | undefined)?.find(r => r.label === input.roomLabel);
+    if (!room || !Number.isInteger(room.capacity) ||
+      await participants.countDocuments({ ...others, roomLabel: input.roomLabel }, opt) >= room.capacity) throw new ApiError('CONFLICT', 'Room unavailable or at capacity.');
+  }
+  if (input.seatLabel && (await participants.findOne({ ...others, seatLabel: input.seatLabel }, opt) ||
+    await participants.countDocuments({ ...others, seatLabel: { $type: 'string' } }, opt) >= ctx.departure.capacity)) {
+    throw new ApiError('CONFLICT', 'Seat unavailable.');
+  }
+  const bookings = await ctx.db.collection(C.bookings).distinct('_id', { departureId, status: 'Confirmed' }, opt);
+  const result = await participants.updateOne({ _id, departureId, bookingId: { $in: bookings } }, { $set: {
+    ...(input.seatLabel && { seatLabel: input.seatLabel }), ...(input.roomLabel && { roomLabel: input.roomLabel }), updatedAt: new Date(),
+  } }, opt);
+  if (!result.matchedCount) throw new ApiError('NOT_FOUND', 'Participant not on confirmed manifest.');
+  await audit(ctx, 'participant.allocated', { participantId: input.participantId });
+  return input;
 });
 
 function checkpointView(row: Document) {
