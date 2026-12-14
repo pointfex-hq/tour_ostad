@@ -84,6 +84,26 @@ export function buildOpenApiSpec(): Record<string, unknown> {
         get: { operationId: 'getParticipantContact', tags: ['operations'], responses: { '200': { description: 'Masked emergency contact for authorized roles.' } } },
         patch: { operationId: 'updateParticipantContact', tags: ['operations'], responses: { '200': { description: 'Encrypted emergency contact update.' } } },
       },
+      '/admin/dashboard': {
+        get: {
+          operationId: 'getAdminDashboardStats',
+          tags: ['admin', 'reports'],
+          summary: 'Read report-aligned dashboard KPIs, revenue chart, and upcoming departures (MO-26)',
+          parameters: [{
+            name: 'months',
+            in: 'query',
+            schema: { type: 'integer', enum: [1, 3, 6, 12], default: 3 },
+          }],
+          responses: {
+            '200': {
+              description: 'Admin dashboard aggregates using verified receipts less processed refunds.',
+              content: { 'application/json': { schema: { $ref: '#/components/schemas/DashboardStatsEnvelope' } } },
+            },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
       '/admin/staff': {
         get: { operationId: 'listStaff', tags: ['admin'], responses: { '200': { description: 'Admin staff roster.' } } },
         post: { operationId: 'inviteStaff', tags: ['admin'], responses: { '200': { description: 'Staff invitation created.' } } },
@@ -1045,6 +1065,53 @@ export function buildOpenApiSpec(): Record<string, unknown> {
         },
       },
       schemas: {
+        DashboardStatsEnvelope: {
+          type: 'object',
+          required: ['data', 'meta'],
+          properties: {
+            data: {
+              type: 'object',
+              required: ['updatedAt', 'period', 'kpis', 'series', 'revenueSeries', 'departures'],
+              properties: {
+                updatedAt: { type: 'string', format: 'date-time' },
+                period: {
+                  type: 'object',
+                  required: ['months', 'start', 'end', 'comparisonStart', 'timezone', 'currency'],
+                  properties: {
+                    months: { type: 'integer', enum: [1, 3, 6, 12] },
+                    start: { type: 'string', format: 'date-time' },
+                    end: { type: 'string', format: 'date-time' },
+                    comparisonStart: { type: 'string', format: 'date-time' },
+                    timezone: { type: 'string', enum: ['Asia/Dhaka'] },
+                    currency: { type: 'string', enum: ['BDT'] },
+                  },
+                },
+                kpis: { type: 'object', additionalProperties: { type: 'number' } },
+                series: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: { label: { type: 'string' }, count: { type: 'integer', minimum: 0 } },
+                  },
+                },
+                revenueSeries: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      label: { type: 'string' },
+                      verifiedReceipts: { type: 'number' },
+                      processedRefunds: { type: 'number' },
+                      netRevenue: { type: 'number' },
+                    },
+                  },
+                },
+                departures: { type: 'array', items: { type: 'object' } },
+              },
+            },
+            meta: { $ref: '#/components/schemas/Meta' },
+          },
+        },
         Meta: {
           type: 'object',
           properties: {
