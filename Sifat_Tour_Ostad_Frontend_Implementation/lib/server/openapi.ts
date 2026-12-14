@@ -278,6 +278,104 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/cms/public/{slug}': {
+        get: {
+          tags: ['cms'],
+          summary: 'Read eligible published CMS content (MO-27)',
+          operationId: 'getPublicCmsContent',
+          parameters: [
+            { name: 'slug', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'lang', in: 'query', schema: { type: 'string', enum: ['en', 'bn'], default: 'en' } },
+          ],
+          responses: {
+            '200': {
+              description: 'Published content within its optional display interval.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: { $ref: '#/components/schemas/CmsContent' },
+                      meta: { $ref: '#/components/schemas/Meta' },
+                    },
+                  },
+                },
+              },
+            },
+            '404': { description: 'No eligible published content exists.' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/admin/cms': {
+        get: {
+          tags: ['admin', 'cms'],
+          summary: 'List CMS content (MO-27)',
+          operationId: 'listCmsContent',
+          parameters: [
+            { name: 'contentType', in: 'query', schema: { type: 'string' } },
+            { name: 'status', in: 'query', schema: { type: 'string', enum: ['Draft', 'Published', 'Archived'] } },
+            { name: 'language', in: 'query', schema: { type: 'string', enum: ['en', 'bn'] } },
+            { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', default: 25, maximum: 100 } },
+          ],
+          responses: {
+            '200': { description: 'Paginated CMS content.' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+          },
+        },
+        post: {
+          tags: ['admin', 'cms'],
+          summary: 'Create CMS content (MO-27)',
+          operationId: 'createCmsContent',
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/CmsContentWrite' } } },
+          },
+          responses: {
+            '200': { description: 'CMS content created.' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '409': { description: 'Slug/language already exists.' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/cms/{slug}': {
+        get: {
+          tags: ['admin', 'cms'],
+          summary: 'Read CMS content including version history (MO-27)',
+          operationId: 'getAdminCmsContent',
+          parameters: [
+            { name: 'slug', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'lang', in: 'query', schema: { type: 'string', enum: ['en', 'bn'], default: 'en' } },
+          ],
+          responses: {
+            '200': { description: 'CMS content and version history.' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { description: 'CMS content not found.' },
+          },
+        },
+        patch: {
+          tags: ['admin', 'cms'],
+          summary: 'Create the next CMS content version (MO-27)',
+          operationId: 'updateCmsContent',
+          parameters: [
+            { name: 'slug', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'lang', in: 'query', schema: { type: 'string', enum: ['en', 'bn'], default: 'en' } },
+          ],
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/CmsContentWrite' } } },
+          },
+          responses: {
+            '200': { description: 'New CMS version stored; prior version retained in history.' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { description: 'CMS content not found.' },
+            '409': { description: 'Concurrent edit conflict.' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
       '/openapi': {
         get: {
           tags: ['system'],
@@ -453,6 +551,46 @@ export function buildOpenApiSpec(): Record<string, unknown> {
               uniqueItems: true,
               items: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
             },
+          },
+        },
+        CmsContent: {
+          type: 'object',
+          required: ['id', 'slug', 'contentType', 'language', 'title', 'body', 'version'],
+          properties: {
+            id: { type: 'string' },
+            slug: { type: 'string' },
+            contentType: { type: 'string', enum: ['Page', 'Banner', 'FAQ', 'Terms', 'About', 'Home'] },
+            language: { type: 'string', enum: ['en', 'bn'] },
+            title: { type: 'string' },
+            body: { type: 'string' },
+            status: { type: 'string', enum: ['Draft', 'Published', 'Archived'] },
+            version: { type: 'integer', minimum: 1 },
+            mediaIds: { type: 'array', items: { type: 'string' } },
+            altText: { type: 'string', nullable: true },
+            targetUrl: { type: 'string', nullable: true },
+            displayOrder: { type: 'integer', minimum: 0 },
+            startsAt: { type: 'string', format: 'date-time', nullable: true },
+            endsAt: { type: 'string', format: 'date-time', nullable: true },
+            publishedAt: { type: 'string', format: 'date-time', nullable: true },
+            createdAt: { type: 'string', format: 'date-time' },
+            updatedAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        CmsContentWrite: {
+          type: 'object',
+          properties: {
+            slug: { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
+            contentType: { type: 'string', enum: ['Page', 'Banner', 'FAQ', 'Terms', 'About', 'Home'] },
+            language: { type: 'string', enum: ['en', 'bn'] },
+            title: { type: 'string', maxLength: 200 },
+            body: { type: 'string', maxLength: 50000, description: 'Plain text; HTML is rejected.' },
+            status: { type: 'string', enum: ['Draft', 'Published', 'Archived'] },
+            mediaIds: { type: 'array', maxItems: 20, items: { type: 'string' } },
+            altText: { type: 'string', nullable: true, maxLength: 300 },
+            targetUrl: { type: 'string', nullable: true },
+            displayOrder: { type: 'integer', minimum: 0 },
+            startsAt: { type: 'string', format: 'date-time', nullable: true },
+            endsAt: { type: 'string', format: 'date-time', nullable: true },
           },
         },
         AuditEvent: {
