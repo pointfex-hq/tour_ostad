@@ -32,6 +32,8 @@ export const catalogCollections: CollectionDefinition[] = [
       galleryMediaIds: arrayOf(objectIdField),
       inclusions: arrayOf(requiredString),
       exclusions: arrayOf(requiredString),
+      terms: optionalString,
+      cancellationPolicy: optionalString,
       faq: arrayOf({
         bsonType: 'object',
         required: ['question', 'answer'],
@@ -91,8 +93,10 @@ export const catalogCollections: CollectionDefinition[] = [
       status: enumString(['Draft', 'Published', 'Scheduled', 'InProgress', 'Completed', 'Cancelled']),
       bookingOpensAt: optionalDateField,
       bookingClosesAt: optionalDateField,
+      cancellationCutoffHours: nonNegativeInteger,
       cancellationReason: optionalString,
       publishedAt: optionalDateField,
+      cancelledAt: optionalDateField,
       ...auditFields,
     },
     [
