@@ -1,6 +1,8 @@
 import { Long, ObjectId, type Db, type Document } from 'mongodb';
 import { COLLECTIONS } from '../db/collection-names';
 import { ApiError } from '../server/api-envelope';
+import { couponPolicy } from '../coupons/coupon-repository';
+import { evaluateCoupon } from '../coupons/coupon-policy';
 import { calculateSubtotal } from './seat-hold-repository';
 import { validateParticipantCounts, type BookingSubmitInput } from './booking-submit-validation';
 
@@ -70,7 +72,47 @@ export async function submitBooking(
       const prices = Object.fromEntries(tierDocs.map((tier) => [tier.participantType, exact((tier.amount as Document).amount)]));
       if (prices.adult === undefined || prices.child === undefined || prices.infant === undefined) throw new ApiError('SERVICE_ERROR', 'Departure prices are incomplete.');
       const subtotal = calculateSubtotal(expected, prices);
-      const discount = exact((booking.discount as Document).amount);
+      let couponId = (booking.couponId as ObjectId | null) ?? null;
+      let discount = 0;
+      if (couponId) {
+        const [coupon, redemption] = await Promise.all([
+          db.collection(COLLECTIONS.coupons).findOne({ _id: couponId }, { session }),
+          db.collection(COLLECTIONS.couponRedemptions).findOne(
+            { bookingId: _id, couponId },
+            { session },
+          ),
+        ]);
+        const evaluation = coupon
+          ? evaluateCoupon(couponPolicy(coupon), {
+              packageId: (booking.packageId as ObjectId).toHexString(), subtotal, now,
+            })
+          : { eligible: false as const, discount: 0 as const, reason: 'Coupon is missing.' };
+        if (evaluation.eligible && redemption) {
+          discount = evaluation.discount;
+          await db.collection(COLLECTIONS.couponRedemptions).updateOne(
+            { _id: redemption._id },
+            { $set: { discountAmount: { amount: Long.fromNumber(discount), currency: 'BDT' } } },
+            { session },
+          );
+        } else {
+          await db.collection(COLLECTIONS.couponRedemptions).deleteOne(
+            { bookingId: _id, couponId },
+            { session },
+          );
+          if (coupon) {
+            const remaining = await db.collection(COLLECTIONS.couponRedemptions).countDocuments(
+              { couponId },
+              { session },
+            );
+            await db.collection(COLLECTIONS.coupons).updateOne(
+              { _id: couponId },
+              { $set: { redeemedCount: Long.fromNumber(remaining), updatedAt: now } },
+              { session },
+            );
+          }
+          couponId = null;
+        }
+      }
       const serviceFee = exact((booking.serviceFee as Document).amount);
       const total = Math.max(0, subtotal - discount + serviceFee);
       const money = (amount: number) => ({ amount: Long.fromNumber(amount), currency: 'BDT' });
@@ -96,11 +138,19 @@ export async function submitBooking(
       );
       const updated = {
         ...booking,
-        subtotal: money(subtotal), total: money(total), submittedAt: now, updatedAt: now,
+        subtotal: money(subtotal), discount: money(discount), total: money(total), couponId,
+        submittedAt: now, updatedAt: now,
       };
       await bookings.updateOne(
         { _id, submittedAt: null },
-        { $set: { subtotal: updated.subtotal, total: updated.total, submittedAt: now, updatedAt: now } },
+        { $set: {
+          subtotal: updated.subtotal,
+          discount: updated.discount,
+          total: updated.total,
+          couponId,
+          submittedAt: now,
+          updatedAt: now,
+        } },
         { session },
       );
       submitted = result(updated, participantDocuments.length);

@@ -26,6 +26,7 @@
     "tests/hold-expiry.test.ts",
     "tests/booking-submit.test.ts",
     "tests/booking-state.test.ts",
-    "tests/guest-lookup.test.ts"
+    "tests/guest-lookup.test.ts",
+    "tests/coupon-api.test.ts"
   ]
 }

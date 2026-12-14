@@ -185,6 +185,25 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/bookings/{bookingId}/coupon': {
+        post: {
+          tags: ['booking', 'promotion'],
+          summary: 'Validate and apply one coupon to a pending booking (MO-15)',
+          operationId: 'applyBookingCoupon',
+          parameters: [
+            { name: 'bookingId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+            { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 200 } },
+          ],
+          requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CouponApply' } } } },
+          responses: {
+            '200': { description: 'Server-calculated discount and authoritative booking price.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
       '/bookings/guest-lookup': {
         post: {
           tags: ['booking'],
@@ -237,6 +256,54 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/BookingRejection' } } } },
           responses: {
             '200': { description: 'Booking rejected idempotently with status-history evidence.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/coupons': {
+        get: {
+          tags: ['admin', 'promotion'],
+          summary: 'List coupon policies (MO-15)',
+          operationId: 'listCoupons',
+          parameters: [
+            { name: 'q', in: 'query', schema: { type: 'string', maxLength: 80 } },
+            { name: 'status', in: 'query', schema: { type: 'string', enum: ['Draft', 'Active', 'Disabled', 'Expired'] } },
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 } },
+          ],
+          responses: {
+            '200': { description: 'Paginated coupon policies and usage counts.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+          },
+        },
+        post: {
+          tags: ['admin', 'promotion'],
+          summary: 'Create a coupon policy (MO-15)',
+          operationId: 'createCoupon',
+          requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CouponWrite' } } } },
+          responses: {
+            '200': { description: 'Coupon policy created.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/coupons/{couponId}': {
+        patch: {
+          tags: ['admin', 'promotion'],
+          summary: 'Update a coupon policy (MO-15)',
+          operationId: 'updateCoupon',
+          parameters: [{ name: 'couponId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
+          requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CouponPatch' } } } },
+          responses: {
+            '200': { description: 'Coupon policy updated.' },
             '401': { $ref: '#/components/responses/Unauthorized' },
             '403': { $ref: '#/components/responses/Forbidden' },
             '404': { $ref: '#/components/responses/NotFound' },
@@ -924,6 +991,51 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           properties: {
             reference: { type: 'string', minLength: 4, maxLength: 32, example: 'TO-2026-12AB34CD' },
             email: { type: 'string', format: 'email', maxLength: 254 },
+          },
+        },
+        CouponApply: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['code'],
+          properties: { code: { type: 'string', minLength: 2, maxLength: 40 } },
+        },
+        CouponWrite: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'code', 'status', 'discountType', 'discountValue', 'minimumBookingAmount',
+            'maximumDiscount', 'usageLimit', 'perCustomerLimit', 'validFrom', 'validUntil', 'packageIds',
+          ],
+          properties: {
+            code: { type: 'string', minLength: 2, maxLength: 40 },
+            status: { type: 'string', enum: ['Draft', 'Active', 'Disabled'] },
+            discountType: { type: 'string', enum: ['Fixed', 'Percentage'] },
+            discountValue: { type: 'integer', minimum: 1 },
+            minimumBookingAmount: { type: 'integer', minimum: 0 },
+            maximumDiscount: { type: 'integer', minimum: 1, nullable: true },
+            usageLimit: { type: 'integer', minimum: 1, nullable: true },
+            perCustomerLimit: { type: 'integer', minimum: 1 },
+            validFrom: { type: 'string', format: 'date-time' },
+            validUntil: { type: 'string', format: 'date-time' },
+            packageIds: { type: 'array', uniqueItems: true, items: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+          },
+        },
+        CouponPatch: {
+          type: 'object',
+          minProperties: 1,
+          additionalProperties: false,
+          properties: {
+            code: { type: 'string', minLength: 2, maxLength: 40 },
+            status: { type: 'string', enum: ['Draft', 'Active', 'Disabled'] },
+            discountType: { type: 'string', enum: ['Fixed', 'Percentage'] },
+            discountValue: { type: 'integer', minimum: 1 },
+            minimumBookingAmount: { type: 'integer', minimum: 0 },
+            maximumDiscount: { type: 'integer', minimum: 1, nullable: true },
+            usageLimit: { type: 'integer', minimum: 1, nullable: true },
+            perCustomerLimit: { type: 'integer', minimum: 1 },
+            validFrom: { type: 'string', format: 'date-time' },
+            validUntil: { type: 'string', format: 'date-time' },
+            packageIds: { type: 'array', uniqueItems: true, items: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
           },
         },
         AuditEvent: {
