@@ -12,6 +12,7 @@
   "include": [
     "lib/db/**/*.ts",
     "lib/catalog/**/*.ts",
+    "lib/bookings/**/*.ts",
     "lib/departures/**/*.ts",
     "lib/itinerary/**/*.ts",
     "lib/packages/**/*.ts",
@@ -20,6 +21,7 @@
     "tests/itinerary-crud.test.ts",
     "tests/departure-crud.test.ts",
     "tests/public-catalog.test.ts",
-    "tests/tour-detail.test.ts"
+    "tests/tour-detail.test.ts",
+    "tests/seat-hold.test.ts"
   ]
 }
