@@ -19,6 +19,7 @@
     "lib/packages/**/*.ts",
     "lib/notifications/**/*.ts",
     "lib/cms/**/*.ts",
+    "lib/customers/**/*.ts",
     "lib/server/api-envelope.ts",
     "lib/server/openapi.ts",
     "tests/database-contract.test.ts",
@@ -37,6 +38,7 @@
     "tests/coupon-api.test.ts",
     "tests/notification-service.test.ts",
     "tests/notification-log-retry.test.ts",
-    "tests/cms-api.test.ts"
+    "tests/cms-api.test.ts",
+    "tests/customer-management.test.ts"
   ]
 }
