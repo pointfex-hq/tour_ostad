@@ -1,3 +1,4 @@
+import { TripGuide } from '@/components/trip-guide';
 import { TripGallery } from '@/components/trip-gallery';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
@@ -61,37 +62,7 @@ export default async function TourDetailPage({
           <p>{tour.itinerary.map((day) => day.title).join(' · ')}</p>
         </div>
       </div>
-      <div className="section-heading" style={{ marginTop: 70 }}>
-        <div>
-          <div className="eyebrow">The rhythm of the trip</div>
-          <h2>Days well spent</h2>
-        </div>
-      </div>
-      <div className="itinerary">
-        {tour.itinerary.map((day) => (
-          <div className="day" key={day.day}>
-            <div className="day-num">{day.day}</div>
-            <div>
-              <h3>{day.title}</h3>
-              <p>{day.body}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="detail-layout" style={{ marginTop: 40 }}>
-        <div className="panel">
-          <h3>Included</h3>
-          {tour.inclusions.map((item) => (
-            <p key={item}>✓ {item}</p>
-          ))}
-        </div>
-        <div className="panel">
-          <h3>Not included</h3>
-          {tour.exclusions.map((item) => (
-            <p key={item}>- {item}</p>
-          ))}
-        </div>
-      </div>
+      <TripGuide tour={tour} />
       <div id="booking">
         <BookingFlow tour={tour} />
       </div>
