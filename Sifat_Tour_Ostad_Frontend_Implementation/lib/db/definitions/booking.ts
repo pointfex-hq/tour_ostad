@@ -53,6 +53,7 @@ export const bookingCollections: CollectionDefinition[] = [
       completedAt: optionalDateField,
       idempotencyKey: optionalString,
       holdExpiresAt: optionalDateField,
+      submittedAt: optionalDateField,
       ...auditFields,
     },
     [

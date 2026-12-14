@@ -167,6 +167,24 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/bookings/{bookingId}/submit': {
+        post: {
+          tags: ['booking'],
+          summary: 'Submit participant details and consume an active hold (MO-11)',
+          operationId: 'submitBooking',
+          parameters: [
+            { name: 'bookingId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+            { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 200 } },
+          ],
+          responses: {
+            '200': { description: 'Booking submitted idempotently; hold consumed.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
       '/admin/activity': {
         get: {
           tags: ['admin'],
