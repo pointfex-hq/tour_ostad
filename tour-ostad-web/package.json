@@ -5,6 +5,8 @@
     "node": ">=22.0.0"
   },
   "scripts": {
+    "db:migrate": "tsc -p tsconfig.database-test.json && node --env-file-if-exists=.env.local .database-test/scripts/database.js migrate",
+    "db:seed": "tsc -p tsconfig.database-test.json && node --env-file-if-exists=.env.local .database-test/scripts/database.js seed",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
