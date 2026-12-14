@@ -11,6 +11,8 @@
   },
   "include": [
     "lib/db/**/*.ts",
-    "tests/database-contract.test.ts"
+    "lib/notifications/**/*.ts",
+    "tests/database-contract.test.ts",
+    "tests/notification-service.test.ts"
   ]
 }

@@ -32,6 +32,11 @@ test('protects identity, booking, payment, and catalog uniqueness', () => {
   assert.equal(index(COLLECTIONS.bookings, 'uq_bookings_reference').unique, true);
   assert.equal(index(COLLECTIONS.payments, 'uq_payments_tran_id').unique, true);
   assert.equal(index(COLLECTIONS.gatewayTransactions, 'uq_gateway_transactions_val_id').unique, true);
+  assert.equal(index(COLLECTIONS.notifications, 'uq_notifications_event_recipient_channel').unique, true);
+  assert.deepEqual(index(COLLECTIONS.notifications, 'uq_notifications_event_recipient_channel').partialFilterExpression, {
+    channel: 'Email',
+    recipientAddress: { $type: 'string' },
+  });
 });
 
 test('defines expiry indexes for seat holds and authentication tokens', () => {
