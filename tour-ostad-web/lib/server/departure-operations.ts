@@ -1,0 +1,164 @@
+import { ObjectId, type ClientSession, type Db, type Document } from 'mongodb';
+import { z } from 'zod';
+import { COLLECTIONS as C } from '../db/collection-names';
+import { getDatabase } from '../db/get-database';
+import { sessionActor } from './admin-actor';
+import { ApiError, correlationId, fail, ok } from './api-envelope';
+import { recordAudit } from './audit';
+import { parseJsonBody } from './validate';
+
+const id = z.string().regex(/^[0-9a-f]{24}$/i);
+const status = z.enum(['upcoming', 'in_progress', 'done']);
+type Context = { db: Db; session: ClientSession; actor: Awaited<ReturnType<typeof sessionActor>>;
+  read: <T extends z.ZodTypeAny>(schema: T) => Promise<z.infer<T>>;
+  departure: Document; assignment: Document | null; correlation: string };
+type Handler = (request: Request, ctx: Context) => Promise<unknown>;
+type Params = { params: Promise<{ departureId: string }> };
+
+function scoped(access: 'admin' | 'assigned' | 'either', handle: Handler) {
+  return async (request: Request, params: Params) => {
+    const correlation = correlationId(request);
+    try {
+      const actor = await sessionActor(request);
+      const db = await getDatabase();
+      const { departureId } = await params.params;
+      if (!id.safeParse(departureId).success) throw new ApiError('NOT_FOUND', 'Departure not found.');
+      const _id = new ObjectId(departureId);
+      const admin = actor.roles.includes('Admin');
+      // Mongo may retry the transaction. Read the HTTP stream only once.
+      let body: Promise<unknown> | undefined;
+      function read<T extends z.ZodTypeAny>(schema: T): Promise<z.infer<T>> {
+        body ??= parseJsonBody(request, schema);
+        return body as Promise<z.infer<T>>;
+      }
+      const result = await db.client.withSession(session => session.withTransaction(async () => {
+        const write = request.method !== 'GET';
+        let assignment = null;
+        if (access === 'assigned' || !admin) {
+          if (access === 'admin' || !actor.roles.some(role => ['Guide', 'TourManager', 'Staff'].includes(role))) {
+            throw new ApiError('FORBIDDEN', 'Departure access denied.');
+          }
+          const staff = await db.collection(C.staff).findOne({ userId: new ObjectId(actor.id), status: 'Active' }, { session });
+          const filter = { staffId: staff?._id, departureId: _id, status: { $in: ['Assigned', 'CheckedIn'] } };
+          if (staff) assignment = write
+            ? await db.collection(C.staffAssignments).findOneAndUpdate(filter, { $inc: { operationsVersion: 1 } }, { session })
+            : await db.collection(C.staffAssignments).findOne(filter, { session });
+          if (!assignment) throw new ApiError('FORBIDDEN', 'This departure is not assigned to you.');
+        }
+        const departure = await db.collection(C.departures).findOne({ _id }, { session });
+        if (!departure) throw new ApiError('NOT_FOUND', 'Departure not found.');
+        return handle(request, { db, session, actor, assignment, departure, correlation, read });
+      }));
+      return ok(result, { requestId: correlation });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 403) {
+        const actor = await sessionActor(request).catch(() => null);
+        await recordAudit({ actorId: actor?.id, actorType: 'user', action: 'departure.denied',
+          targetType: 'departure', targetId: (await params.params).departureId, outcome: 'failure', correlationId: correlation });
+      }
+      return fail(error, correlation);
+    }
+  };
+}
+
+async function audit(ctx: Context, action: string, detail?: Record<string, unknown>) {
+  await recordAudit({ actorId: ctx.actor.id, actorType: 'staff', action, targetType: 'departure',
+    targetId: ctx.departure._id.toHexString(), correlationId: ctx.correlation, outcome: 'success', detail }, ctx);
+}
+
+export const assign = scoped('admin', async (request, ctx) => {
+  const input = await ctx.read(z.object({ staffId: id,
+    assignmentRole: z.enum(['LeadGuide', 'SupportGuide', 'Coordinator', 'SupportStaff']),
+    overrideReason: z.string().trim().min(1).max(500).optional() }));
+  const { db, session, departure } = ctx;
+  if (['Completed', 'Cancelled'].includes(departure.status)) throw new ApiError('CONFLICT', 'Departure is closed.');
+  const staffId = new ObjectId(input.staffId);
+  // Serialize overlapping assignment decisions for the same staff member.
+  const staff = await db.collection(C.staff).findOneAndUpdate({ _id: staffId, status: 'Active' },
+    { $inc: { scheduleVersion: 1 } }, { session });
+  if (!staff) throw new ApiError('NOT_FOUND', 'Active staff member not found.');
+  const assignments = db.collection(C.staffAssignments);
+  const previous = await assignments.findOne({ staffId, departureId: departure._id }, { session });
+  if (previous && previous.status !== 'Cancelled') throw new ApiError('CONFLICT', 'Staff member already assigned.');
+  const overlap = await assignments.findOne({ staffId, status: { $in: ['Assigned', 'CheckedIn'] },
+    startsAt: { $lt: departure.endDate }, endsAt: { $gt: departure.startDate } }, { session });
+  if (overlap && !input.overrideReason) throw new ApiError('CONFLICT', 'Staff member has an overlapping assignment.');
+  const now = new Date();
+  const assignment = await assignments.findOneAndUpdate({ staffId, departureId: departure._id }, {
+    $set: { assignmentRole: input.assignmentRole, startsAt: departure.startDate, endsAt: departure.endDate,
+      assignedBy: new ObjectId(ctx.actor.id), status: 'Assigned', checkedInAt: null, updatedAt: now },
+    $setOnInsert: { createdAt: now },
+  }, { session, upsert: true, returnDocument: 'after' });
+  await audit(ctx, 'departure.staff.assigned', { staffId: input.staffId, overrideReason: input.overrideReason });
+  return { id: assignment!._id };
+});
+
+export const checkIn = scoped('assigned', async (_request, ctx) => {
+  const assignment = ctx.assignment!;
+  if (assignment.checkedInAt) return { checkedInAt: assignment.checkedInAt };
+  const now = new Date();
+  const earliest = ctx.departure.checkInOpensAt ?? assignment.startsAt;
+  if (now < earliest || now > assignment.endsAt || ['Cancelled', 'Completed'].includes(ctx.departure.status)) {
+    throw new ApiError('CONFLICT', 'Duty check-in is outside the departure window.');
+  }
+  await ctx.db.collection(C.staffAssignments).updateOne({ _id: assignment._id },
+    { $set: { status: 'CheckedIn', checkedInAt: now, updatedAt: now } }, { session: ctx.session });
+  await audit(ctx, 'departure.staff.checked-in');
+  return { checkedInAt: now };
+});
+
+export const lifecycle = scoped('either', async (request, ctx) => {
+  if (!ctx.actor.roles.some(role => ['Admin', 'TourManager'].includes(role))) throw new ApiError('FORBIDDEN', 'Manager role required.');
+  const input = await ctx.read(z.object({ status: z.enum(['InProgress', 'Completed']) }));
+  const previous = input.status === 'InProgress' ? 'Scheduled' : 'InProgress';
+  const result = await ctx.db.collection(C.departures).updateOne({ _id: ctx.departure._id, status: previous },
+    { $set: { status: input.status, updatedAt: new Date() } }, { session: ctx.session });
+  if (!result.modifiedCount) throw new ApiError('CONFLICT', 'Invalid departure transition.');
+  await audit(ctx, 'departure.transition', { previous, status: input.status });
+  return { status: input.status };
+});
+
+export const manifest = scoped('either', async (_request, { db, session, departure }) => {
+  const bookings = await db.collection(C.bookings).distinct('_id', { departureId: departure._id, status: 'Confirmed' }, { session });
+  return db.collection(C.participants).find({ departureId: departure._id, bookingId: { $in: bookings } },
+    { session, projection: { name: 1, type: 1, roomLabel: 1, seatLabel: 1, arrivalStatus: 1, bookingId: 1 } }).toArray();
+});
+
+function checkpointView(row: Document) {
+  return { id: row._id.toHexString(), tourId: row.packageId.toHexString(), departureId: row.departureId.toHexString(),
+    title: row.title, location: row.location, scheduledTime: row.scheduledTime, status: row.status,
+    updatedAt: row.updatedAt.toISOString(), updatedBy: row.updatedBy.toHexString() };
+}
+
+const checkpointList: Handler = async (_request, ctx) => {
+  const rows = await ctx.db.collection('departureCheckpoints').find({ departureId: ctx.departure._id },
+    { session: ctx.session }).sort({ scheduledTime: 1, _id: 1 }).toArray();
+  const checkpoints = rows.map(checkpointView);
+  const totals = { upcoming: 0, in_progress: 0, done: 0 };
+  for (const item of checkpoints) totals[status.parse(item.status)]++;
+  return { checkpoints, totals, progress: rows.length ? Math.round(100 * totals.done / rows.length) : 0,
+    latestUpdate: checkpoints.map(item => item.updatedAt).sort().at(-1) ?? null };
+};
+export const staffCheckpoints = scoped('assigned', checkpointList);
+export const adminCheckpoints = scoped('admin', checkpointList);
+
+export const createCheckpoint = scoped('assigned', async (request, ctx) => {
+  const input = await ctx.read(z.object({ title: z.string().trim().min(1).max(160),
+    location: z.string().trim().min(1).max(160), scheduledTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) }).strict());
+  const row = { _id: new ObjectId(), ...input, departureId: ctx.departure._id, packageId: ctx.departure.packageId,
+    status: 'upcoming', updatedBy: new ObjectId(ctx.actor.id), updatedAt: new Date() };
+  await ctx.db.collection('departureCheckpoints').insertOne(row, { session: ctx.session });
+  await audit(ctx, 'checkpoint.created', { id: row._id.toHexString(), status: row.status });
+  return checkpointView(row);
+});
+
+export const updateCheckpoint = scoped('assigned', async (request, ctx) => {
+  const input = await ctx.read(z.object({ id, status }).strict());
+  const row = await ctx.db.collection('departureCheckpoints').findOneAndUpdate({
+    _id: new ObjectId(input.id), departureId: ctx.departure._id,
+  }, { $set: { status: input.status, updatedBy: new ObjectId(ctx.actor.id), updatedAt: new Date() } },
+  { session: ctx.session, returnDocument: 'after' });
+  if (!row) throw new ApiError('NOT_FOUND', 'Checkpoint not found on this departure.');
+  await audit(ctx, 'checkpoint.updated', input);
+  return checkpointView(row);
+});

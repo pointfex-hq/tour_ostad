@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { tours } from '@/lib/mock-data';
+import { LiveCheckpoints } from './live-checkpoints';
 
 type Checkpoint = { id: string; tourId: string; title: string; location: string; scheduledTime: string; status: 'upcoming' | 'in_progress' | 'done'; updatedAt: string };
 type Mode = 'staff' | 'admin';
@@ -15,6 +16,10 @@ const initialCheckpoints: Checkpoint[] = [
 ];
 
 export function CheckpointManager({ mode }: { mode: Mode }) {
+  return process.env.NEXT_PUBLIC_USE_MOCK_API === 'false' ? <LiveCheckpoints mode={mode} /> : <DemoCheckpoints mode={mode} />;
+}
+
+function DemoCheckpoints({ mode }: { mode: Mode }) {
   const [selectedTour, setSelectedTour] = useState(tours[0].title);
   const [items, setItems] = useState<Checkpoint[]>(initialCheckpoints);
   const [title, setTitle] = useState('');

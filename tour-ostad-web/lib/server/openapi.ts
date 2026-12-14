@@ -18,6 +18,33 @@ export function buildOpenApiSpec(): Record<string, unknown> {
     },
     servers: [{ url: '/api/v1', description: 'Versioned API base' }],
     paths: {
+      '/departures/{departureId}/manifest': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        get: { operationId: 'manifest', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/admin/departures/{departureId}/assignments': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        post: { operationId: 'assign', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/departures/{departureId}/check-in': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        post: { operationId: 'checkIn', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/departures/{departureId}/lifecycle': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        patch: { operationId: 'lifecycle', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/departures/{departureId}/checkpoints': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        get: { operationId: 'staffCheckpoints', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+        post: { operationId: 'createCheckpoint', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+        patch: { operationId: 'updateCheckpoint', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/admin/departures/{departureId}/checkpoints': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        get: { operationId: 'adminCheckpoints', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+
       '/auth/register': { post: { tags: ['auth'], operationId: 'register', responses: { '200': { description: 'Account request completed.' } } } },
       '/auth/login': { post: { tags: ['auth'], operationId: 'login', responses: { '200': { description: 'Account request completed.' } } } },
       '/auth/logout': { post: { tags: ['auth'], operationId: 'logout', responses: { '200': { description: 'Account request completed.' } } } },
