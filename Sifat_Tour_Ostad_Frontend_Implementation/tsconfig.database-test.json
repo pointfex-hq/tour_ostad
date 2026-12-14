@@ -24,6 +24,7 @@
     "tests/tour-detail.test.ts",
     "tests/seat-hold.test.ts",
     "tests/hold-expiry.test.ts",
-    "tests/booking-submit.test.ts"
+    "tests/booking-submit.test.ts",
+    "tests/booking-state.test.ts"
   ]
 }

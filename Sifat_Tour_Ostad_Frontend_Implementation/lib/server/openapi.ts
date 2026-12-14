@@ -185,6 +185,48 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/admin/bookings/{bookingId}/approve': {
+        post: {
+          tags: ['admin', 'booking'],
+          summary: 'Approve a submitted pending booking (MO-12)',
+          operationId: 'approveBooking',
+          description: 'Requires interim admin actor headers until RH-08. Confirmation is atomic and idempotent.',
+          parameters: [
+            { name: 'bookingId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+            { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 200 } },
+          ],
+          requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/BookingApproval' } } } },
+          responses: {
+            '200': { description: 'Booking confirmed once and departure confirmed-seat count incremented once.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/bookings/{bookingId}/reject': {
+        post: {
+          tags: ['admin', 'booking'],
+          summary: 'Reject a submitted pending booking (MO-12)',
+          operationId: 'rejectBooking',
+          description: 'Requires a reason, appends status history, and releases the seat reservation exactly once.',
+          parameters: [
+            { name: 'bookingId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+            { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 200 } },
+          ],
+          requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/BookingRejection' } } } },
+          responses: {
+            '200': { description: 'Booking rejected idempotently with status-history evidence.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
       '/admin/activity': {
         get: {
           tags: ['admin'],
@@ -712,6 +754,7 @@ export function buildOpenApiSpec(): Record<string, unknown> {
               type: 'string',
               enum: ['easy', 'moderate', 'challenging'],
             },
+            confirmationMode: { type: 'string', enum: ['AutoPayment', 'AdminApproval'], default: 'AdminApproval' },
             startingPrice: { type: 'integer', minimum: 0, description: 'Exact BDT amount.' },
             inclusions: { type: 'array', items: { type: 'string' } },
             exclusions: { type: 'array', items: { type: 'string' } },
@@ -746,6 +789,7 @@ export function buildOpenApiSpec(): Record<string, unknown> {
               type: 'string',
               enum: ['easy', 'moderate', 'challenging'],
             },
+            confirmationMode: { type: 'string', enum: ['AutoPayment', 'AdminApproval'] },
             startingPrice: { type: 'integer', minimum: 0 },
             inclusions: { type: 'array', items: { type: 'string' } },
             exclusions: { type: 'array', items: { type: 'string' } },
@@ -841,6 +885,17 @@ export function buildOpenApiSpec(): Record<string, unknown> {
         },
         DepartureCancel: {
           type: 'object',
+          required: ['reason'],
+          properties: { reason: { type: 'string', minLength: 5, maxLength: 500 } },
+        },
+        BookingApproval: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { reason: { type: 'string', minLength: 5, maxLength: 500 } },
+        },
+        BookingRejection: {
+          type: 'object',
+          additionalProperties: false,
           required: ['reason'],
           properties: { reason: { type: 'string', minLength: 5, maxLength: 500 } },
         },

@@ -16,6 +16,7 @@ export const packageCreateSchema = z.object({
   destination: z.string().trim().min(2).max(120),
   durationDays: z.number().int().min(1).max(90),
   difficulty: z.enum(['easy', 'moderate', 'challenging']),
+  confirmationMode: z.enum(['AutoPayment', 'AdminApproval']).optional(),
   startingPrice: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   inclusions: z.array(z.string().trim().min(1).max(240)).max(100).default([]),
   exclusions: z.array(z.string().trim().min(1).max(240)).max(100).default([]),

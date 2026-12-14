@@ -14,10 +14,10 @@
 | `/account` | Profile, notification summary, booking summary | `GET/PATCH /api/v1/me`, `GET /api/v1/bookings`, `GET /api/v1/notifications` |
 | `/bookings` | Full customer booking history | `GET /api/v1/bookings` |
 | `/guest-lookup` | Guest booking lookup form | `POST /api/v1/bookings/guest-lookup` |
-| `/checkout/[bookingId]` | Hold summary, payment choice, retry | `POST /api/v1/bookings/holds`, `POST /api/v1/payments/init` |
+| `/checkout/[bookingId]` | Hold summary, participant submission, payment choice, retry | `POST /api/v1/bookings/holds`, `POST /api/v1/bookings/:id/submit`, `POST /api/v1/payments/init` |
 | `/payment/[paymentId]` | Manual fallback and payment status | `GET /api/v1/payments/:id`, `POST /api/v1/payments/manual`, `POST /api/v1/payments/:id/retry` |
 | `/admin` | Metrics, alerts, departures, payments | `GET /api/v1/admin/*` |
-| `/admin/bookings` | Booking queue, payment review, booking detail handoff | `GET /api/v1/admin/bookings`, `POST /api/v1/admin/bookings/:id/review` |
+| `/admin/bookings` | Booking queue, payment review, booking approval/rejection | `GET /api/v1/admin/bookings`, `POST /api/v1/admin/bookings/:id/approve`, `POST /api/v1/admin/bookings/:id/reject` |
 | `/admin/tours` | Package/departure list and create-tour handoff | `GET/POST /api/v1/admin/packages`, `GET/POST /api/v1/admin/departures` |
 | `/admin/participants` | Masked participant manifest and export handoff | `GET /api/v1/admin/participants`, `GET /api/v1/admin/participants/export` |
 | `/admin/cms` | Localized public content cards and editor handoff | `GET/PATCH /api/v1/admin/cms/:slug` |

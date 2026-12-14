@@ -1,6 +1,7 @@
 import { COLLECTIONS } from '../collection-names';
 import { defineCollection, type CollectionDefinition } from '../collection-definition';
 import {
+  arrayOf,
   auditFields,
   dateField,
   enumString,
@@ -49,11 +50,25 @@ export const bookingCollections: CollectionDefinition[] = [
       total: moneyObject,
       couponId: { bsonType: ['objectId', 'null'] },
       confirmedAt: optionalDateField,
+      rejectedAt: optionalDateField,
       cancelledAt: optionalDateField,
       completedAt: optionalDateField,
       idempotencyKey: optionalString,
       holdExpiresAt: optionalDateField,
       submittedAt: optionalDateField,
+      statusHistory: arrayOf({
+        bsonType: 'object',
+        required: ['previousStatus', 'newStatus', 'actorId', 'actorType', 'reason', 'idempotencyKey', 'occurredAt'],
+        properties: {
+          previousStatus: enumString(['Pending', 'Confirmed', 'Cancelled', 'Completed', 'Rejected']),
+          newStatus: enumString(['Pending', 'Confirmed', 'Cancelled', 'Completed', 'Rejected']),
+          actorId: requiredString,
+          actorType: enumString(['staff', 'system', 'payment']),
+          reason: requiredString,
+          idempotencyKey: requiredString,
+          occurredAt: dateField,
+        },
+      }),
       ...auditFields,
     },
     [

@@ -14,6 +14,7 @@ export type PackageDto = {
   destination: string;
   durationDays: number;
   difficulty: 'easy' | 'moderate' | 'challenging';
+  confirmationMode: 'AutoPayment' | 'AdminApproval';
   status: 'Draft' | 'Published' | 'Archived';
   startingPrice: { amount: number; currency: 'BDT' };
   inclusions: string[];
@@ -63,6 +64,7 @@ function packageDocument(input: PackageCreateInput, now: Date): Document {
     destination: input.destination,
     durationDays: Long.fromNumber(input.durationDays),
     difficulty: input.difficulty,
+    confirmationMode: input.confirmationMode ?? 'AdminApproval',
     status: 'Draft',
     startingPrice: { amount: Long.fromNumber(input.startingPrice), currency: 'BDT' },
     coverMediaId: mediaId(input.coverMediaId),
@@ -89,6 +91,7 @@ function packageUpdate(input: PackageUpdateInput, now: Date): Document {
   if (input.destination !== undefined) update.destination = input.destination;
   if (input.durationDays !== undefined) update.durationDays = Long.fromNumber(input.durationDays);
   if (input.difficulty !== undefined) update.difficulty = input.difficulty;
+  if (input.confirmationMode !== undefined) update.confirmationMode = input.confirmationMode;
   if (input.startingPrice !== undefined) {
     update.startingPrice = { amount: Long.fromNumber(input.startingPrice), currency: 'BDT' };
   }
@@ -115,6 +118,7 @@ function toDto(document: Document): PackageDto {
     destination: document.destination as string,
     durationDays: exactNumber(document.durationDays),
     difficulty: document.difficulty as PackageDto['difficulty'],
+    confirmationMode: (document.confirmationMode as PackageDto['confirmationMode']) ?? 'AdminApproval',
     status: document.status as PackageDto['status'],
     startingPrice: {
       amount: exactNumber((document.startingPrice as Document).amount),
