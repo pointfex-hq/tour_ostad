@@ -4,6 +4,7 @@
 
 export type AppEnv = {
   appName: string;
+  appBaseUrl: string;
   appVersion: string;
   nodeEnv: string;
   mongodbUri: string | null;
@@ -25,6 +26,7 @@ export function getEnv(): AppEnv {
   const level = process.env.LOG_LEVEL ?? 'info';
   cached = {
     appName: 'tour-ostad',
+    appBaseUrl: process.env.APP_BASE_URL ?? 'http://localhost:3000',
     appVersion: process.env.APP_VERSION ?? '0.1.0',
     nodeEnv: process.env.NODE_ENV ?? 'development',
     // Optional here on purpose: liveness (RH-01) must not fail just because

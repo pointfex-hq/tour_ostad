@@ -21,7 +21,7 @@ export function issueAccessToken(userId: string, sessionId: string) {
 
 export function verifyAccessToken(request: Request): { sub: string; sid: string } {
   const bearer = request.headers.get('authorization');
-  const cookie = request.headers.get('cookie')?.match(/(?:^|;\s*)to_access=([^;]+)/)?.[1];
+  const cookie = request.headers.get('cookie')?.match(/(?:^|;\s*)tour_ostad_session=([^;]+)/)?.[1];
   const token = bearer ? bearer.match(/^Bearer (.+)$/i)?.[1] : cookie;
   const denied = new ApiError('UNAUTHORIZED', 'A valid session is required.');
   if (!token || token.length > 2048) throw denied;

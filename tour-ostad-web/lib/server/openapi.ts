@@ -18,6 +18,14 @@ export function buildOpenApiSpec(): Record<string, unknown> {
     },
     servers: [{ url: '/api/v1', description: 'Versioned API base' }],
     paths: {
+      '/auth/register': { post: { tags: ['auth'], operationId: 'register', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/login': { post: { tags: ['auth'], operationId: 'login', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/logout': { post: { tags: ['auth'], operationId: 'logout', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/refresh': { post: { tags: ['auth'], operationId: 'refresh', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/verify-email': { post: { tags: ['auth'], operationId: 'verifyEmail', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/forgot-password': { post: { tags: ['auth'], operationId: 'forgotPassword', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/reset-password': { post: { tags: ['auth'], operationId: 'resetPassword', responses: { '200': { description: 'Account request completed.' } } } },
+
       '/health': {
         get: {
           tags: ['system'],
@@ -318,8 +326,7 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           summary: 'Filterable audit activity feed (RH-26)',
           operationId: 'listActivity',
           description:
-            'Admin only. Until RH-08 lands, callers present `x-actor-role: admin` ' +
-            '(interim check); anything else receives 403 and zero record data.',
+            'Requires an active authenticated session and the stored Admin role.',
           parameters: [
             { name: 'actorId', in: 'query', schema: { type: 'string' } },
             { name: 'action', in: 'query', schema: { type: 'string' } },
