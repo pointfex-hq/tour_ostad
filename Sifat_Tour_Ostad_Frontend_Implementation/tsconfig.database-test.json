@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "module": "Node16",
+    "moduleResolution": "node16",
+    "types": ["node"],
+    "noEmit": false,
+    "outDir": ".database-test",
+    "rootDir": "."
+  },
+  "include": [
+    "lib/db/**/*.ts",
+    "tests/database-contract.test.ts"
+  ]
+}
