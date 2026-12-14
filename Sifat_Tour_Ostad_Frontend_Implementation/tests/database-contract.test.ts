@@ -41,6 +41,13 @@ test('protects identity, booking, payment, and catalog uniqueness', () => {
     status: 1,
     createdAt: -1,
   });
+  assert.deepEqual(index(COLLECTIONS.cmsContent, 'ix_cms_public_slug_language_schedule').key, {
+    slug: 1,
+    language: 1,
+    status: 1,
+    startsAt: 1,
+    endsAt: 1,
+  });
 });
 
 test('defines expiry indexes for seat holds and authentication tokens', () => {
