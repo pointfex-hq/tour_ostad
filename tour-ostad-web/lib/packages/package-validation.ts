@@ -35,7 +35,12 @@ export const packageCreateSchema = z.object({
   galleryMediaIds: z.array(z.string().regex(/^[a-f\d]{24}$/i)).max(30).default([]),
 });
 
-export const packageUpdateSchema = packageCreateSchema.partial().refine(
+export const packageUpdateSchema = packageCreateSchema.partial().safeExtend({
+  inclusions: packageCreateSchema.shape.inclusions.unwrap().optional(),
+  exclusions: packageCreateSchema.shape.exclusions.unwrap().optional(),
+  faq: packageCreateSchema.shape.faq.unwrap().optional(),
+  galleryMediaIds: packageCreateSchema.shape.galleryMediaIds.unwrap().optional(),
+}).refine(
   (value) => Object.keys(value).length > 0,
   { message: 'Provide at least one package field.' },
 );

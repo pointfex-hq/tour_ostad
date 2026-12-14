@@ -18,6 +18,7 @@ export const itineraryDayCreateSchema = z
 export const itineraryDayUpdateSchema = itineraryDayCreateSchema
   .omit({ dayNumber: true })
   .partial()
+  .safeExtend({ mediaIds: itineraryDayCreateSchema.shape.mediaIds.unwrap().optional() })
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Provide at least one itinerary field.',
   });
