@@ -75,6 +75,7 @@ export const identityCollections: CollectionDefinition[] = [
       { key: { tokenHash: 1 }, name: 'uq_auth_tokens_hash', unique: true },
       { key: { expiresAt: 1 }, name: 'ttl_auth_tokens_expires_at', expireAfterSeconds: 0 },
       { key: { userId: 1, type: 1, createdAt: -1 }, name: 'ix_auth_tokens_user_type_created' },
+      { key: { bookingId: 1, type: 1, expiresAt: -1 }, name: 'ix_auth_tokens_booking_type_expiry' },
     ],
   ),
 ];
