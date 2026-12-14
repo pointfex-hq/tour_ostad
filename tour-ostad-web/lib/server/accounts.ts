@@ -112,6 +112,19 @@ export const verifyEmail = authRoute('verify', async (request, correlation) => {
   return ok({ verified: true }, { requestId: correlation });
 });
 
+export const resendVerification = authRoute('resend-verification', async (request, correlation) => {
+  const input = await parseJsonBody(request, z.object({ email }));
+  enforceRateLimit(request, 'verify-resend-address', 3, 15 * 60000, input.email);
+  await transaction(async ctx => {
+    const user = await ctx.db.collection(C.users).findOne({ emailNormalized: input.email, status: 'Unverified', passwordHash: { $type: 'string' } }, { session: ctx.session });
+    if (!user) return;
+    await ctx.db.collection(C.authTokens).updateMany({ userId: user._id, type: 'EmailVerification', revokedAt: null },
+      { $set: { revokedAt: new Date() } }, { session: ctx.session });
+    await emailLink(ctx, user._id, input.email, 'EmailVerification');
+  });
+  return ok({ accepted: true }, { requestId: correlation });
+});
+
 export const setupStaff = authRoute('staff-setup', async (request, correlation) => {
   const input = await parseJsonBody(request, z.object({ token: tokenSchema, password }));
   const passwordHash = await hashPassword(input.password);
