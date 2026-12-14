@@ -191,6 +191,93 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/admin/packages/{packageId}/itinerary': {
+        get: {
+          tags: ['admin', 'catalog'],
+          summary: 'List ordered itinerary days (MO-04)',
+          operationId: 'listItineraryDays',
+          parameters: [{ $ref: '#/components/parameters/PackageId' }],
+          responses: {
+            '200': { description: 'Itinerary days in contiguous order.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+          },
+        },
+        post: {
+          tags: ['admin', 'catalog'],
+          summary: 'Append an itinerary day to a draft package (MO-04)',
+          operationId: 'createItineraryDay',
+          parameters: [{ $ref: '#/components/parameters/PackageId' }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ItineraryDayWrite' } },
+            },
+          },
+          responses: {
+            '200': { description: 'Itinerary day created.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/packages/{packageId}/itinerary/{dayId}': {
+        patch: {
+          tags: ['admin', 'catalog'],
+          summary: 'Edit a draft itinerary day (MO-04)',
+          operationId: 'updateItineraryDay',
+          parameters: [
+            { $ref: '#/components/parameters/PackageId' },
+            { $ref: '#/components/parameters/ItineraryDayId' },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ItineraryDayPatch' } },
+            },
+          },
+          responses: {
+            '200': { description: 'Itinerary day updated.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+        delete: {
+          tags: ['admin', 'catalog'],
+          summary: 'Delete a draft itinerary day and compact order (MO-04)',
+          operationId: 'deleteItineraryDay',
+          parameters: [
+            { $ref: '#/components/parameters/PackageId' },
+            { $ref: '#/components/parameters/ItineraryDayId' },
+          ],
+          responses: {
+            '200': { description: 'Day deleted; remaining ordered itinerary returned.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+          },
+        },
+      },
+      '/admin/packages/{packageId}/itinerary/reorder': {
+        put: {
+          tags: ['admin', 'catalog'],
+          summary: 'Reorder every itinerary day atomically (MO-04)',
+          operationId: 'reorderItineraryDays',
+          parameters: [{ $ref: '#/components/parameters/PackageId' }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ItineraryReorder' } },
+            },
+          },
+          responses: {
+            '200': { description: 'Contiguously reordered itinerary returned.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
       '/openapi': {
         get: {
           tags: ['system'],
@@ -206,6 +293,12 @@ export function buildOpenApiSpec(): Record<string, unknown> {
       parameters: {
         PackageId: {
           name: 'packageId',
+          in: 'path',
+          required: true,
+          schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+        },
+        ItineraryDayId: {
+          name: 'dayId',
           in: 'path',
           required: true,
           schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
@@ -314,6 +407,52 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             faq: { type: 'array', items: { type: 'object' } },
             coverMediaId: { type: 'string', nullable: true },
             galleryMediaIds: { type: 'array', items: { type: 'string' } },
+          },
+        },
+        ItineraryDayWrite: {
+          type: 'object',
+          required: ['title', 'body'],
+          properties: {
+            dayNumber: { type: 'integer', minimum: 1, maximum: 90 },
+            title: { type: 'string', minLength: 3, maxLength: 160 },
+            titleBn: { type: 'string', nullable: true },
+            body: { type: 'string', minLength: 10, maxLength: 5000 },
+            bodyBn: { type: 'string', nullable: true },
+            location: { type: 'string', nullable: true },
+            mediaIds: {
+              type: 'array',
+              maxItems: 20,
+              items: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+            },
+          },
+        },
+        ItineraryDayPatch: {
+          type: 'object',
+          minProperties: 1,
+          properties: {
+            title: { type: 'string', minLength: 3, maxLength: 160 },
+            titleBn: { type: 'string', nullable: true },
+            body: { type: 'string', minLength: 10, maxLength: 5000 },
+            bodyBn: { type: 'string', nullable: true },
+            location: { type: 'string', nullable: true },
+            mediaIds: {
+              type: 'array',
+              maxItems: 20,
+              items: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+            },
+          },
+        },
+        ItineraryReorder: {
+          type: 'object',
+          required: ['orderedDayIds'],
+          properties: {
+            orderedDayIds: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 90,
+              uniqueItems: true,
+              items: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+            },
           },
         },
         AuditEvent: {
