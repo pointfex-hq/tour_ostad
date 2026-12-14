@@ -76,21 +76,45 @@ export const listTasks = withApi(async (request, requestId) => {
   return ok(await db.collection(C.tasks).find(filter).sort({ dueAt: 1 }).toArray(), { requestId });
 });
 
-export const updateTask = mutation('task.updated', z.object({
+const taskStatus = z.object({
   status: z.enum(['Pending', 'InProgress', 'Completed', 'Blocked']), blockedReason: description.optional(),
-}).strict(), async (ctx, actor, input, request) => {
+}).strict();
+const taskEdit = taskSchema.pick({ title: true, description: true, dueAt: true, priority: true }).partial()
+  .strict().refine(input => Object.keys(input).length > 0);
+export const updateTask = mutation('task.updated', z.union([taskStatus, taskEdit]), async (ctx, actor, input, request) => {
   const value = new URL(request.url).pathname.split('/').filter(Boolean).at(-1);
   const parsed = id.safeParse(value);
   if (!parsed.success) throw new ApiError('NOT_FOUND', 'Task not found.');
   const tasks = ctx.db.collection(C.tasks);
   const task = await tasks.findOne({ _id: parsed.data }, { session: ctx.session });
   if (!task) throw new ApiError('NOT_FOUND', 'Task not found.');
-  await checkAccess(ctx, actor, task.departureId, !task.assignedTo.equals(actor.id));
+  await checkAccess(ctx, actor, task.departureId, !('status' in input) || !task.assignedTo.equals(actor.id));
+  if (!('status' in input)) {
+    if (input.dueAt && input.dueAt <= new Date()) throw new ApiError('VALIDATION_ERROR', 'Due date must be in the future.');
+    await tasks.updateOne({ _id: task._id }, { $set: { ...input, updatedAt: new Date() } }, { session: ctx.session });
+    return task._id;
+  }
   if (input.status === 'Blocked' && !input.blockedReason) throw new ApiError('VALIDATION_ERROR', 'A blocked reason is required.');
   await tasks.updateOne({ _id: task._id }, { $set: { status: input.status, blockedReason: input.status === 'Blocked' ? input.blockedReason : null,
     completedAt: input.status === 'Completed' ? new Date() : null, updatedAt: new Date() } }, { session: ctx.session });
   if (input.status === 'Completed' && task.status !== 'Completed') await notify(ctx, task.assignedBy, 'task.completed', task._id, task.title);
   return task._id;
+});
+
+export const deleteTask = withApi(async (request, correlation) => {
+  const actor = await sessionActor(request);
+  const parsed = id.safeParse(new URL(request.url).pathname.split('/').filter(Boolean).at(-1));
+  if (!parsed.success) throw new ApiError('NOT_FOUND', 'Task not found.');
+  const db = await getDatabase();
+  await db.client.withSession(session => session.withTransaction(async () => {
+    const task = await db.collection(C.tasks).findOne({ _id: parsed.data }, { session });
+    if (!task) throw new ApiError('NOT_FOUND', 'Task not found.');
+    await checkAccess({ db, session }, actor, task.departureId, true);
+    await db.collection(C.tasks).deleteOne({ _id: task._id }, { session });
+    await recordAudit({ actorId: actor.id, actorType: 'staff', action: 'task.deleted', targetType: 'task',
+      targetId: task._id.toHexString(), outcome: 'success', correlationId: correlation }, { db, session });
+  }));
+  return ok({ deleted: true }, { requestId: correlation });
 });
 
 export const broadcast = mutation('announcement.created', z.object({ departureId: id, title, body: description }).strict(),

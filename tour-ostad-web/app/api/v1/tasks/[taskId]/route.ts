@@ -1,1 +1,1 @@
-export { updateTask as PATCH } from '@/lib/server/team-operations';
+export { updateTask as PATCH, deleteTask as DELETE } from '@/lib/server/team-operations';

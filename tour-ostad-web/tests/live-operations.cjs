@@ -23,7 +23,7 @@ async function run() {
   let server;
   async function start() {
     server = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '-H', '127.0.0.1', '-p', String(port)],
-      { env: { ...process.env, ACCESS_TOKEN_SECRET: secret, MONGODB_URI: uri, MONGODB_DB_NAME: db.databaseName } });
+      { env: { ...process.env, ACCESS_TOKEN_SECRET: secret, CONTACT_ENCRYPTION_KEY: secret, MONGODB_URI: uri, MONGODB_DB_NAME: db.databaseName } });
     server.stderr.on('data', data => process.stderr.write(data));
     server.stdout.resume();
     for (let i = 0; i < 100; i++) {
@@ -77,7 +77,7 @@ async function run() {
     await api('/auth/staff-setup', 'POST', { token: first, password: input.password }, 401);
     await api('/auth/staff-setup', 'POST', { token: await link(staffInput.email, 'StaffInvite'), password: input.password });
     const guide = (await api('/auth/login', 'POST', { email: staffInput.email, password: input.password })).cookie;
-    const dep = DEMO_IDS.departures.sajekAvailable.toHexString();
+    const dep = DEMO_IDS.departures.saintMartinLimited.toHexString();
     const checkpoints = `/departures/${dep}/checkpoints`;
     await api(checkpoints, 'GET', undefined, 403, guide);
     await api(`/admin/departures/${dep}/assignments`, 'POST', { staffId: invite.data.id, assignmentRole: 'SupportGuide' }, 200, admin);
@@ -92,6 +92,42 @@ async function run() {
     assert.ok(Date.parse(changed.updatedAt) >= Date.parse(created.updatedAt));
     await api('/admin' + checkpoints, 'GET', undefined, 403, guide);
     assert.equal((await api('/admin' + checkpoints, 'GET', undefined, 200, admin)).data.progress, 100);
+    const roster = (await api(`/departures/${dep}/manifest`, 'GET', undefined, 200, guide)).data;
+    const participantId = roster[0]._id;
+    const contactPath = `/participants/${participantId}`;
+    await api(contactPath, 'PATCH', { nid: 'not permitted' }, 422, admin);
+    await api(contactPath, 'GET', undefined, 403, guide);
+    await api(contactPath, 'PATCH', { emergencyContact: { name: 'Contact', mobile: '01712345678' } }, 200, admin);
+    assert.equal((await api(contactPath, 'GET', undefined, 200, admin)).data.emergencyContact.mobile, '***5678');
+    const arrival = { checkpointId: created.id, entries: [{ participantId, status: 'Present' }] };
+    const arrivalPath = `/departures/${dep}/attendance`;
+    const retry = { 'idempotency-key': 'test-rollcall' };
+    await api(arrivalPath, 'POST', arrival, 200, guide, retry);
+    await api(arrivalPath, 'POST', arrival, 200, guide, retry);
+    assert.equal(await db.collection('attendanceSnapshots').countDocuments(), 1);
+    await api(`/departures/${dep}/allocations`, 'POST', { participantId, seatLabel: 'A1' }, 200, admin);
+    const task = (await api('/tasks', 'POST', { departureId: dep, assignedTo: created.updatedBy, title: 'Meet group',
+      dueAt: new Date(Date.now() + 86400000).toISOString() }, 200, admin)).data;
+    await api(`/tasks/${task.id}`, 'PATCH', { status: 'Blocked' }, 422, guide);
+    await api(`/tasks/${task.id}`, 'PATCH', { status: 'Completed' }, 200, guide);
+    await api('/announcements', 'POST', { departureId: dep, title: 'Meeting', body: 'Meet at gate two.' }, 200, admin);
+    const incident = (await api('/incidents', 'POST', { departureId: dep, category: 'Transport', severity: 'Critical', description: 'Vehicle stopped.' }, 200, guide)).data;
+    assert.equal((await db.collection('incidents').findOne({ _id: new ObjectId(incident.id) })).status, 'Escalated');
+    const ledgerPath = `/admin/staff/${invite.data.id}/ledger`;
+    const entry = (await api(ledgerPath, 'POST', { departureId: dep, amount: 5000, currency: 'BDT', category: 'TourFee', status: 'Pending' }, 200, admin)).data;
+    await api(ledgerPath, 'PATCH', { entryId: entry.id, status: 'Disbursed' }, 200, admin);
+    assert.equal((await api(ledgerPath, 'GET', undefined, 200, admin)).data[0].history.length, 2);
+    for (const role of ['Staff', 'TourManager']) {
+      const roleId = (await db.collection('roles').findOne({ name: role }))._id;
+      await db.collection('userRoles').updateOne({ userId: new ObjectId(created.updatedBy) }, { $set: { roleId } });
+      await api('/admin/activity', 'GET', undefined, 403, guide);
+      await api('/staff/my-departures', 'GET', undefined, 200, guide);
+    }
+    const jwt = admin.match(/tour_ostad_session=([^;]+)/)[1];
+    const [header, payload] = jwt.split('.');
+    const expiredPayload = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(payload, 'base64url')), exp: 1 })).toString('base64url');
+    const mac = require('node:crypto').createHmac('sha256', secret).update(`${header}.${expiredPayload}`).digest('base64url');
+    await api('/me', 'GET', undefined, 401, `tour_ostad_session=${header}.${expiredPayload}.${mac}`);
     // Force ONLY audit inserts to fail on this disposable DB. Business write must roll back.
     await db.command({ collMod: 'auditEvents', validator: { action: { $ne: 'checkpoint.created' } } });
     await api(checkpoints, 'POST', checkpoint, 503, guide);
