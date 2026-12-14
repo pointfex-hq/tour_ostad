@@ -65,6 +65,10 @@ html[lang='bn'] body{font-family:'Noto Sans Bengali','DM Sans',sans-serif;font-w
 html[lang='bn'] .hero h1,html[lang='bn'] .page-heading h1,html[lang='bn'] .detail-copy h1,html[lang='bn'] .section-heading h2,html[lang='bn'] .tour-body h3,html[lang='bn'] .booking-card h2,html[lang='bn'] .account-card h1,html[lang='bn'] .account-card h2,html[lang='bn'] .dash-main h1,html[lang='bn'] .staff-top h1{font-family:'Noto Sans Bengali','Fredoka',sans-serif;font-weight:700;letter-spacing:-.04em}
 html[lang='bn'] .hero-copy,html[lang='bn'] .page-heading p,html[lang='bn'] .tour-body p,html[lang='bn'] .dropdown-option,html[lang='bn'] .dropdown-trigger,html[lang='bn'] .primary-button,html[lang='bn'] .soft-button,html[lang='bn'] .outline-button{font-weight:600;color:var(--ink)}
 html[lang='bn'] .hero-copy,html[lang='bn'] .page-heading p,html[lang='bn'] .tour-body p{color:#536266}
+/* Keep the landing page still between intentional transitions. */
+.site-header{backdrop-filter:none}
+.brand img,.hero h1,.hero-copy,.hero-art,.hero-main-photo,.floating-card,.story-sticker{animation:none!important}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 html[lang='bn'] .dropdown-option:hover,html[lang='bn'] .dropdown-option.selected{color:var(--teal-dark)}
 
 /* Staff dashboard layout guardrails: cards stay inside their grid tracks and actions stay anchored. */
