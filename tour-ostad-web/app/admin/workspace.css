@@ -1,2 +1,85 @@
-.admin-workspace{min-height:100vh;background:#f3f9f6}.workspace-bar{display:flex;align-items:center;justify-content:space-between;padding:1rem 4%;background:white;border-bottom:1px solid #d3e4dc}.workspace-bar details{position:relative}.workspace-bar details[open]{background:white;z-index:4}.workspace-bar details a,.workspace-bar details button{padding:.5rem;display:inline-block}.admin-workspace .dash-main{min-width:0}.workspace-bar>button{visibility:hidden}
-@media(max-width:850px){.workspace-bar>button{visibility:visible}.admin-workspace .dashboard-shell{display:block}.admin-workspace .side-nav{display:none}.admin-workspace[data-open=true] .side-nav{display:grid;position:static;width:100%}}
+.admin-workspace {
+  min-height: 100vh;
+  background: #f3f9f6;
+}
+.workspace-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 4%;
+  background: white;
+  border-bottom: 1px solid #d3e4dc;
+}
+.workspace-bar details {
+  position: relative;
+}
+.workspace-bar details[open] {
+  background: white;
+  z-index: 4;
+}
+.workspace-bar details a,
+.workspace-bar details button {
+  padding: 0.5rem;
+  display: inline-block;
+}
+.admin-workspace .dash-main {
+  min-width: 0;
+}
+.workspace-bar > button {
+  visibility: hidden;
+}
+@media (max-width: 850px) {
+  .workspace-bar > button {
+    visibility: visible;
+  }
+  .admin-workspace .dashboard-shell {
+    display: block;
+  }
+  .admin-workspace .side-nav {
+    display: none;
+  }
+  .admin-workspace[data-open='true'] .side-nav {
+    display: grid;
+    position: static;
+    width: 100%;
+  }
+}
+
+.admin-workspace .side-nav a[href^='/admin']::before {
+  content: '▦';
+  display: inline-block;
+  width: 1.6rem;
+  color: var(--teal-dark);
+}
+.admin-workspace .side-nav a[href='/admin/bookings']::before {
+  content: '▤';
+}
+.admin-workspace .side-nav a[href='/admin/tours']::before {
+  content: '◷';
+}
+.admin-workspace .side-nav a[href='/admin/participants']::before {
+  content: '♙';
+}
+.admin-workspace .side-nav a[href='/admin/settings']::before {
+  content: '⚙';
+}
+.admin-workspace .side-nav a[href='/admin/reports']::before {
+  content: '↗';
+}
+.admin-workspace .side-nav a[href='/admin/staff']::before {
+  content: '♧';
+}
+.admin-workspace .side-nav a[href='/admin/cms']::before {
+  content: '✎';
+}
+@media (min-width: 851px) {
+  .workspace-bar > button {
+    visibility: visible;
+  }
+  .admin-workspace[data-open='true'] .dashboard-shell {
+    display: block;
+  }
+  .admin-workspace[data-open='true'] .side-nav {
+    display: none;
+  }
+}
