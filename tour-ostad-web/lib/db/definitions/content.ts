@@ -59,6 +59,12 @@ export const contentCollections: CollectionDefinition[] = [
         unique: true,
         partialFilterExpression: { channel: 'Email', recipientAddress: { $type: 'string' } },
       },
+      {
+        key: { eventId: 1, recipientUserId: 1, channel: 1 },
+        name: 'uq_notifications_event_user_in_app',
+        unique: true,
+        partialFilterExpression: { channel: 'InApp', recipientUserId: { $type: 'objectId' } },
+      },
     ],
   ),
   defineCollection(
