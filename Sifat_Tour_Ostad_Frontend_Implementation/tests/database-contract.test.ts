@@ -32,6 +32,12 @@ test('protects identity, booking, payment, and catalog uniqueness', () => {
   assert.equal(index(COLLECTIONS.bookings, 'uq_bookings_reference').unique, true);
   assert.equal(index(COLLECTIONS.payments, 'uq_payments_tran_id').unique, true);
   assert.equal(index(COLLECTIONS.gatewayTransactions, 'uq_gateway_transactions_val_id').unique, true);
+  assert.equal(index(COLLECTIONS.reviews, 'uq_reviews_booking').unique, true);
+});
+
+test('review schema uses the moderated public visibility states', () => {
+  const schema = definition(COLLECTIONS.reviews).validator.$jsonSchema;
+  assert.deepEqual(schema.properties.status.enum, ['Pending', 'Published', 'Hidden']);
 });
 
 test('defines expiry indexes for seat holds and authentication tokens', () => {
