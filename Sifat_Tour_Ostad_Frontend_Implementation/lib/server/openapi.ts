@@ -593,6 +593,120 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/packages/{packageId}/reviews': {
+        get: {
+          tags: ['reviews'],
+          summary: 'List published package reviews and rating aggregate (MO-28)',
+          operationId: 'listPublicReviews',
+          parameters: [
+            { name: 'packageId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+            { name: 'page', in: 'query', schema: { type: 'integer', default: 1, minimum: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', default: 10, minimum: 1, maximum: 50 } },
+          ],
+          responses: {
+            '200': {
+              description: 'Published reviews; aggregate average/count are returned in meta.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: { type: 'array', items: { $ref: '#/components/schemas/PublicReview' } },
+                      meta: { $ref: '#/components/schemas/Meta' },
+                    },
+                  },
+                },
+              },
+            },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/bookings/{bookingId}/review': {
+        post: {
+          tags: ['reviews'],
+          summary: 'Submit one review for an owned completed booking (MO-28)',
+          operationId: 'createReview',
+          parameters: [
+            { name: 'bookingId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+          ],
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/ReviewCreate' } } },
+          },
+          responses: {
+            '200': { description: 'Pending review created.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/reviews': {
+        get: {
+          tags: ['admin', 'reviews'],
+          summary: 'List reviews for moderation (MO-28)',
+          operationId: 'listAdminReviews',
+          parameters: [
+            { name: 'status', in: 'query', schema: { type: 'string', enum: ['Pending', 'Published', 'Hidden'] } },
+            { name: 'packageId', in: 'query', schema: { type: 'string' } },
+            { name: 'rating', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 5 } },
+            { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', default: 25, maximum: 100 } },
+          ],
+          responses: {
+            '200': { description: 'Paginated moderation queue.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+          },
+        },
+      },
+      '/admin/reviews/{reviewId}/moderation': {
+        patch: {
+          tags: ['admin', 'reviews'],
+          summary: 'Publish or hide a review without rewriting customer content (MO-28)',
+          operationId: 'moderateReview',
+          parameters: [
+            { name: 'reviewId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+          ],
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/ReviewModeration' } } },
+          },
+          responses: {
+            '200': { description: 'Moderation state recorded.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/reviews/{reviewId}/respond': {
+        post: {
+          tags: ['admin', 'reviews'],
+          summary: 'Add an approved public reply to a published review (MO-28)',
+          operationId: 'respondToReview',
+          parameters: [
+            { name: 'reviewId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+          ],
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/ReviewResponse' } } },
+          },
+          responses: {
+            '200': { description: 'Public reply stored.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
       '/openapi': {
         get: {
           tags: ['system'],
@@ -924,6 +1038,44 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           properties: {
             reference: { type: 'string', minLength: 4, maxLength: 32, example: 'TO-2026-12AB34CD' },
             email: { type: 'string', format: 'email', maxLength: 254 },
+          },
+        },
+        ReviewCreate: {
+          type: 'object',
+          required: ['rating', 'body'],
+          properties: {
+            rating: { type: 'integer', minimum: 1, maximum: 5 },
+            title: { type: 'string', nullable: true, maxLength: 120 },
+            body: { type: 'string', minLength: 10, maxLength: 5000 },
+            publicDisplayName: { type: 'string', nullable: true, maxLength: 80 },
+            mediaIds: { type: 'array', maxItems: 5, items: { type: 'string' } },
+          },
+        },
+        ReviewModeration: {
+          type: 'object',
+          required: ['status'],
+          properties: {
+            status: { type: 'string', enum: ['Published', 'Hidden'] },
+            reason: { type: 'string', nullable: true, maxLength: 1000 },
+          },
+        },
+        ReviewResponse: {
+          type: 'object',
+          required: ['response'],
+          properties: { response: { type: 'string', minLength: 2, maxLength: 2000 } },
+        },
+        PublicReview: {
+          type: 'object',
+          required: ['id', 'rating', 'body', 'publicDisplayName', 'createdAt'],
+          properties: {
+            id: { type: 'string' },
+            rating: { type: 'integer', minimum: 1, maximum: 5 },
+            title: { type: 'string', nullable: true },
+            body: { type: 'string' },
+            publicDisplayName: { type: 'string' },
+            mediaIds: { type: 'array', items: { type: 'string' } },
+            response: { type: 'string', nullable: true },
+            createdAt: { type: 'string', format: 'date-time' },
           },
         },
         AuditEvent: {
