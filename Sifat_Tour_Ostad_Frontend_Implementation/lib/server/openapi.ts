@@ -185,6 +185,24 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/bookings/guest-lookup': {
+        post: {
+          tags: ['booking'],
+          summary: 'Look up a guest booking by reference and email (MO-14)',
+          operationId: 'lookupGuestBooking',
+          description: 'Rate-limited exact match. Wrong reference/email returns the same generic not-found response.',
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/GuestBookingLookup' } } },
+          },
+          responses: {
+            '200': { description: 'Non-PII booking summary plus a short-lived signed read token.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
       '/admin/bookings/{bookingId}/approve': {
         post: {
           tags: ['admin', 'booking'],
@@ -898,6 +916,15 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           additionalProperties: false,
           required: ['reason'],
           properties: { reason: { type: 'string', minLength: 5, maxLength: 500 } },
+        },
+        GuestBookingLookup: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['reference', 'email'],
+          properties: {
+            reference: { type: 'string', minLength: 4, maxLength: 32, example: 'TO-2026-12AB34CD' },
+            email: { type: 'string', format: 'email', maxLength: 254 },
+          },
         },
         AuditEvent: {
           type: 'object',
