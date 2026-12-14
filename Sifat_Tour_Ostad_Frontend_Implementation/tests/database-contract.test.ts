@@ -37,6 +37,10 @@ test('protects identity, booking, payment, and catalog uniqueness', () => {
     channel: 'Email',
     recipientAddress: { $type: 'string' },
   });
+  assert.deepEqual(index(COLLECTIONS.notifications, 'ix_notifications_admin_status_created').key, {
+    status: 1,
+    createdAt: -1,
+  });
 });
 
 test('defines expiry indexes for seat holds and authentication tokens', () => {
