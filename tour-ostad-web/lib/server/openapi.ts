@@ -98,6 +98,87 @@ export function buildOpenApiSpec(): Record<string, unknown> {
         post: { operationId: 'createLedgerEntry', tags: ['admin'], responses: { '200': { description: 'Staff disbursal ledger.' } } },
         patch: { operationId: 'updateLedgerEntry', tags: ['admin'], responses: { '200': { description: 'Staff disbursal ledger.' } } },
       },
+      '/admin/customers': {
+        get: {
+          operationId: 'listAdminCustomers',
+          tags: ['admin', 'customers'],
+          summary: 'Search and filter customer accounts (MO-29)',
+          parameters: [
+            { name: 'q', in: 'query', schema: { type: 'string', maxLength: 120 } },
+            {
+              name: 'status',
+              in: 'query',
+              schema: { type: 'string', enum: ['Unverified', 'Active', 'Blocked', 'Disabled'] },
+            },
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 } },
+          ],
+          responses: {
+            '200': { description: 'Admin-only customer list without credentials or token data.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/customers/{customerId}': {
+        parameters: [{ $ref: '#/components/parameters/CustomerId' }],
+        get: {
+          operationId: 'getAdminCustomer',
+          tags: ['admin', 'customers'],
+          summary: 'Read customer detail and paginated booking history (MO-29)',
+          parameters: [
+            { name: 'bookingPage', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+            { name: 'bookingPageSize', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 } },
+          ],
+          responses: {
+            '200': { description: 'Customer profile, bookings, package summary, and latest payment status.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+          },
+        },
+      },
+      '/admin/customers/{customerId}/block': {
+        parameters: [{ $ref: '#/components/parameters/CustomerId' }],
+        post: {
+          operationId: 'blockCustomer',
+          tags: ['admin', 'customers'],
+          summary: 'Block an active customer and revoke active sessions (MO-29)',
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/CustomerAccessReason' } } },
+          },
+          responses: {
+            '200': { description: 'Customer blocked and active refresh sessions revoked atomically.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/customers/{customerId}/unblock': {
+        parameters: [{ $ref: '#/components/parameters/CustomerId' }],
+        post: {
+          operationId: 'unblockCustomer',
+          tags: ['admin', 'customers'],
+          summary: 'Restore a blocked customer to Active status (MO-29)',
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/CustomerAccessReason' } } },
+          },
+          responses: {
+            '200': { description: 'Customer restored; previously revoked sessions remain revoked.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
       '/admin/operations/live': { get: { tags: ['admin'], operationId: 'liveOperations', responses: { '200': { description: 'Active-tour progress overview.' } } } },
 
       '/health': {
@@ -950,6 +1031,12 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           required: true,
           schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
         },
+        CustomerId: {
+          name: 'customerId',
+          in: 'path',
+          required: true,
+          schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+        },
         PackageSlug: {
           name: 'slug',
           in: 'path',
@@ -992,6 +1079,14 @@ export function buildOpenApiSpec(): Record<string, unknown> {
                 correlationId: { type: 'string' },
               },
             },
+          },
+        },
+        CustomerAccessReason: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['reason'],
+          properties: {
+            reason: { type: 'string', minLength: 3, maxLength: 500 },
           },
         },
         HealthData: {
