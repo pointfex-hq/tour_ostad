@@ -22,7 +22,7 @@ export async function POST(request: Request, context: Context) {
     const input = await parseJsonBody(request, couponApplySchema);
     const { bookingId } = await context.params;
     const applied = await applyCouponToBooking(await getDatabase(), bookingId, idempotencyKey, input);
-    recordAudit({
+    await recordAudit({
       actorType: 'guest',
       action: 'booking.coupon_applied',
       targetType: 'booking',

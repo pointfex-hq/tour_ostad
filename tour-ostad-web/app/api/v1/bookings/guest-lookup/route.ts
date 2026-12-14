@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const input = await parseJsonBody(request, guestLookupSchema);
     const secret = requireGuestLookupSecret(getEnv().guestLookupTokenSecret);
     const result = await lookupGuestBooking(await getDatabase(), input, secret);
-    recordAudit({
+    await recordAudit({
       actorType: 'guest',
       action: 'booking.guest_lookup',
       targetType: 'booking',

@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     catch { throw new ApiError('VALIDATION_ERROR', 'A valid Idempotency-Key header is required.', { idempotencyKey: 'Use 8-200 characters.' }); }
     const input = await parseJsonBody(request, seatHoldSchema);
     const result = await createSeatHold(await getDatabase(), input, key);
-    recordAudit({ actorType: 'guest', action: 'booking.hold.created', targetType: 'booking', targetId: result.bookingId, outcome: 'success', correlationId: correlation });
+    await recordAudit({ actorType: 'guest', action: 'booking.hold.created', targetType: 'booking', targetId: result.bookingId, outcome: 'success', correlationId: correlation });
     const response = ok(result, { correlationId: correlation });
     response.headers.set('Cache-Control', 'private, no-store');
     applyCors(request, response);

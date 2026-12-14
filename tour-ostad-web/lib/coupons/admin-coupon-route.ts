@@ -25,10 +25,8 @@ export async function runAdminCouponRoute(
     return response;
   } catch (error) {
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-      recordAudit({
-        actorId: request.headers.get('x-actor-id') ?? undefined,
+      await recordAudit({
         actorType: 'staff',
-        actorRole: request.headers.get('x-actor-role') ?? undefined,
         action: 'coupon.access.denied',
         targetType: 'coupon',
         targetId: new URL(request.url).pathname,

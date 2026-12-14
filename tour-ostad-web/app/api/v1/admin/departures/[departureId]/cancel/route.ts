@@ -14,7 +14,7 @@ export async function POST(request: Request, context: Context) {
     const { departureId } = await context.params;
     const input = await parseJsonBody(request, departureCancelSchema);
     const cancelled = await cancelDeparture(db, departureId, input.reason);
-    recordAudit({
+    await recordAudit({
       actorId: actor.id,
       actorType: 'staff',
       actorRole: actor.role,

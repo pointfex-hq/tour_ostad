@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   return runAdminCouponRoute(request, 'admin-coupons-create', async ({ db, actor, correlation }) => {
     const input = await parseJsonBody(request, couponCreateSchema);
     const coupon = await createCoupon(db, input);
-    recordAudit({
+    await recordAudit({
       actorId: actor.id,
       actorType: 'staff',
       actorRole: actor.role,

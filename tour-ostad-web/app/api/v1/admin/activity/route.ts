@@ -36,7 +36,7 @@ export async function GET(request: Request) {
       actorId = (await requireAdminActor(request)).id;
     } catch (error) {
       if (error instanceof ApiError && ['UNAUTHORIZED', 'FORBIDDEN'].includes(error.code)) {
-        recordAudit({ actorType: 'guest', action: 'audit.feed.denied', targetType: 'audit', targetId: 'feed',
+        await recordAudit({ actorType: 'guest', action: 'audit.feed.denied', targetType: 'audit', targetId: 'feed',
           outcome: 'failure', reason: error.code, correlationId: correlation });
       }
       throw error;
@@ -50,8 +50,8 @@ export async function GET(request: Request) {
       }
       throw new ApiError('VALIDATION_ERROR', 'Invalid feed filters.', fields);
     }
-    const { events, total } = listAudit(parsed.data);
-    recordAudit({
+    const { events, total } = await listAudit(parsed.data);
+    await recordAudit({
       actorId,
       actorType: 'staff',
       actorRole: 'admin',

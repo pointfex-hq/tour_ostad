@@ -20,7 +20,7 @@ export async function POST(request: Request, context: Context) {
     const booking = await transitionBookingByAdmin(
       db, bookingId, 'approve', actor.id, idempotencyKey, input.reason,
     );
-    recordAudit({
+    await recordAudit({
       actorId: actor.id,
       actorType: 'staff',
       actorRole: actor.role,

@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   return runAdminCmsRoute(request, 'admin-cms-create', async ({ db, actor, correlation }) => {
     const input = await parseJsonBody(request, cmsCreateSchema);
     const content = await createCmsContent(db, input);
-    recordAudit({
+    await recordAudit({
       actorId: actor.id,
       actorType: 'staff',
       actorRole: actor.role,

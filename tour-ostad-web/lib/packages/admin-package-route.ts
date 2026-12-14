@@ -30,10 +30,8 @@ export async function runAdminPackageRoute(
     return response;
   } catch (error) {
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-      recordAudit({
-        actorId: request.headers.get('x-actor-id') ?? undefined,
+      await recordAudit({
         actorType: 'staff',
-        actorRole: request.headers.get('x-actor-role') ?? undefined,
         action: 'package.access.denied',
         targetType: 'package',
         targetId: new URL(request.url).pathname,

@@ -21,7 +21,7 @@ export async function POST(request: Request, context: Context) {
     const input = await parseJsonBody(request, bookingSubmitSchema);
     const { bookingId } = await context.params;
     const submitted = await submitBooking(await getDatabase(), bookingId, key, input);
-    recordAudit({ actorType: 'guest', action: 'booking.submitted', targetType: 'booking', targetId: submitted.bookingId, outcome: 'success', correlationId: correlation });
+    await recordAudit({ actorType: 'guest', action: 'booking.submitted', targetType: 'booking', targetId: submitted.bookingId, outcome: 'success', correlationId: correlation });
     const response = ok(submitted, { correlationId: correlation });
     response.headers.set('Cache-Control', 'private, no-store'); applyCors(request, response); return response;
   } catch (error) { const response = fail(error, correlation); applyCors(request, response); return response; }
