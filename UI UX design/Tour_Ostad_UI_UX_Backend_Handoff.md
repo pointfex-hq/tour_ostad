@@ -760,7 +760,7 @@ This table maps the Master Plan assignments to this handoff and to the current p
 
 ## 22. What you can use now and what you must build next
 
-You can use `frontend/` as the current frontend baseline. The original `UI UX design/` buildless prototype remains the visual reference, while the `frontend/` folder contains the Next.js App Router routes, shared CSS, mock data, API boundary, booking/payment screens, admin/staff screens, responsive fixes, and automated checks.
+You can use `tour-ostad-web/` as the current full-stack Next.js application. The original `UI UX design/` buildless prototype remains the visual reference, while `tour-ostad-web/` contains the App Router UI, backend API routes, shared CSS, mock data, booking/payment screens, admin/staff screens, responsive fixes, and automated checks.
 
 Before calling the frontend complete, the main Next.js project still needs:
 
