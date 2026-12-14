@@ -5,4 +5,14 @@
 .tour-card .heart{position:absolute;inset:12px 12px auto auto}
 .tour-card .tour-chip{inset:auto auto 12px 12px}
 .tour-card .tour-footer{margin-top:auto;display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.tour-card .tour-image{background-size:cover;background-position:center}
+.tour-card .tour-body{min-width:0}
+.tour-card .tour-meta{margin-top:auto}
+.tour-card .tour-footer{display:grid;grid-template-columns:1fr;width:100%;align-content:end;padding-top:1rem}
+.tour-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;width:100%}
+.tour-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.65rem .75rem;text-align:center;line-height:1.25;border-radius:12px;font-weight:700;transition:background-color .2s ease,transform .2s ease}
+.tour-story-button{border:1px solid var(--teal);color:var(--teal-dark);background:#f2fcf8}
+.tour-story-button:hover{background:#def5ec;transform:translateY(-2px)}
+.tour-actions .primary-button{box-shadow:none}
+@media(max-width:380px){.tour-actions{grid-template-columns:1fr}}
 #booking{scroll-margin-top:6rem}
