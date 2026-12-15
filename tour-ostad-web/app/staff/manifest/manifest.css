@@ -1,0 +1,611 @@
+.manifest-page {
+  display: grid;
+  gap: 20px;
+}
+
+.manifest-hero {
+  margin-top: 2px;
+}
+
+.manifest-kpis {
+  margin: 0 !important;
+}
+
+/* Main Manifest Card */
+.manifest-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: clamp(20px, 2.8vw, 28px);
+  box-shadow: 0 12px 32px rgba(15, 35, 38, 0.05);
+}
+
+.manifest-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.manifest-card-head h2 {
+  margin: 0;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.4rem;
+  color: var(--ink);
+}
+
+/* Search & filter toolbar */
+.manifest-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.manifest-search-wrap {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fbfdfc;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.manifest-search-wrap:focus-within {
+  border-color: #57c9b9;
+  box-shadow: 0 0 0 4px rgba(8, 184, 157, 0.09);
+  background: #fff;
+}
+
+.manifest-search-icon {
+  color: var(--teal-dark);
+  font-size: 17px;
+  line-height: 1;
+}
+
+.manifest-search-wrap input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  outline: none;
+}
+
+.manifest-search-wrap input::placeholder {
+  color: #7c928c;
+}
+
+.manifest-search-clear {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.manifest-search-clear:hover {
+  background: #eef9f7;
+  color: var(--ink);
+}
+
+.manifest-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.manifest-filter-btn {
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.manifest-filter-btn:hover {
+  border-color: #8fd9cc;
+  color: var(--teal-dark);
+}
+
+.manifest-filter-btn.is-active {
+  background: #e6f9f4;
+  border-color: #9adfd2;
+  color: var(--teal-dark);
+}
+
+/* Traveller cards */
+.traveller-list {
+  display: grid;
+  gap: 12px;
+}
+
+.traveller-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 15px 18px;
+  border-radius: 16px;
+  border: 1px solid #e3efed;
+  border-left: 4px solid #b8cccc;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(15, 35, 38, 0.04);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.traveller-card:hover {
+  border-color: #9adfd2;
+  box-shadow: 0 10px 24px rgba(15, 35, 38, 0.07);
+}
+
+.traveller-card.is-checked {
+  border-left-color: var(--teal);
+  background: #fbfefd;
+}
+
+.traveller-card-trigger {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  padding: 0;
+}
+
+.traveller-avatar {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.traveller-avatar.is-lg {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  font-size: 20px;
+}
+
+.traveller-avatar.tone-teal {
+  background: #dff7f1;
+  color: #067867;
+}
+
+.traveller-avatar.tone-sky {
+  background: #e6f2ff;
+  color: #1565c0;
+}
+
+.traveller-avatar.tone-mint {
+  background: #e2f8ea;
+  color: #0f7646;
+}
+
+.traveller-avatar.tone-amber {
+  background: #fff3db;
+  color: #a66208;
+}
+
+.traveller-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.traveller-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.traveller-name-row strong {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.traveller-card-trigger:hover .traveller-name-row strong {
+  color: var(--teal-dark);
+}
+
+.traveller-ref-pill,
+.traveller-type-pill,
+.traveller-care-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.traveller-ref-pill {
+  background: #eff5f4;
+  color: #41585b;
+  letter-spacing: 0.03em;
+}
+
+.traveller-type-pill {
+  background: #e6f9f4;
+  color: var(--teal-dark);
+}
+
+.traveller-care-pill {
+  background: #fff4df;
+  color: #9c5b10;
+}
+
+.traveller-meta-chips {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.traveller-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.staff-workspace .traveller-card .traveller-details-btn {
+  min-width: 114px;
+  width: auto;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.staff-workspace .traveller-card .traveller-details-btn:hover {
+  background: #eef9f7;
+  border-color: #8ad9cd;
+  color: var(--teal-dark);
+}
+
+.staff-workspace .traveller-card .traveller-checkin-btn {
+  min-width: 136px;
+  width: auto;
+  min-height: 40px;
+  padding: 9px 16px;
+  white-space: nowrap;
+}
+
+.manifest-empty {
+  padding: 34px 20px;
+  border-radius: 16px;
+  border: 1px dashed var(--line);
+  background: #fbfdfc;
+  text-align: center;
+  color: var(--muted);
+}
+
+.manifest-empty p {
+  margin: 0 0 12px;
+}
+
+/* --- Traveller Details Popup Modal --- */
+
+.traveller-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(15, 32, 35, 0.56);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  animation: modal-fade 0.18s ease both;
+}
+
+.traveller-modal {
+  width: min(100%, 720px);
+  max-height: min(90dvh, 820px);
+  background: #fff;
+  border-radius: 24px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 26px 64px rgba(10, 28, 30, 0.3);
+  animation: modal-pop 0.22s ease both;
+}
+
+@keyframes modal-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-pop {
+  from {
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.traveller-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px;
+  background: linear-gradient(125deg, #074f48 0%, #087a6c 65%, #0a9a86 100%);
+  color: #fff;
+}
+
+.traveller-modal-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.traveller-modal-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.modal-ref-badge,
+.modal-type-badge,
+.modal-checkin-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.modal-ref-badge,
+.modal-type-badge {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.modal-checkin-badge {
+  background: #fff4d9;
+  color: #8c520d;
+}
+
+.modal-checkin-badge.is-checked {
+  background: #bff7e8;
+  color: #065a4c;
+}
+
+.traveller-modal-identity h3 {
+  margin: 0 0 3px;
+  font-family: 'Fredoka', sans-serif;
+  font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+  line-height: 1.15;
+}
+
+.traveller-modal-identity p {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(235, 255, 250, 0.84);
+}
+
+.traveller-modal-close {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  transition: background 0.15s ease;
+}
+
+.traveller-modal-close:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.traveller-modal-body {
+  padding: 22px 24px;
+  overflow-y: auto;
+  display: grid;
+  gap: 16px;
+}
+
+.modal-section {
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid #e4f0ed;
+  background: #fbfdfc;
+}
+
+.modal-tour-box {
+  background: #effaf6;
+  border-color: #d2ece3;
+}
+
+.modal-care-box {
+  background: #fff8ee;
+  border-color: #f6e1c2;
+}
+
+.modal-section-title {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--teal-dark);
+  margin-bottom: 12px;
+}
+
+.modal-care-box .modal-section-title {
+  color: #9c5b10;
+}
+
+.modal-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+}
+
+.modal-info-grid > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.modal-info-grid span,
+.modal-care-grid span {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.modal-info-grid strong {
+  font-size: 14px;
+  color: var(--ink);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.modal-info-grid strong.is-verified {
+  color: var(--teal-dark);
+}
+
+.modal-info-grid a {
+  color: var(--teal-dark);
+  text-decoration: underline;
+}
+
+.modal-care-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+}
+
+.modal-care-grid p {
+  margin: 3px 0 0;
+  font-size: 14px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.modal-care-full {
+  grid-column: 1 / -1;
+}
+
+.traveller-modal-footer {
+  padding: 14px 24px 18px;
+  border-top: 1px solid var(--line);
+  background: #fbfdfc;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.traveller-modal-pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-nav-btn {
+  padding: 8px 13px;
+  font-size: 13px;
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.modal-nav-btn:hover {
+  border-color: var(--teal-dark);
+  color: var(--teal-dark);
+}
+
+.modal-step-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 0 4px;
+}
+
+@media (max-width: 780px) {
+  .traveller-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .traveller-actions {
+    width: 100%;
+    padding-top: 10px;
+    border-top: 1px dashed #e3efed;
+  }
+
+  .traveller-actions > button {
+    flex: 1 1 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .modal-info-grid,
+  .modal-care-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .traveller-modal-backdrop {
+    padding: 10px;
+  }
+
+  .traveller-modal-header,
+  .traveller-modal-body,
+  .traveller-modal-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .traveller-modal-footer > button {
+    width: 100%;
+  }
+}

@@ -1,0 +1,457 @@
+.staff-itinerary-page {
+  display: grid;
+  gap: 20px;
+}
+
+.itinerary-hero {
+  margin-top: 2px;
+}
+
+.itinerary-tour-selector {
+  flex: 0 1 280px;
+  min-width: min(240px, 100%);
+}
+
+.itinerary-tour-selector > .dropdown-field {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 8px 20px rgba(6, 48, 44, 0.16);
+}
+
+.itinerary-tour-selector .dropdown-control > label {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.itinerary-tour-selector .dropdown-menu {
+  z-index: 30;
+}
+
+.itinerary-kpis {
+  margin: 0 !important;
+}
+
+.staff-workspace .itinerary-kpis .kpi-card b.kpi-text-val {
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.staff-workspace .itinerary-kpis .kpi-card b.kpi-cap {
+  text-transform: capitalize;
+}
+
+/* Main Itinerary Board */
+.itinerary-board {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: clamp(20px, 2.8vw, 28px);
+  box-shadow: 0 12px 32px rgba(15, 35, 38, 0.05);
+}
+
+.itinerary-board-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 18px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid #edf4f2;
+}
+
+.itinerary-board-head h2 {
+  margin: 0;
+  font-family: 'Fredoka', sans-serif;
+  font-size: clamp(1.4rem, 2.2vw, 1.85rem);
+  color: var(--ink);
+}
+
+.itinerary-day-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.itinerary-day-tab {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.itinerary-day-tab:hover {
+  border-color: #8fd9cc;
+  color: var(--teal-dark);
+}
+
+.itinerary-day-tab.is-active {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(8, 184, 157, 0.22);
+}
+
+/* Connected vertical staff timeline */
+.staff-timeline {
+  display: grid;
+  gap: 20px;
+}
+
+.staff-timeline-item {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.staff-timeline-rail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.staff-timeline-rail::after {
+  content: '';
+  position: absolute;
+  top: 46px;
+  bottom: -24px;
+  width: 2px;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(8, 184, 157, 0.45) 0 6px,
+    transparent 6px 12px
+  );
+}
+
+.staff-timeline-item:last-child .staff-timeline-rail::after {
+  display: none;
+}
+
+.staff-timeline-node {
+  position: relative;
+  z-index: 1;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--teal);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  margin-top: 6px;
+  box-shadow: 0 8px 18px rgba(8, 184, 157, 0.22);
+}
+
+.staff-day-card {
+  border-radius: 20px;
+  border: 1px solid #dfece9;
+  background: #fbfefd;
+  padding: clamp(18px, 2.5vw, 24px);
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  box-shadow: 0 8px 22px rgba(15, 35, 38, 0.04);
+}
+
+.staff-day-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.staff-day-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e2f8f1;
+  color: var(--teal-dark);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.staff-date-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.staff-pace-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fff4df;
+  color: #9c5b10;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.staff-day-head h3 {
+  margin: 0;
+  font-family: 'Fredoka', sans-serif;
+  font-size: clamp(1.2rem, 2vw, 1.5rem);
+  color: var(--ink);
+}
+
+.staff-day-summary {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+/* Timed schedule rows */
+.staff-schedule-list {
+  display: grid;
+  gap: 10px;
+}
+
+.staff-schedule-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid #e5f0ee;
+}
+
+.schedule-time-col {
+  display: grid;
+  gap: 2px;
+}
+
+.schedule-time-col strong {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 15px;
+  color: var(--teal-dark);
+  line-height: 1.1;
+}
+
+.schedule-time-col span {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.staff-schedule-row p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+/* Logistics chips */
+.staff-day-logistics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.logistics-chip {
+  padding: 11px 13px;
+  border-radius: 13px;
+  display: grid;
+  gap: 3px;
+}
+
+.logistics-chip span {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.logistics-chip strong {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.logistics-chip.is-sky {
+  background: #edf6ff;
+  border: 1px solid #d5e8fb;
+}
+
+.logistics-chip.is-mint {
+  background: #eaf7f1;
+  border: 1px solid #d3ede2;
+}
+
+.logistics-chip.is-amber {
+  background: #fff6e8;
+  border: 1px solid #f7e2c3;
+}
+
+/* Staff coordination note */
+.staff-guide-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: #fff6ea;
+  border: 1px solid #f6dfc0;
+}
+
+.guide-note-icon {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: #ffe1b5;
+  color: #9c5b10;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+}
+
+.staff-guide-note strong {
+  display: block;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #8c520d;
+  margin-bottom: 2px;
+}
+
+.staff-guide-note p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #6b4b23;
+}
+
+.staff-day-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.staff-day-link {
+  min-height: 40px;
+  padding: 9px 15px;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Bottom Operational Reference Strip */
+.itinerary-ops-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.ops-ref-card {
+  padding: 20px 22px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.ops-ref-card.is-included {
+  background: #effaf6;
+  border-color: #d2ece3;
+}
+
+.ops-ref-card.is-excluded {
+  background: #fff8ee;
+  border-color: #f6e1c2;
+}
+
+.ops-ref-card .staff-eyebrow.is-amber {
+  color: #9c5b10;
+}
+
+.ops-ref-card h3 {
+  margin: 0 0 12px;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.2rem;
+  color: var(--ink);
+}
+
+.ops-ref-card ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 9px;
+}
+
+.ops-ref-card li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.ops-ref-card.is-included li span:first-child {
+  color: var(--teal-dark);
+  font-weight: 800;
+}
+
+.ops-ref-card.is-excluded li span:first-child {
+  color: #b42336;
+  font-weight: 800;
+}
+
+@media (max-width: 780px) {
+  .itinerary-ops-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .staff-timeline-item {
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .staff-timeline-node {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+
+  .staff-schedule-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .schedule-time-col {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .staff-day-footer .staff-day-link {
+    width: 100%;
+  }
+}
