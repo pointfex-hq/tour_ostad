@@ -1,8 +1,195 @@
-.saved-layout {align-items:stretch;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
-.saved-layout .account-card {display:flex;flex-direction:column;align-items:flex-start;gap:.9rem;width:100%;max-width:none;margin:0;padding:clamp(1rem,2.5vw,2rem)}
-.saved-layout .account-card > * {margin:0}
-.saved-layout .detail-card {width:100%;box-shadow:none;background:#f4f9f6}
-.saved-layout .primary-button,.saved-layout .outline-button {display:inline-flex;align-items:center;min-height:44px}
-.saved-layout .primary-button {margin-top:auto}
-.saved-layout .departure-row {gap:1rem;flex-wrap:wrap}
-@media(max-width:760px){.saved-layout {grid-template-columns:minmax(0,1fr)}}
+/* User Traveller Hub Extensions */
+
+.user-boarding-card {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 18px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid #cdebe2;
+  background: linear-gradient(135deg, #f3fbf8 0%, #ffffff 100%);
+  align-items: center;
+}
+
+.user-boarding-card img {
+  width: 100%;
+  height: 138px;
+  object-fit: cover;
+  border-radius: 14px;
+  display: block;
+}
+
+.user-boarding-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin-top: 10px;
+}
+
+.user-boarding-meta span {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.user-boarding-meta strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.user-tour-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.user-tour-card {
+  background: #ffffff;
+  border: 1px solid var(--admin-border);
+  border-radius: 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 8px 22px rgba(15, 35, 38, 0.04);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.user-tour-card:hover {
+  transform: translateY(-2px);
+  border-color: #79d3c3;
+  box-shadow: 0 14px 28px rgba(8, 135, 119, 0.1);
+}
+
+.user-tour-cover {
+  position: relative;
+  height: 170px;
+  background: #e9f5f2;
+}
+
+.user-tour-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.user-tour-save-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.user-tour-save-btn.is-saved {
+  background: #ffe8ec;
+  color: #c51f33;
+}
+
+.user-tour-tag {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(6, 72, 65, 0.88);
+  color: #e6fff9;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.user-tour-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.user-tour-body h3 {
+  margin: 0;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.15rem;
+  color: var(--ink);
+}
+
+.user-tour-body p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.48;
+  flex: 1;
+}
+
+.user-tour-price-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #e2efeb;
+}
+
+.user-tour-price-row strong {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 20px;
+  color: var(--admin-deep);
+}
+
+.user-tour-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.user-tour-actions > * {
+  flex: 1;
+  text-align: center;
+  justify-content: center;
+}
+
+.user-star-picker {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.user-star-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid #dcece7;
+  background: #fff;
+  font-size: 17px;
+  color: #b7ccc7;
+  display: grid;
+  place-items: center;
+}
+
+.user-star-btn.is-active {
+  background: #fff4df;
+  border-color: #f3ce88;
+  color: #d9820b;
+}
+
+@media (max-width: 1120px) {
+  .user-tour-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .user-boarding-card,
+  .user-tour-grid,
+  .user-boarding-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

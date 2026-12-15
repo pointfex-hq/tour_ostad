@@ -3,6 +3,13 @@ import Link from 'next/link';
 import { FormEvent, useRef, useState } from 'react';
 import { apiFetch, type ApiError } from '@/lib/api-client';
 import { useAuthCopy } from '@/components/auth-copy';
+import {
+  DEFAULT_USER_PROFILE,
+  readStore,
+  USER_STORE_KEYS,
+  writeStore,
+  type UserProfile,
+} from '@/lib/user-store';
 import styles from './form.module.css';
 
 export default function AuthPage() {
@@ -16,6 +23,8 @@ export default function AuthPage() {
     event.preventDefault();
     if (submitting.current) return;
     const data = Object.fromEntries(new FormData(event.currentTarget));
+    const email = String(data.email || '').trim();
+
     submitting.current = true;
     setBusy(true);
     setMessage('');
@@ -24,11 +33,16 @@ export default function AuthPage() {
         method: 'POST',
         body: JSON.stringify(data),
       });
-      if (process.env.NEXT_PUBLIC_USE_MOCK_API !== 'false') {
-        setMessage('Demo mode. Live authentication is available when the server is connected.');
-      } else {
-        window.location.assign('/account');
-      }
+      const current = readStore<UserProfile>(
+        USER_STORE_KEYS.profile,
+        DEFAULT_USER_PROFILE,
+      );
+      writeStore(USER_STORE_KEYS.profile, {
+        ...current,
+        email: email || current.email,
+      });
+      window.localStorage.setItem(USER_STORE_KEYS.session, 'active');
+      window.location.assign('/account');
     } catch (error) {
       setMessage(
         (error as ApiError)?.error?.message ||
