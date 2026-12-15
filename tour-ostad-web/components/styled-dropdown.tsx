@@ -38,12 +38,12 @@ export function StyledDropdown({ icon, label, name, placeholder = '', value, opt
   return <div className={`dropdown-field${icon ? ' search-field' : ''}${open ? ' is-open' : ''} ${className}`.trim()} ref={rootRef}>
     {icon && <span className="search-icon" aria-hidden="true">{icon}</span>}
     <div className="dropdown-control">
-      <label>{label}</label>
+      <label>{t(label)}</label>
       <button className="dropdown-trigger" type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
         <span className={value ? 'selected-value' : 'placeholder-value'}>{t(value || placeholder)}</span>
         <span className="dropdown-chevron" aria-hidden="true">⌄</span>
       </button>
-      {open && <div className="dropdown-menu" role="listbox" aria-label={label}>
+      {open && <div className="dropdown-menu" role="listbox" aria-label={t(label)}>
         {options.map((option) => <button className={`dropdown-option${option === value ? ' selected' : ''}`} type="button" role="option" aria-selected={option === value} key={option} onClick={() => { onChange(option); setOpen(false); }}>
           <span>{t(option)}</span>{option === value && <span className="option-check" aria-hidden="true">✓</span>}
         </button>)}

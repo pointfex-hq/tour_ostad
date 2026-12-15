@@ -24,7 +24,7 @@ export default function ContactPage() {
       </div>
       <div className="contact-layout">
         <form id="inquiry" className="account-card" onSubmit={submit}>
-          <div className="form-grid">
+          <div className="form-grid contact-form-grid">
             <label className="form-field">
               <span>{t('Your name')}</span>
               <input required placeholder={t('e.g. Sifat Rahman')} />
@@ -33,7 +33,8 @@ export default function ContactPage() {
               <span>{t('Email address')}</span>
               <input required type="email" placeholder="you@example.com" />
             </label>
-            <div className="form-field">
+            <div className="form-field contact-topic-field">
+              <span>{t('Topic')}</span>
               <StyledDropdown
                 name="topic"
                 label={t('Topic')}
@@ -64,7 +65,7 @@ export default function ContactPage() {
           {sent ? (
             <p className="status">{t('Message sent - we will be in touch.')}</p>
           ) : (
-            <button className="primary-button" type="submit">
+            <button className="primary-button contact-submit-btn" type="submit">
               {t('Send message')}
             </button>
           )}
@@ -79,17 +80,17 @@ export default function ContactPage() {
               />
             ))}
           </div>
-          <h2>Create your custom tour plan</h2>
+          <h2>{t('Create your custom tour plan')}</h2>
           <p>
-            Tell us where you want to go, your travel dates and the size of your
-            group.
+            {t(
+              'Tell us where you want to go, your travel dates and the size of your group.',
+            )}
           </p>
           <a
-            className="primary-button"
-            style={{ display: 'inline-block' }}
+            className="primary-button contact-planner-cta"
             href="/custom-tour"
           >
-            Plan custom tour
+            {t('Plan custom tour')}
           </a>
         </aside>
       </div>
