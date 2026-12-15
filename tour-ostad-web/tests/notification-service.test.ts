@@ -6,6 +6,7 @@ import { EmailDeliveryError, type EmailMessage } from '../lib/notifications/emai
 import {
   processNextQueuedEmail,
   queueEmailNotification,
+  queueInAppNotification,
   seedNotificationTemplates,
 } from '../lib/notifications/notification-service';
 import {
@@ -38,8 +39,10 @@ function createFakeDb() {
       const duplicate = notifications.some(
         (item) =>
           item.eventId === document.eventId &&
-          item.recipientAddress === document.recipientAddress &&
-          item.channel === document.channel,
+          item.channel === document.channel &&
+          (document.channel === 'Email'
+            ? item.recipientAddress === document.recipientAddress
+            : item.recipientUserId === document.recipientUserId),
       );
       if (duplicate) throw Object.assign(new Error('duplicate'), { code: 11000 });
       const insertedId = new ObjectId();
@@ -128,6 +131,36 @@ test('email enqueue normalizes recipient and deduplicates one logical dispatch',
   assert.equal(second.id.toHexString(), first.id.toHexString());
   assert.equal(fake.notifications[0].recipientAddress, 'customer@example.com');
   assert.equal(fake.notifications[0].status, 'Queued');
+});
+
+test('in-app enqueue renders and deduplicates customer events without a provider', async () => {
+  const fake = createFakeDb();
+  const recipientUserId = new ObjectId();
+  const input = {
+    recipientUserId,
+    eventId: 'reminder:booking-42:departure-42:3d',
+    subjectType: 'Departure',
+    subjectId: 'departure-42',
+    templateKey: 'tour.reminder' as const,
+    language: 'en' as const,
+    variables: {
+      tourName: 'Sajek Valley',
+      daysBefore: 3,
+      departureDate: '17 Dec 2026',
+      bookingReference: 'TO-42',
+      meetingPoint: 'Dhaka',
+    },
+  };
+
+  const first = await queueInAppNotification(fake.db as never, input);
+  const second = await queueInAppNotification(fake.db as never, input);
+
+  assert.equal(first.deduplicated, false);
+  assert.equal(second.deduplicated, true);
+  assert.equal(fake.notifications[0].channel, 'InApp');
+  assert.equal(fake.notifications[0].status, 'Sent');
+  assert.equal(fake.notifications[0].recipientUserId, recipientUserId);
+  assert.match(String(fake.notifications[0].body), /Sajek Valley/);
 });
 
 test('worker claims and sends queued email through the provider adapter', async () => {

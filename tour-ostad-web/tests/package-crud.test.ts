@@ -5,6 +5,9 @@ import { createPackage, updatePackage } from '../lib/packages/package-repository
 import { packagePublishBlockers } from '../lib/packages/package-publish';
 import { packageCreateSchema, packageUpdateSchema } from '../lib/packages/package-validation';
 import { requireAdminActor } from '../lib/server/admin-actor';
+import { issueAccessToken } from '../lib/server/access-token';
+import { resetEnvCache } from '../lib/server/env';
+import type { Db } from 'mongodb';
 
 const validInput = {
   slug: 'bandarban-cloud-lines',
@@ -55,15 +58,31 @@ test('reports every missing publish requirement', () => {
   );
 });
 
-test('requires an interim authenticated admin actor', () => {
+test('requires a signed session and a stored administrator role', async () => {
   const request = new Request('http://localhost/api/v1/admin/packages', {
     headers: { 'x-actor-role': 'admin', 'x-actor-id': 'admin-demo' },
   });
-  assert.deepEqual(requireAdminActor(request), { id: 'admin-demo', role: 'admin' });
-  assert.throws(
-    () => requireAdminActor(new Request('http://localhost/api/v1/admin/packages')),
-    /Administrator access is required/,
-  );
+  await assert.rejects(requireAdminActor(request), { status: 401 });
+  await assert.rejects(requireAdminActor(new Request(request.url)), { status: 401 });
+  const previous = process.env.ACCESS_TOKEN_SECRET;
+  process.env.ACCESS_TOKEN_SECRET = 'test-only-'.repeat(5);
+  resetEnvCache();
+  try {
+    const id = new ObjectId().toHexString();
+    const token = issueAccessToken(id, new ObjectId().toHexString());
+    const authenticated = new Request(request.url, { headers: { authorization: `Bearer ${token}` } });
+    let role = 'Customer';
+    const db = async () => ({ collection: () => ({
+      findOne: async () => ({}), distinct: async () => [role],
+    }) }) as unknown as Db;
+    await assert.rejects(requireAdminActor(authenticated, db), { status: 403 });
+    role = 'Admin';
+    assert.deepEqual(await requireAdminActor(authenticated, db), { id, role: 'admin' });
+  } finally {
+    if (previous === undefined) delete process.env.ACCESS_TOKEN_SECRET;
+    else process.env.ACCESS_TOKEN_SECRET = previous;
+    resetEnvCache();
+  }
 });
 
 test('creates a draft package using exact BSON numeric values', async () => {

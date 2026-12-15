@@ -18,7 +18,7 @@ export async function GET(request: Request) {
       );
     }
     const result = await listNotificationLogs(db, parsed.data);
-    recordAudit({
+    await recordAudit({
       actorId: actor.id,
       actorType: 'staff',
       actorRole: actor.role,

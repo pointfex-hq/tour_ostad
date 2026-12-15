@@ -11,6 +11,7 @@ export const NOTIFICATION_TEMPLATE_KEYS = [
   'cancellation.requested',
   'cancellation.approved',
   'refund.processed',
+  'refund.rejected',
   'schedule.changed',
   'tour.reminder',
   'staff.task_assigned',
@@ -57,10 +58,10 @@ export const APPENDIX_D_NOTIFICATION_INVENTORY: readonly AppendixDInventoryItem[
     templateKeys: ['cancellation.requested', 'cancellation.approved'],
   },
   {
-    event: 'Refund processed',
-    purpose: 'Confirm refund amount and reference.',
+    event: 'Refund processed / rejected',
+    purpose: 'Communicate the refund outcome, amount, and reference or next step.',
     proposedChannels: ['Email', 'SMS'],
-    templateKeys: ['refund.processed'],
+    templateKeys: ['refund.processed', 'refund.rejected'],
   },
   {
     event: 'Schedule change',
@@ -189,6 +190,16 @@ const emailCopy: Record<Exclude<NotificationTemplateKey, 'tour.reminder' | 'ops.
       body: '{{amount}} রিফান্ড করা হয়েছে। রিফান্ড রেফারেন্স: {{refundReference}}।',
     },
   },
+  'refund.rejected': {
+    en: {
+      subject: 'Refund update for {{bookingReference}}',
+      body: 'The refund request for booking {{bookingReference}} was not approved. Next step: {{nextStep}}.',
+    },
+    bn: {
+      subject: '{{bookingReference}}-এর রিফান্ড আপডেট',
+      body: 'বুকিং {{bookingReference}}-এর রিফান্ড অনুরোধ অনুমোদিত হয়নি। পরবর্তী পদক্ষেপ: {{nextStep}}।',
+    },
+  },
   'schedule.changed': {
     en: {
       subject: 'Schedule changed for {{tourName}}',
@@ -221,6 +232,34 @@ export const BUILTIN_NOTIFICATION_TEMPLATES: readonly NotificationTemplate[] = O
       body: localized[language].body,
     })),
 );
+
+export const CUSTOMER_IN_APP_NOTIFICATION_TEMPLATES: readonly NotificationTemplate[] = [
+  ...Object.entries(emailCopy)
+    .filter(([key]) => key !== 'staff.task_assigned')
+    .flatMap(([key, localized]) =>
+      NOTIFICATION_LANGUAGES.map((language) => ({
+        key: key as NotificationTemplateKey,
+        channel: 'InApp' as const,
+        language,
+        subject: null,
+        body: localized[language].body,
+      })),
+    ),
+  {
+    key: 'tour.reminder',
+    channel: 'InApp',
+    language: 'en',
+    subject: null,
+    body: '{{tourName}} departs in {{daysBefore}} day(s) on {{departureDate}}. Booking: {{bookingReference}}. Meeting point: {{meetingPoint}}.',
+  },
+  {
+    key: 'tour.reminder',
+    channel: 'InApp',
+    language: 'bn',
+    subject: null,
+    body: '{{tourName}} {{daysBefore}} দিন পর {{departureDate}} তারিখে যাত্রা করবে। বুকিং: {{bookingReference}}। মিলনস্থল: {{meetingPoint}}।',
+  },
+];
 
 export const INTERNAL_NOTIFICATION_TEMPLATES: readonly NotificationTemplate[] = [
   {
@@ -255,5 +294,6 @@ export const INTERNAL_NOTIFICATION_TEMPLATES: readonly NotificationTemplate[] = 
 
 export const SEED_NOTIFICATION_TEMPLATES: readonly NotificationTemplate[] = [
   ...BUILTIN_NOTIFICATION_TEMPLATES,
+  ...CUSTOMER_IN_APP_NOTIFICATION_TEMPLATES,
   ...INTERNAL_NOTIFICATION_TEMPLATES,
 ];

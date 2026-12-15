@@ -6,7 +6,7 @@ import { identityCollections } from './definitions/identity';
 import { operationsCollections } from './definitions/operations';
 import { reportingCollections } from './definitions/reporting';
 
-export const CORE_SCHEMA_VERSION = 1;
+export const CORE_SCHEMA_VERSION = 2;
 
 export const coreCollectionDefinitions = [
   ...identityCollections,

@@ -6,12 +6,31 @@ import {
   dateField,
   enumString,
   objectIdField,
+  moneyObject,
   optionalDateField,
   optionalString,
   requiredString,
 } from '../schema-fields';
 
 export const operationsCollections: CollectionDefinition[] = [
+  defineCollection(COLLECTIONS.departureCheckpoints, {
+    departureId: objectIdField, packageId: objectIdField, title: requiredString, location: requiredString,
+    scheduledTime: requiredString, status: enumString(['upcoming', 'in_progress', 'done']), updatedBy: objectIdField, updatedAt: dateField,
+  }, ['departureId', 'packageId', 'title', 'location', 'scheduledTime', 'status', 'updatedBy', 'updatedAt'],
+  [{ key: { departureId: 1, scheduledTime: 1 }, name: 'ix_checkpoints_departure_time' }]),
+  defineCollection(COLLECTIONS.attendanceSnapshots, {
+    departureId: objectIdField, checkpointId: objectIdField, payload: requiredString, recordedBy: objectIdField,
+    entries: arrayOf({ bsonType: 'object', required: ['participantId', 'status'], properties: {
+      participantId: requiredString, status: enumString(['Present', 'Absent']),
+    } }), createdAt: dateField,
+  }, ['departureId', 'checkpointId', 'payload', 'entries', 'recordedBy', 'createdAt'],
+  [{ key: { departureId: 1, checkpointId: 1, createdAt: -1 }, name: 'ix_attendance_departure_checkpoint' }]),
+  defineCollection(COLLECTIONS.staffDisbursals, {
+    staffId: objectIdField, departureId: objectIdField, amount: moneyObject, category: enumString(['TourFee', 'Salary', 'Expense']),
+    status: enumString(['Pending', 'Approved', 'Disbursed']), history: arrayOf({ bsonType: 'object' }), ...auditFields,
+  }, ['staffId', 'departureId', 'amount', 'category', 'status', 'history', 'createdAt', 'updatedAt'],
+  [{ key: { staffId: 1, createdAt: -1 }, name: 'ix_ledger_staff_created' },
+    { key: { departureId: 1, status: 1 }, name: 'ix_ledger_departure_status' }]),
   defineCollection(
     COLLECTIONS.staff,
     {

@@ -13,7 +13,7 @@ export async function PATCH(request: Request, context: Context) {
     const input = await parseJsonBody(request, couponUpdateSchema);
     const { couponId } = await context.params;
     const coupon = await updateCoupon(db, couponId, input);
-    recordAudit({
+    await recordAudit({
       actorId: actor.id,
       actorType: 'staff',
       actorRole: actor.role,

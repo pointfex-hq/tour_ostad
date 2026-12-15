@@ -13,7 +13,7 @@ export async function runAdminBookingRoute(
   const correlation = correlationId(request);
   try {
     const limit = enforceRateLimit(request, 'admin-booking-transition', 120);
-    const actor = requireAdminActor(request);
+    const actor = await requireAdminActor(request);
     const data = await handler({ db: await getDatabase(), actor, correlation });
     const response = ok(data, { correlationId: correlation });
     applyRateLimitHeaders(response, limit);
@@ -22,10 +22,8 @@ export async function runAdminBookingRoute(
     return response;
   } catch (error) {
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-      recordAudit({
-        actorId: request.headers.get('x-actor-id') ?? undefined,
+      await recordAudit({
         actorType: 'staff',
-        actorRole: request.headers.get('x-actor-role') ?? undefined,
         action: 'booking.access.denied',
         targetType: 'booking',
         targetId: new URL(request.url).pathname,

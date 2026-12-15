@@ -4,11 +4,14 @@
 
 export type AppEnv = {
   appName: string;
+  appBaseUrl: string;
   appVersion: string;
   nodeEnv: string;
   mongodbUri: string | null;
   mongodbDatabase: string;
   guestLookupTokenSecret: string | null;
+  accessTokenSecret: string | null;
+  contactKey: string | null;
   logLevel: 'debug' | 'info' | 'warn' | 'error';
 };
 
@@ -24,6 +27,7 @@ export function getEnv(): AppEnv {
   const level = process.env.LOG_LEVEL ?? 'info';
   cached = {
     appName: 'tour-ostad',
+    appBaseUrl: process.env.APP_BASE_URL ?? 'http://localhost:3000',
     appVersion: process.env.APP_VERSION ?? '0.1.0',
     nodeEnv: process.env.NODE_ENV ?? 'development',
     // Optional here on purpose: liveness (RH-01) must not fail just because
@@ -32,6 +36,8 @@ export function getEnv(): AppEnv {
     mongodbUri: optional('MONGODB_URI', process.env.MONGODB_URI),
     mongodbDatabase: process.env.MONGODB_DB_NAME ?? 'tour_ostad',
     guestLookupTokenSecret: optional('GUEST_LOOKUP_TOKEN_SECRET', process.env.GUEST_LOOKUP_TOKEN_SECRET),
+    accessTokenSecret: optional('ACCESS_TOKEN_SECRET', process.env.ACCESS_TOKEN_SECRET),
+    contactKey: optional('CONTACT_ENCRYPTION_KEY', process.env.CONTACT_ENCRYPTION_KEY),
     logLevel: ['debug', 'info', 'warn', 'error'].includes(level)
       ? (level as AppEnv['logLevel'])
       : 'info',

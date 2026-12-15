@@ -14,7 +14,7 @@ export async function PUT(request: Request, context: Context) {
     const { packageId } = await context.params;
     const input = await parseJsonBody(request, itineraryReorderSchema);
     const itinerary = await reorderItineraryDays(db, packageId, input.orderedDayIds);
-    recordAudit({
+    await recordAudit({
       actorId: actor.id,
       actorType: 'staff',
       actorRole: actor.role,

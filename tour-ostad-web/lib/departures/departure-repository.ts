@@ -181,7 +181,7 @@ async function activeHeldSeats(
   return result ? exactInteger(result.seats, 'held seat count') : 0;
 }
 
-function departureDocument(packageId: ObjectId, input: DepartureCreateInput, now: Date): Document {
+export function departureDocument(packageId: ObjectId, input: DepartureCreateInput, now: Date): Document {
   const startDate = new Date(input.startDate);
   const endDate = new Date(input.endDate);
   const bookingOpensAt = date(input.bookingOpensAt);
@@ -207,7 +207,7 @@ function departureDocument(packageId: ObjectId, input: DepartureCreateInput, now
   };
 }
 
-function priceDocuments(departureId: ObjectId, prices: PriceMap, now: Date): Document[] {
+export function priceDocuments(departureId: ObjectId, prices: PriceMap, now: Date): Document[] {
   return participantTypes.map((participantType) => ({
     departureId,
     participantType,

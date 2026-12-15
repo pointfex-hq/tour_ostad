@@ -1,4 +1,4 @@
-import { Decimal128, Long, MongoServerError, ObjectId, type Db, type Document } from 'mongodb';
+import { Decimal128, Long, MongoServerError, ObjectId, type ClientSession, type Db, type Document } from 'mongodb';
 import { COLLECTIONS } from '../db/collection-names';
 import { ApiError } from '../server/api-envelope';
 import { packagePublishBlockers } from './package-publish';
@@ -184,10 +184,11 @@ export async function getAdminPackage(db: Db, id: string): Promise<PackageDto> {
   return toDto(document);
 }
 
-export async function createPackage(db: Db, input: PackageCreateInput, now = new Date()): Promise<PackageDto> {
+export async function createPackage(db: Db, input: PackageCreateInput, now = new Date(), session?: ClientSession): Promise<PackageDto> {
   try {
-    const result = await db.collection(COLLECTIONS.packages).insertOne(packageDocument(input, now));
-    return getAdminPackage(db, result.insertedId.toHexString());
+    const document = packageDocument(input, now);
+    const result = await db.collection(COLLECTIONS.packages).insertOne(document, { session });
+    return toDto({ ...document, _id: result.insertedId });
   } catch (error) {
     return translateMongoError(error);
   }

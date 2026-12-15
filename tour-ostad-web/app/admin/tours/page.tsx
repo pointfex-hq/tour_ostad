@@ -4,6 +4,7 @@ import './tours-studio.css';
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AdminShell, AdminTable } from '@/components/admin-shell';
+import { LivePackageManager } from '@/components/live-package-manager';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { CheckpointManager } from '@/components/checkpoint-manager';
 import { useLanguage } from '@/components/language-provider';
@@ -90,6 +91,14 @@ function createEmptyPackage(): AdminTourPackage {
 }
 
 export default function AdminToursPage() {
+  return process.env.NEXT_PUBLIC_USE_MOCK_API === 'false' ? (
+    <LivePackageManager />
+  ) : (
+    <DemoAdminToursPage />
+  );
+}
+
+function DemoAdminToursPage() {
   const { t, formatNumber, localizeDigits } = useLanguage();
   const [tours, setTours] = useState<AdminTourPackage[]>(DEFAULT_ADMIN_TOURS);
   const [showForm, setShowForm] = useState(false);

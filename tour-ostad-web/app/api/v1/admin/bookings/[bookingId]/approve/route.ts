@@ -5,6 +5,7 @@ import { requireIdempotencyKey } from '@/lib/bookings/seat-hold-validation';
 import { recordAudit } from '@/lib/server/audit';
 import { ApiError } from '@/lib/server/api-envelope';
 import { parseJsonBody } from '@/lib/server/validate';
+import { queueBookingDecisionNotifications } from '@/lib/notifications/notification-triggers';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,7 +21,7 @@ export async function POST(request: Request, context: Context) {
     const booking = await transitionBookingByAdmin(
       db, bookingId, 'approve', actor.id, idempotencyKey, input.reason,
     );
-    recordAudit({
+    await recordAudit({
       actorId: actor.id,
       actorType: 'staff',
       actorRole: actor.role,
@@ -32,6 +33,7 @@ export async function POST(request: Request, context: Context) {
       correlationId: correlation,
       detail: { previousStatus: booking.previousStatus, newStatus: booking.status, replayed: booking.replayed },
     });
+    await queueBookingDecisionNotifications(db, booking.bookingId, 'Confirmed', input.reason);
     return booking;
   });
 }

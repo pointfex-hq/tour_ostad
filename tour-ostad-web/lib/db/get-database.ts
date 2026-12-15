@@ -1,6 +1,6 @@
 import { MongoClient, type Db } from 'mongodb';
-import { ApiError } from '@/lib/server/api-envelope';
-import { getEnv } from '@/lib/server/env';
+import { ApiError } from '../server/api-envelope';
+import { getEnv } from '../server/env';
 
 type MongoState = {
   uri: string;

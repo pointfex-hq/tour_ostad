@@ -3,8 +3,9 @@
 // action: auth events, booking/payment/refund decisions, identity reveals,
 // CMS/review/coupon changes, overrides, exports, recovery ops.
 // Append-only: this module exposes NO edit/delete API by design.
-// Interim store is in-memory; RH-02/MO-01 persists it to MongoDB without
-// changing callers. Secrets, full IDs and message contents are never stored.
+import { ObjectId, type Db, type ClientSession, type Document } from 'mongodb';
+import { getDatabase } from '../db/get-database';
+import { COLLECTIONS } from '../db/collection-names';
 import { randomUUID } from 'node:crypto';
 
 export type AuditActorType = 'user' | 'staff' | 'system' | 'guest' | 'provider';
@@ -70,30 +71,16 @@ function redact(value: unknown): unknown {
   return value;
 }
 
-const MAX_EVENTS = 10_000;
-const events: AuditEvent[] = [];
-
-/** Append one immutable event. Callers never mutate the returned record. */
-export function recordAudit(input: AuditEventInput): AuditEvent {
-  const event: AuditEvent = {
-    id: randomUUID(),
-    occurredAt: new Date().toISOString(),
-    actorId: input.actorId ?? null,
-    actorType: input.actorType,
-    actorRole: input.actorRole ?? null,
-    action: input.action,
-    targetType: input.targetType,
-    targetId: input.targetId,
-    outcome: input.outcome,
-    reason: input.reason ?? null,
-    correlationId: input.correlationId ?? null,
-    detail: input.detail ? (redact(input.detail) as Record<string, unknown>) : null,
-  };
-  events.push(event);
-  if (events.length > MAX_EVENTS) events.splice(0, events.length - MAX_EVENTS);
-  // TODO(RH-02/MO-01): also insert into the MongoDB audit collection inside
-  // the caller's transaction so log writes share business-write atomicity.
-  return { ...event };
+export async function recordAudit(input: AuditEventInput, context?: { db: Db; session: ClientSession }) {
+  const db = context?.db ?? await getDatabase();
+  await db.collection(COLLECTIONS.auditEvents).insertOne({
+    actorId: input.actorId && ObjectId.isValid(input.actorId) ? new ObjectId(input.actorId) : null,
+    actorType: input.actorType, actorRole: input.actorRole ?? null,
+    action: input.action, targetType: input.targetType, targetId: input.targetId,
+    outcome: input.outcome === 'success' ? 'Success' : 'Failed', reason: input.reason ?? null,
+    createdAt: new Date(), correlationId: input.correlationId || randomUUID(),
+    metadata: redact(input.detail ?? null),
+  }, { session: context?.session });
 }
 
 export type AuditFilter = {
@@ -109,29 +96,31 @@ export type AuditFilter = {
 };
 
 /** Read-only, filterable view for the admin activity feed (RH-26). */
-export function listAudit(filter: AuditFilter = {}): { events: AuditEvent[]; total: number } {
-  const limit = Math.min(Math.max(filter.limit ?? 25, 1), 100);
-  const offset = Math.max(filter.offset ?? 0, 0);
-  const matched = events.filter((event) => {
-    if (filter.actorId && event.actorId !== filter.actorId) return false;
-    if (filter.action && event.action !== filter.action) return false;
-    if (filter.targetType && event.targetType !== filter.targetType) return false;
-    if (filter.targetId && event.targetId !== filter.targetId) return false;
-    if (filter.outcome && event.outcome !== filter.outcome) return false;
-    if (filter.from && event.occurredAt < filter.from) return false;
-    if (filter.to && event.occurredAt > filter.to) return false;
-    return true;
-  });
-  const total = matched.length;
-  const page = matched
-    .slice()
-    .reverse()
-    .slice(offset, offset + limit)
-    .map((event) => ({ ...event }));
-  return { events: page, total };
-}
-
-/** Test-only escape hatch: reset the interim store between tests. */
-export function resetAudit(): void {
-  events.length = 0;
+export async function listAudit(filter: AuditFilter = {}) {
+  const db = await getDatabase();
+  const collection = db.collection(COLLECTIONS.auditEvents);
+  const query: Document = {};
+  for (const key of ['action', 'targetType', 'targetId'] as const) {
+    if (filter[key]) query[key] = filter[key];
+  }
+  if (filter.actorId) {
+    if (!ObjectId.isValid(filter.actorId)) return { events: [], total: 0 };
+    query.actorId = new ObjectId(filter.actorId);
+  }
+  if (filter.outcome) query.outcome = filter.outcome === 'success' ? 'Success' : { $in: ['Failed', 'Denied'] };
+  if (filter.from || filter.to) query.createdAt = {
+    ...(filter.from && { $gte: new Date(filter.from) }), ...(filter.to && { $lte: new Date(filter.to) }),
+  };
+  const [rows, total] = await Promise.all([
+    collection.find(query).sort({ createdAt: -1, _id: -1 }).skip(filter.offset ?? 0)
+      .limit(Math.max(1, Math.min(filter.limit ?? 25, 100))).toArray(),
+    collection.countDocuments(query),
+  ]);
+  const events: AuditEvent[] = rows.map(row => ({
+    id: row._id.toHexString(), actorId: row.actorId?.toHexString() ?? null, actorRole: row.actorRole ?? null,
+    actorType: row.actorType ?? 'system', action: row.action, targetType: row.targetType, targetId: row.targetId,
+    occurredAt: row.createdAt.toISOString(), outcome: row.outcome === 'Success' ? 'success' : 'failure',
+    reason: row.reason ?? null, correlationId: row.correlationId, detail: row.metadata ?? null,
+  }));
+  return { events, total };
 }

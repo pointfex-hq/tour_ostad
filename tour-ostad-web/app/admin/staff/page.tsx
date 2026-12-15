@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { AdminShell, AdminTable } from '@/components/admin-shell';
+import { LiveStaff } from '@/components/live-staff';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
 import {
@@ -53,6 +54,14 @@ function statusClass(status: AdminStaffMember['status']) {
 }
 
 export default function AdminStaffPage() {
+  return process.env.NEXT_PUBLIC_USE_MOCK_API === 'false' ? (
+    <LiveStaff />
+  ) : (
+    <DemoAdminStaffPage />
+  );
+}
+
+function DemoAdminStaffPage() {
   const { t, localizeDigits } = useLanguage();
   const [staff, setStaff] = useState<AdminStaffMember[]>(DEFAULT_STAFF);
   const [tours, setTours] = useState<AdminTourPackage[]>(DEFAULT_ADMIN_TOURS);

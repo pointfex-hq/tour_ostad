@@ -516,6 +516,9 @@ export function buildDemoSeedData(now = new Date()): DemoSeedBatch[] {
     ['terms', 'Terms', 'en', 'Tour Ostad terms', 'Demo terms content for development and presentation.'],
   ].map(([slug, contentType, language, title, body], index) => ({
     _id: id(1301 + index),
+    version: integer(1),
+    history: [],
+    displayOrder: integer(index),
     slug,
     contentType,
     language,
@@ -549,6 +552,9 @@ export function buildDemoSeedData(now = new Date()): DemoSeedBatch[] {
   const notifications = [
     {
       _id: id(1501),
+      eventId: 'demo.booking.confirmed',
+      subjectType: 'booking',
+      subjectId: DEMO_IDS.bookings.confirmed.toHexString(),
       recipientUserId: DEMO_IDS.users.customer,
       templateKey: 'booking-confirmed',
       channel: 'InApp',

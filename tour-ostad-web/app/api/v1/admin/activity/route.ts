@@ -3,10 +3,7 @@
 //   &outcome=&from=&to=&limit=&offset=
 // Filterable, paginated view over the immutable audit log (RH-10).
 //
-// Authorization note: full RBAC middleware is RH-08 (blocked on the
-// RH-05→RH-06 auth chain). Interim rule: the caller must present
-// `x-actor-role: admin`; anything else gets 403 + an audit event and zero
-// record data. RH-08 replaces this stub without changing the response shape.
+import { requireAdminActor } from '@/lib/server/admin-actor';
 import { z } from 'zod';
 import { listAudit, recordAudit } from '@/lib/server/audit';
 import { ApiError, correlationId, fail, ok } from '@/lib/server/api-envelope';
@@ -34,21 +31,15 @@ export async function GET(request: Request) {
   const correlation = correlationId(request);
   try {
     const limit = enforceRateLimit(request, 'admin-activity', 120);
-    const role = request.headers.get('x-actor-role');
-    const actorId = request.headers.get('x-actor-id') ?? undefined;
-    if (role !== 'admin') {
-      recordAudit({
-        actorId,
-        actorType: 'staff',
-        actorRole: role ?? undefined,
-        action: 'audit.feed.denied',
-        targetType: 'audit',
-        targetId: 'feed',
-        outcome: 'failure',
-        reason: 'Admin role required (interim check until RH-08).',
-        correlationId: correlation,
-      });
-      throw new ApiError('FORBIDDEN', 'You do not have access to the activity feed.');
+    let actorId: string;
+    try {
+      actorId = (await requireAdminActor(request)).id;
+    } catch (error) {
+      if (error instanceof ApiError && ['UNAUTHORIZED', 'FORBIDDEN'].includes(error.code)) {
+        await recordAudit({ actorType: 'guest', action: 'audit.feed.denied', targetType: 'audit', targetId: 'feed',
+          outcome: 'failure', reason: error.code, correlationId: correlation });
+      }
+      throw error;
     }
     const url = new URL(request.url);
     const parsed = querySchema.safeParse(Object.fromEntries(url.searchParams));
@@ -59,8 +50,8 @@ export async function GET(request: Request) {
       }
       throw new ApiError('VALIDATION_ERROR', 'Invalid feed filters.', fields);
     }
-    const { events, total } = listAudit(parsed.data);
-    recordAudit({
+    const { events, total } = await listAudit(parsed.data);
+    await recordAudit({
       actorId,
       actorType: 'staff',
       actorRole: 'admin',

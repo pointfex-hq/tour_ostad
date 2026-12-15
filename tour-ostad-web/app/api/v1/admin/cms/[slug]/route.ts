@@ -26,7 +26,7 @@ export async function PATCH(request: Request, context: RouteContext<'/api/v1/adm
     const { slug } = await context.params;
     const input = await parseJsonBody(request, cmsUpdateSchema);
     const content = await updateCmsContent(db, slug, language(request), input);
-    recordAudit({
+    await recordAudit({
       actorId: actor.id,
       actorType: 'staff',
       actorRole: actor.role,

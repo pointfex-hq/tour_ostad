@@ -1,9 +1,18 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
+import { AccountRecovery } from '@/components/account-recovery';
 import { useLanguage } from '@/components/language-provider';
 
 export default function ResetPasswordPage() {
+  if (process.env.NEXT_PUBLIC_USE_MOCK_API === 'false') {
+    return <AccountRecovery />;
+  }
+
+  return <DemoPage />;
+}
+
+function DemoPage() {
   const { t } = useLanguage();
   const [sent, setSent] = useState(false);
 

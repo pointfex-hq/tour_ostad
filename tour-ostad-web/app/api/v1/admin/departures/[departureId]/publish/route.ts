@@ -11,7 +11,7 @@ export async function POST(request: Request, context: Context) {
   return runAdminPackageRoute(request, 'admin-departure-publish', async ({ db, actor, correlation }) => {
     const { departureId } = await context.params;
     const published = await publishDeparture(db, departureId);
-    recordAudit({
+    await recordAudit({
       actorId: actor.id,
       actorType: 'staff',
       actorRole: actor.role,

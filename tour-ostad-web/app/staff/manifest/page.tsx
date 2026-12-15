@@ -1,5 +1,6 @@
 'use client';
 
+import { FieldWork } from '@/components/live-field-work';
 import './manifest.css';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -12,6 +13,14 @@ const STORAGE_KEY = 'staff-manifest-checked-dep-sajek-18';
 type FilterTab = 'all' | 'checked' | 'awaiting';
 
 export default function StaffManifestPage() {
+  return process.env.NEXT_PUBLIC_USE_MOCK_API === 'false' ? (
+    <FieldWork mode="manifest" />
+  ) : (
+    <DemoPage />
+  );
+}
+
+function DemoPage() {
   const { t, language, localizeDigits } = useLanguage();
   const [checkedIds, setCheckedIds] = useState<string[]>(['trv-1']);
   const [query, setQuery] = useState('');
@@ -126,7 +135,6 @@ export default function StaffManifestPage() {
   }, [activeTraveller, activeIndex]);
 
   const first = travellerManifest[0];
-
   return (
     <section className="page-shell staff-page manifest-page">
       <Link className="staff-back-link" href="/staff">

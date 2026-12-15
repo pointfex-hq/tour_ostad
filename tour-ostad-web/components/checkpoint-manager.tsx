@@ -3,6 +3,7 @@
 import './checkpoint-manager.css';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { StyledDropdown } from '@/components/styled-dropdown';
+import { LiveCheckpoints } from './live-checkpoints';
 import { tours } from '@/lib/mock-data';
 import { useLanguage } from '@/components/language-provider';
 import { pushAdminNotification } from '@/lib/admin-store';
@@ -79,6 +80,14 @@ const STATUS_OPTIONS = ['Upcoming', 'In progress', 'Done'];
 const TIME_VALUE_RE = /^\d{2}:\d{2}$/;
 
 export function CheckpointManager({ mode }: { mode: Mode }) {
+  return process.env.NEXT_PUBLIC_USE_MOCK_API === 'false' ? (
+    <LiveCheckpoints mode={mode} />
+  ) : (
+    <DemoCheckpoints mode={mode} />
+  );
+}
+
+function DemoCheckpoints({ mode }: { mode: Mode }) {
   const { t, localizeDigits } = useLanguage();
   const [selectedTour, setSelectedTour] = useState(tours[0].title);
   const [items, setItems] = useState<Checkpoint[]>(initialCheckpoints);

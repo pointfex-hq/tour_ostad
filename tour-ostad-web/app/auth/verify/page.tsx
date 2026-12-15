@@ -1,9 +1,18 @@
 'use client';
 
 import Link from 'next/link';
+import { AccountRecovery } from '@/components/account-recovery';
 import { useLanguage } from '@/components/language-provider';
 
 export default function VerifyPage() {
+  if (process.env.NEXT_PUBLIC_USE_MOCK_API === 'false') {
+    return <AccountRecovery verify />;
+  }
+
+  return <DemoPage />;
+}
+
+function DemoPage() {
   const { t } = useLanguage();
   return (
     <section className="page-shell">

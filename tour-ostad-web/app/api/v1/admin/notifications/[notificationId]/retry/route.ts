@@ -15,7 +15,7 @@ export async function POST(
     try {
       notification = await retryFailedNotification(db, notificationId);
     } catch (error) {
-      recordAudit({
+      await recordAudit({
         actorId: actor.id,
         actorType: 'staff',
         actorRole: actor.role,
@@ -28,7 +28,7 @@ export async function POST(
       });
       throw error;
     }
-    recordAudit({
+    await recordAudit({
       actorId: actor.id,
       actorType: 'staff',
       actorRole: actor.role,

@@ -14,7 +14,7 @@ export async function PATCH(request: Request, context: Context) {
     const { packageId, dayId } = await context.params;
     const input = await parseJsonBody(request, itineraryDayUpdateSchema);
     const updated = await updateItineraryDay(db, packageId, dayId, input);
-    recordAudit({
+    await recordAudit({
       actorId: actor.id,
       actorType: 'staff',
       actorRole: actor.role,
@@ -33,7 +33,7 @@ export async function DELETE(request: Request, context: Context) {
   return runAdminPackageRoute(request, 'admin-itinerary-delete', async ({ db, actor, correlation }) => {
     const { packageId, dayId } = await context.params;
     const itinerary = await deleteItineraryDay(db, packageId, dayId);
-    recordAudit({
+    await recordAudit({
       actorId: actor.id,
       actorType: 'staff',
       actorRole: actor.role,

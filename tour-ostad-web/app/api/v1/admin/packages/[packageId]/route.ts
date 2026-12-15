@@ -21,7 +21,7 @@ export async function PATCH(request: Request, context: Context) {
     const { packageId } = await context.params;
     const input = await parseJsonBody(request, packageUpdateSchema);
     const updated = await updatePackage(db, packageId, input);
-    recordAudit({
+    await recordAudit({
       actorId: actor.id,
       actorType: 'staff',
       actorRole: actor.role,

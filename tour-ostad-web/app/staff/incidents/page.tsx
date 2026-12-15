@@ -3,6 +3,7 @@
 import './incidents.css';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
+import { FieldWork } from '@/components/live-field-work';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
 import { pushAdminNotification } from '@/lib/admin-store';
@@ -16,7 +17,15 @@ type IncidentReport = {
 
 const SEVERITY_OPTIONS = ['Normal', 'High', 'Critical'];
 
-export default function Reports() {
+export default function StaffIncidentsPage() {
+  return process.env.NEXT_PUBLIC_USE_MOCK_API === 'false' ? (
+    <FieldWork mode="incidents" />
+  ) : (
+    <WorkspaceKeyReports />
+  );
+}
+
+function WorkspaceKeyReports() {
   const { t, localizeDigits } = useLanguage();
   const [severity, setSeverity] = useState('Normal');
   const [message, setMessage] = useState('');
@@ -25,7 +34,6 @@ export default function Reports() {
   const [showKey, setShowKey] = useState(false);
   const [photoName, setPhotoName] = useState('');
   const [reports, setReports] = useState<IncidentReport[]>([]);
-
   async function send(form: HTMLFormElement, save: boolean) {
     setBusy(true);
     setIsError(false);

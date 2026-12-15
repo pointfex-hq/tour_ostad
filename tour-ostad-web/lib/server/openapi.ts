@@ -18,6 +18,169 @@ export function buildOpenApiSpec(): Record<string, unknown> {
     },
     servers: [{ url: '/api/v1', description: 'Versioned API base' }],
     paths: {
+      '/departures/{departureId}/manifest': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        get: { operationId: 'manifest', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/admin/departures/{departureId}/assignments': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        post: { operationId: 'assign', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/departures/{departureId}/check-in': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        post: { operationId: 'checkIn', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/departures/{departureId}/lifecycle': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        patch: { operationId: 'lifecycle', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/departures/{departureId}/checkpoints': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        get: { operationId: 'staffCheckpoints', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+        post: { operationId: 'createCheckpoint', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+        patch: { operationId: 'updateCheckpoint', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/admin/departures/{departureId}/checkpoints': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        get: { operationId: 'adminCheckpoints', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+
+      '/auth/register': { post: { tags: ['auth'], operationId: 'register', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/login': { post: { tags: ['auth'], operationId: 'login', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/logout': { post: { tags: ['auth'], operationId: 'logout', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/refresh': { post: { tags: ['auth'], operationId: 'refresh', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/verify-email': { post: { tags: ['auth'], operationId: 'verifyEmail', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/forgot-password': { post: { tags: ['auth'], operationId: 'forgotPassword', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/reset-password': { post: { tags: ['auth'], operationId: 'resetPassword', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/resend-verification': { post: { tags: ['auth'], operationId: 'resendVerification', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/staff-setup': { post: { tags: ['auth'], operationId: 'setupStaff', responses: { '200': { description: 'Account request completed.' } } } },
+      '/me': {
+        get: { operationId: 'getProfile', tags: ['profile'], responses: { '200': { description: 'Own authenticated profile.' } } },
+        patch: { operationId: 'updateProfile', tags: ['profile'], responses: { '200': { description: 'Own authenticated profile.' } } },
+      },
+      '/me/change-password': { post: { tags: ['profile'], operationId: 'changePassword', responses: { '200': { description: 'Password changed; sessions revoked.' } } } },
+      '/staff/my-departures': { get: { tags: ['operations'], operationId: 'listMyDepartures', responses: { '200': { description: 'Departures assigned to the authenticated staff member.' } } } },
+      '/departures/{departureId}/attendance': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        post: { operationId: 'attendance', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/departures/{departureId}/allocations': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        post: { operationId: 'allocate', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/tasks': {
+        get: { operationId: 'listTasks', tags: ['operations'], responses: { '200': { description: 'Tasks visible to the authenticated staff member.' } } },
+        post: { operationId: 'createTask', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/tasks/{taskId}': {
+        parameters: [{ in: 'path', name: 'taskId', required: true, schema: { type: 'string' } }],
+        patch: { operationId: 'updateTask', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+        delete: { operationId: 'deleteTask', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+      },
+      '/announcements': { post: { tags: ['operations'], operationId: 'broadcast', responses: { '200': { description: 'Authorized departure operation.' } } } },
+      '/incidents': { post: { tags: ['operations'], operationId: 'reportIncident', responses: { '200': { description: 'Authorized departure operation.' } } } },
+      '/participants/{participantId}': {
+        parameters: [{ in: 'path', name: 'participantId', required: true, schema: { type: 'string' } }],
+        get: { operationId: 'getParticipantContact', tags: ['operations'], responses: { '200': { description: 'Masked emergency contact for authorized roles.' } } },
+        patch: { operationId: 'updateParticipantContact', tags: ['operations'], responses: { '200': { description: 'Encrypted emergency contact update.' } } },
+      },
+      '/admin/staff': {
+        get: { operationId: 'listStaff', tags: ['admin'], responses: { '200': { description: 'Admin staff roster.' } } },
+        post: { operationId: 'inviteStaff', tags: ['admin'], responses: { '200': { description: 'Staff invitation created.' } } },
+      },
+      '/admin/staff/{staffId}': {
+        parameters: [{ in: 'path', name: 'staffId', required: true, schema: { type: 'string' } }],
+        patch: { operationId: 'updateStaff', tags: ['admin'], responses: { '200': { description: 'Staff status or invitation updated.' } } },
+      },
+      '/admin/staff/{staffId}/ledger': {
+        parameters: [{ in: 'path', name: 'staffId', required: true, schema: { type: 'string' } }],
+        get: { operationId: 'listLedger', tags: ['admin'], responses: { '200': { description: 'Staff disbursal ledger.' } } },
+        post: { operationId: 'createLedgerEntry', tags: ['admin'], responses: { '200': { description: 'Staff disbursal ledger.' } } },
+        patch: { operationId: 'updateLedgerEntry', tags: ['admin'], responses: { '200': { description: 'Staff disbursal ledger.' } } },
+      },
+      '/admin/customers': {
+        get: {
+          operationId: 'listAdminCustomers',
+          tags: ['admin', 'customers'],
+          summary: 'Search and filter customer accounts (MO-29)',
+          parameters: [
+            { name: 'q', in: 'query', schema: { type: 'string', maxLength: 120 } },
+            {
+              name: 'status',
+              in: 'query',
+              schema: { type: 'string', enum: ['Unverified', 'Active', 'Blocked', 'Disabled'] },
+            },
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 } },
+          ],
+          responses: {
+            '200': { description: 'Admin-only customer list without credentials or token data.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/customers/{customerId}': {
+        parameters: [{ $ref: '#/components/parameters/CustomerId' }],
+        get: {
+          operationId: 'getAdminCustomer',
+          tags: ['admin', 'customers'],
+          summary: 'Read customer detail and paginated booking history (MO-29)',
+          parameters: [
+            { name: 'bookingPage', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+            { name: 'bookingPageSize', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 } },
+          ],
+          responses: {
+            '200': { description: 'Customer profile, bookings, package summary, and latest payment status.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+          },
+        },
+      },
+      '/admin/customers/{customerId}/block': {
+        parameters: [{ $ref: '#/components/parameters/CustomerId' }],
+        post: {
+          operationId: 'blockCustomer',
+          tags: ['admin', 'customers'],
+          summary: 'Block an active customer and revoke active sessions (MO-29)',
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/CustomerAccessReason' } } },
+          },
+          responses: {
+            '200': { description: 'Customer blocked and active refresh sessions revoked atomically.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/customers/{customerId}/unblock': {
+        parameters: [{ $ref: '#/components/parameters/CustomerId' }],
+        post: {
+          operationId: 'unblockCustomer',
+          tags: ['admin', 'customers'],
+          summary: 'Restore a blocked customer to Active status (MO-29)',
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/CustomerAccessReason' } } },
+          },
+          responses: {
+            '200': { description: 'Customer restored; previously revoked sessions remain revoked.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/operations/live': { get: { tags: ['admin'], operationId: 'liveOperations', responses: { '200': { description: 'Active-tour progress overview.' } } } },
+
       '/health': {
         get: {
           tags: ['system'],
@@ -318,8 +481,7 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           summary: 'Filterable audit activity feed (RH-26)',
           operationId: 'listActivity',
           description:
-            'Admin only. Until RH-08 lands, callers present `x-actor-role: admin` ' +
-            '(interim check); anything else receives 403 and zero record data.',
+            'Requires an active authenticated session and the stored Admin role.',
           parameters: [
             { name: 'actorId', in: 'query', schema: { type: 'string' } },
             { name: 'action', in: 'query', schema: { type: 'string' } },
@@ -869,6 +1031,12 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           required: true,
           schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
         },
+        CustomerId: {
+          name: 'customerId',
+          in: 'path',
+          required: true,
+          schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+        },
         PackageSlug: {
           name: 'slug',
           in: 'path',
@@ -911,6 +1079,14 @@ export function buildOpenApiSpec(): Record<string, unknown> {
                 correlationId: { type: 'string' },
               },
             },
+          },
+        },
+        CustomerAccessReason: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['reason'],
+          properties: {
+            reason: { type: 'string', minLength: 3, maxLength: 500 },
           },
         },
         HealthData: {
