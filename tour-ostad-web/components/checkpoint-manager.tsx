@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { tours } from '@/lib/mock-data';
 import { useLanguage } from '@/components/language-provider';
+import { pushAdminNotification } from '@/lib/admin-store';
 
 type CheckpointStatus = 'upcoming' | 'in_progress' | 'done';
 
@@ -128,6 +129,18 @@ export function CheckpointManager({ mode }: { mode: Mode }) {
     setDeletingId(null);
     setMessage('Checkpoint status saved locally.');
     if (mode === 'staff' && target) {
+      const staffName = localStorage.getItem('staff-name') || 'Staff guide';
+      const becameDone = target.status !== 'done';
+      pushAdminNotification({
+        category: 'Staff Activity',
+        severity: becameDone ? 'success' : 'warning',
+        icon: '◇',
+        title: `${staffName} ${becameDone ? 'completed' : 'reopened'} checkpoint: ${target.title}`,
+        body: `Journey stop "${target.title}" at ${target.location} (${selectedTour}) was marked ${becameDone ? 'Done' : 'Upcoming'}.`,
+        actor: `Staff · ${staffName}`,
+        actionLabel: 'Inspect checkpoints →',
+        actionHref: '/admin/tours',
+      });
     }
   }
 
@@ -163,6 +176,17 @@ export function CheckpointManager({ mode }: { mode: Mode }) {
     setEditingId(null);
     setMessage('Checkpoint updated.');
     if (mode === 'staff') {
+      const staffName = localStorage.getItem('staff-name') || 'Staff guide';
+      pushAdminNotification({
+        category: 'Staff Activity',
+        severity: 'info',
+        icon: '◇',
+        title: `${staffName} edited checkpoint: ${editTitle.trim()}`,
+        body: `Updated stop details for ${selectedTour} (${editLocation.trim()} · ${editTime || 'Flexible'} · ${STATUS_LABELS[editStatus]}).`,
+        actor: `Staff · ${staffName}`,
+        actionLabel: 'Inspect checkpoints →',
+        actionHref: '/admin/tours',
+      });
     }
   }
 
@@ -174,6 +198,17 @@ export function CheckpointManager({ mode }: { mode: Mode }) {
     if (editingId === id) setEditingId(null);
     setMessage('Checkpoint deleted.');
     if (mode === 'staff' && target) {
+      const staffName = localStorage.getItem('staff-name') || 'Staff guide';
+      pushAdminNotification({
+        category: 'Staff Activity',
+        severity: 'warning',
+        icon: '◇',
+        title: `${staffName} deleted checkpoint: ${target.title}`,
+        body: `Removed stop "${target.title}" (${target.location}) from ${selectedTour}.`,
+        actor: `Staff · ${staffName}`,
+        actionLabel: 'Inspect checkpoints →',
+        actionHref: '/admin/tours',
+      });
     }
   }
 
@@ -203,6 +238,17 @@ export function CheckpointManager({ mode }: { mode: Mode }) {
     setScheduledTime('');
     setMessage('New checkpoint added to this journey.');
     if (mode === 'staff') {
+      const staffName = localStorage.getItem('staff-name') || 'Staff guide';
+      pushAdminNotification({
+        category: 'Staff Activity',
+        severity: 'info',
+        icon: '◇',
+        title: `${staffName} added checkpoint: ${createdTitle}`,
+        body: `New stop logged at ${createdLoc} (${createdTime}) for ${selectedTour}.`,
+        actor: `Staff · ${staffName}`,
+        actionLabel: 'Inspect checkpoints →',
+        actionHref: '/admin/tours',
+      });
     }
   }
 

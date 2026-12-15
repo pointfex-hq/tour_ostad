@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { travellerManifest, type TravellerRecord } from './roster';
 import { useLanguage } from '@/components/language-provider';
+import { pushAdminNotification } from '@/lib/admin-store';
 
 const STORAGE_KEY = 'staff-manifest-checked-dep-sajek-18';
 
@@ -40,6 +41,17 @@ export default function StaffManifestPage() {
       return next;
     });
     if (person) {
+      const staffName = localStorage.getItem('staff-name') || 'Staff guide';
+      pushAdminNotification({
+        category: 'Staff Activity',
+        severity: wasChecked ? 'warning' : 'success',
+        icon: '♧',
+        title: `${staffName} ${wasChecked ? 'unchecked' : 'checked in'} ${person.name}`,
+        body: `Traveller #${person.bookingRef} (${person.tourTitle}) status updated to ${wasChecked ? 'Awaiting arrival' : 'Checked in'}.`,
+        actor: `Staff · ${staffName}`,
+        actionLabel: 'Open participants →',
+        actionHref: '/admin/participants',
+      });
     }
   }
 

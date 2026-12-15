@@ -1,11 +1,17 @@
 'use client';
 
 import './itinerary-view.css';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
-import { tours } from '@/lib/mock-data';
+import {
+  DEFAULT_ADMIN_TOURS,
+  readStore,
+  STORE_EVENT,
+  STORE_KEYS,
+  type AdminTourPackage,
+} from '@/lib/admin-store';
 
 type ScheduleSlot = {
   time: string;
@@ -253,15 +259,49 @@ function classifyInclusion(item: string) {
 
 export function StaffItineraryView() {
   const { t, language, localizeDigits } = useLanguage();
-  const [selectedTitle, setSelectedTitle] = useState(tours[0].title);
+  const [adminTours, setAdminTours] =
+    useState<AdminTourPackage[]>(DEFAULT_ADMIN_TOURS);
+  const [selectedTitle, setSelectedTitle] = useState(
+    DEFAULT_ADMIN_TOURS[0].title,
+  );
   const [selectedDay, setSelectedDay] = useState<string>('ALL');
 
-  const tour = tours.find((item) => item.title === selectedTitle) ?? tours[0];
-  const departure = tour.departures[0];
-  const briefs = tour.itinerary.map((_, idx) => ({
-    pace: FIELD_BRIEFS[tour.id]?.[idx]?.pace || 'Guided day',
-    slots: FIELD_BRIEFS[tour.id]?.[idx]?.slots ?? [],
+  useEffect(() => {
+    const sync = () => {
+      const loaded = readStore<AdminTourPackage[]>(
+        STORE_KEYS.tours,
+        DEFAULT_ADMIN_TOURS,
+      );
+      if (loaded.length > 0) {
+        setAdminTours(loaded);
+        setSelectedTitle((curr) =>
+          loaded.some((item) => item.title === curr) ? curr : loaded[0].title,
+        );
+      }
+    };
+    sync();
+    window.addEventListener(STORE_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(STORE_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  const tour =
+    adminTours.find((item) => item.title === selectedTitle) ?? adminTours[0];
+  const departure = {
+    date: tour.departureDate,
+    endDate: tour.endDate,
+    meetingPoint: tour.meetingPoint,
+    capacity: tour.capacity,
+    seatsLeft: tour.seatsLeft,
+  };
+  const briefs = tour.itinerary.map((day, idx) => ({
+    pace: day.pace || FIELD_BRIEFS[tour.id]?.[idx]?.pace || 'Guided day',
+    slots: day.slots?.length ? day.slots : FIELD_BRIEFS[tour.id]?.[idx]?.slots ?? [],
     staffNote:
+      day.staffNote ||
       FIELD_BRIEFS[tour.id]?.[idx]?.staffNote ||
       'Verify guest headcount and timing.',
   }));
@@ -311,7 +351,7 @@ export function StaffItineraryView() {
           <StyledDropdown
             label="Selected tour"
             value={selectedTitle}
-            options={tours.map((item) => item.title)}
+            options={adminTours.map((item) => item.title)}
             onChange={(next) => {
               setSelectedTitle(next);
               setSelectedDay('ALL');

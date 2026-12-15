@@ -7,6 +7,7 @@ import { tours } from '@/lib/mock-data';
 import { CheckpointManager } from '@/components/checkpoint-manager';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
+import { pushAdminNotification } from '@/lib/admin-store';
 
 type ChecklistTask = {
   id: string;
@@ -97,6 +98,16 @@ export function FieldOverview({ checklistOnly = false }) {
     persist(next);
     setDeletingId(null);
     if (target) {
+      pushAdminNotification({
+        category: 'Staff Activity',
+        severity: !target.done ? 'success' : 'info',
+        icon: '✓',
+        title: `${name} ${!target.done ? 'completed' : 'reopened'} checklist task`,
+        body: `"${target.label}" (${target.category}) on ${tour.title} was marked ${!target.done ? 'Done' : 'Pending'}.`,
+        actor: `Staff · ${name}`,
+        actionLabel: 'View tour operations →',
+        actionHref: '/admin/tours',
+      });
     }
   }
 
@@ -114,6 +125,16 @@ export function FieldOverview({ checklistOnly = false }) {
       },
     ];
     persist(next);
+    pushAdminNotification({
+      category: 'Staff Activity',
+      severity: 'info',
+      icon: '✓',
+      title: `${name} added a departure checklist task`,
+      body: `Added "${cleaned}" under ${newCategory} for ${tour.title}.`,
+      actor: `Staff · ${name}`,
+      actionLabel: 'View tour operations →',
+      actionHref: '/admin/tours',
+    });
     setNewLabel('');
     setNewCategory('Logistics');
     setFeedback('Checklist task added.');

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
+import { pushAdminNotification } from '@/lib/admin-store';
 
 type IncidentReport = {
   _id: string;
@@ -49,6 +50,17 @@ export default function Reports() {
       setReports(result.data || []);
       setMessage(save ? 'Report submitted.' : 'Reports refreshed.');
       if (save) {
+        const staffName = localStorage.getItem('staff-name') || 'Staff guide';
+        pushAdminNotification({
+          category: 'Staff Activity',
+          severity: severity === 'Normal' ? 'warning' : 'urgent',
+          icon: '!',
+          title: `${severity} incident logged by ${staffName}: ${submittedTitle || 'Field alert'}`,
+          body: submittedDetails || 'New field incident submitted from the Staff Panel.',
+          actor: `Staff · ${staffName}`,
+          actionLabel: 'View notifications →',
+          actionHref: '/admin/notifications',
+        });
         for (const key of ['title', 'details', 'photo']) {
           const el = form.elements.namedItem(key) as HTMLInputElement | null;
           if (el) el.value = '';

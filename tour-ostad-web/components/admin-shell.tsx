@@ -2,66 +2,139 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useLanguage } from '@/components/language-provider';
+import {
+  DEFAULT_ADMIN_NOTIFICATIONS,
+  readStore,
+  STORE_EVENT,
+  STORE_KEYS,
+  type AdminNotificationItem,
+} from '@/lib/admin-store';
 
-const adminNav = [
-  ['Overview', '/admin'],
-  ['Bookings', '/admin/bookings'],
-  ['Tours and departures', '/admin/tours'],
-  ['Participants', '/admin/participants'],
-  ['Content and CMS', '/admin/cms'],
-  ['Staff and guides', '/admin/staff'],
-  ['Reports', '/admin/reports'],
-  ['Settings', '/admin/settings'],
-  ['Custom requests', '/admin/custom-tours'],
+const operationsNav = [
+  ['▦', 'Overview', '/admin'],
+  ['◌', 'Notifications', '/admin/notifications'],
+  ['▤', 'Bookings', '/admin/bookings'],
+  ['✦', 'Tours & departures', '/admin/tours'],
+  ['♧', 'Participants', '/admin/participants'],
+  ['✎', 'Custom requests', '/admin/custom-tours'],
+] as const;
+
+const managementNav = [
+  ['❖', 'Content & CMS', '/admin/cms'],
+  ['◈', 'Staff & guides', '/admin/staff'],
+  ['◷', 'Tour history', '/admin/history'],
+  ['↗', 'Reports', '/admin/reports'],
+] as const;
+
+const accountNav = [
+  ['⚙', 'Settings', '/admin/settings'],
+  ['●', 'Admin profile', '/admin/profile'],
 ] as const;
 
 export function AdminShell({
   children,
   title,
   subtitle,
+  eyebrow = 'Tour Ostad Admin Console',
+  heroAction,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
   title: string;
   subtitle?: string;
+  eyebrow?: string;
+  heroAction?: ReactNode;
 }) {
   const pathname = usePathname();
+  const { t, localizeDigits } = useLanguage();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    const sync = () => {
+      const list = readStore<AdminNotificationItem[]>(
+        STORE_KEYS.notifications,
+        DEFAULT_ADMIN_NOTIFICATIONS,
+      );
+      setUnreadCount(list.filter((n) => !n.dismissed && !n.read).length);
+    };
+    sync();
+    window.addEventListener(STORE_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(STORE_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  function isActive(href: string) {
+    if (href === '/admin/tours' && pathname.startsWith('/admin/departures/')) {
+      return true;
+    }
+    return pathname === href;
+  }
+
   return (
     <section className="dashboard-shell">
-      <aside className="side-nav">
-        <Link className="brand" href="/">
-          <img src="/assets/Logo.png" alt="" /> Tour <b>Ostad</b>
-        </Link>
-        <h5>Workspace</h5>
-        {adminNav.slice(0, 4).map(([label, href]) => (
+      <aside id="admin-navigation" className="side-nav">
+        <h5>{t('Operations')}</h5>
+        {operationsNav.map(([icon, label, href]) => (
           <Link
-            className={pathname === href ? 'active' : ''}
+            className={isActive(href) ? 'active' : ''}
             href={href}
             key={href}
           >
-            {label}
+            <span className="side-nav-icon" aria-hidden="true">
+              {icon}
+            </span>
+            <span style={{ flex: 1 }}>{t(label)}</span>
+            {href === '/admin/notifications' && unreadCount > 0 && (
+              <span className="side-nav-count">
+                {localizeDigits(unreadCount)}
+              </span>
+            )}
           </Link>
         ))}
-        <h5>Manage</h5>
-        {adminNav.slice(4).map(([label, href]) => (
+
+        <h5>{t('Management')}</h5>
+        {managementNav.map(([icon, label, href]) => (
           <Link
-            className={pathname === href ? 'active' : ''}
+            className={isActive(href) ? 'active' : ''}
             href={href}
             key={href}
           >
-            {label}
+            <span className="side-nav-icon" aria-hidden="true">
+              {icon}
+            </span>
+            <span>{t(label)}</span>
+          </Link>
+        ))}
+
+        <h5>{t('Account')}</h5>
+        {accountNav.map(([icon, label, href]) => (
+          <Link
+            className={isActive(href) ? 'active' : ''}
+            href={href}
+            key={href}
+          >
+            <span className="side-nav-icon" aria-hidden="true">
+              {icon}
+            </span>
+            <span>{t(label)}</span>
           </Link>
         ))}
       </aside>
+
       <div className="dash-main">
-        <div className="admin-page-heading">
-          <div>
-            <div className="eyebrow">Tour Ostad admin</div>
-            <h1>{title}</h1>
-            {subtitle && <p className="dash-sub">{subtitle}</p>}
+        <div className="admin-hero">
+          <div className="admin-hero-copy">
+            <span className="admin-hero-badge">
+              <i aria-hidden="true" /> {t(eyebrow)}
+            </span>
+            <h1>{t(title)}</h1>
+            {subtitle && <p>{t(subtitle)}</p>}
           </div>
-          <Link className="outline-button" href="/">
-            View website
-          </Link>
+          {heroAction && <div className="admin-hero-actions">{heroAction}</div>}
         </div>
         {children}
       </div>
@@ -69,7 +142,7 @@ export function AdminShell({
   );
 }
 
-export function AdminTable({ children }: { children: React.ReactNode }) {
+export function AdminTable({ children }: { children: ReactNode }) {
   return (
     <div className="admin-table-wrap">
       <table className="admin-table">{children}</table>
