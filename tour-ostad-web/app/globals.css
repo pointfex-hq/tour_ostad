@@ -41,7 +41,7 @@ select{appearance:none;-webkit-appearance:none;background-color:#fff;background-
 .heart{display:grid;place-items:center;border:1px solid rgba(255,255,255,.72);box-shadow:0 5px 16px rgba(23,34,40,.12);transition:transform .2s,background .2s,color .2s}.heart span{display:block;line-height:1;color:var(--red)}.heart:hover{background:#fff;transform:scale(1.08)}
 .tour-image .tour-chip{box-shadow:0 4px 12px rgba(0,0,0,.12)}
 @media(max-width:950px){.site-header nav a{padding-left:11px;padding-right:11px}.language{display:none}.saved-button{padding:8px 10px}.saved-button small{display:none}}
-@media(max-width:950px){.site-header{height:70px;position:sticky}.site-header nav,.header-actions .language,.header-actions .saved-button,.header-actions .sign-in-button{display:none}.site-header .mobile-nav{position:absolute;display:grid;top:100%;max-height:calc(100dvh - 82px);overflow-y:auto;overscroll-behavior:contain;left:12px;right:12px;padding:10px;background:rgba(255,255,255,.98);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 36px rgba(31,64,69,.14);z-index:30}.site-header .mobile-nav a{min-height:44px;padding:12px 14px;border-radius:11px;font-weight:700;color:var(--muted)}.mobile-nav a.active,.mobile-nav a:hover{background:#eef9f7;color:var(--teal-dark)}.hero>div:first-child{animation-duration:8s}.hero h1{animation-duration:6s}.travel-title{animation-duration:7s}}
+@media(max-width:640px){.site-header{height:70px;position:sticky}.site-header nav,.header-actions .language,.header-actions .saved-button,.header-actions .sign-in-button{display:none}.mobile-nav{position:absolute;display:grid;top:70px;left:12px;right:12px;padding:10px;background:rgba(255,255,255,.98);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 36px rgba(31,64,69,.14);z-index:30}.mobile-nav a{padding:12px 14px;border-radius:11px;font-weight:700;color:var(--muted)}.mobile-nav a.active,.mobile-nav a:hover{background:#eef9f7;color:var(--teal-dark)}.hero>div:first-child{animation-duration:8s}.hero h1{animation-duration:6s}.travel-title{animation-duration:7s}}
 .dropdown-menu{max-height:260px;overflow:auto}
 .account-card button.full{display:flex;align-items:center;justify-content:center;width:100%;max-width:100%;min-height:48px;line-height:1.3;text-align:center;white-space:normal;overflow-wrap:anywhere}.account-card .form-field.full{display:grid;grid-column:1/-1;min-width:0}
 .account-card .form-grid{align-items:start}.account-card .form-field input,.account-card .form-field select,.account-card .form-field textarea{width:100%;min-width:0}
@@ -50,9 +50,9 @@ select{appearance:none;-webkit-appearance:none;background-color:#fff;background-
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 
 /* Mobile QA fixes: keep every section inside the viewport and prevent menu/card collisions. */
-html,body{overflow-x:clip}
+html,body{overflow-x:hidden}
 .dropdown-control .dropdown-trigger .selected-value,.dropdown-control .dropdown-trigger .placeholder-value{font-size:14px!important;color:var(--ink);line-height:1.35}.dropdown-control .dropdown-trigger .placeholder-value{color:var(--muted)}.dropdown-control .dropdown-trigger .dropdown-chevron{font-size:17px!important;color:var(--teal-dark)}.dropdown-menu .dropdown-option span{font-size:13px!important;color:inherit}
-@media(max-width:950px){.site-header nav:not(.mobile-nav){display:none}.site-header .mobile-nav{display:grid}.menu-button{display:block;min-height:44px;min-width:44px}.header-actions .language,.header-actions .saved-button,.header-actions .sign-in-button{display:none}.site-header{padding-left:18px;padding-right:18px}.mobile-nav{top:70px}}
+@media(max-width:780px){.site-header nav:not(.mobile-nav){display:none}.site-header .mobile-nav{display:grid}.menu-button{display:block}.header-actions .language,.header-actions .saved-button,.header-actions .sign-in-button{display:none}.site-header{padding-left:18px;padding-right:18px}.mobile-nav{top:70px}}
 @media(max-width:640px){.hero{width:100%;padding:36px 16px 26px;gap:12px}.hero h1{font-size:clamp(45px,15vw,60px);line-height:.96;margin-top:15px}.hero-copy{max-width:100%;font-size:15px}.hero-actions{gap:9px;margin-top:22px}.hero-actions a{font-size:13px;padding:10px 14px}.hero-art{width:100%;min-height:315px;margin-top:8px}.hero-main-photo{inset:44px 5% 18px 7%;border-radius:38% 38% 18px 18px}.travel-title{top:1px;font-size:clamp(28px,11vw,44px)}.floating-card.one{width:92px;height:116px;left:-1px;top:48px;padding:9px;border-width:5px;font-size:13px}.floating-card.two{width:108px;height:112px;right:-1px;bottom:8px;padding:9px;border-width:5px;font-size:13px}.stamp{right:5%;top:5px;width:64px;height:64px;font-size:9px}.search-box{width:calc(100% - 24px);margin:0 12px 52px;padding:10px;border-radius:17px;gap:8px}.search-field{min-width:0;padding:10px 12px}.dropdown-menu{top:calc(100% + 9px);max-height:220px}.search-submit{width:100%;min-height:44px}.section-heading h2{font-size:34px}.tour-body h3{font-size:22px}.story-band{width:100%;overflow:hidden}.story-sticker{right:-14px}.detail-layout,.dash-grid{gap:16px}.detail-card,.booking-card,.account-card,.panel{padding:17px;border-radius:18px}.footer{padding-left:18px;padding-right:18px}.footer-grid{grid-template-columns:1fr;gap:22px}.footer-bottom{margin-top:25px}.mobile-nav{left:10px;right:10px}}
 
 /* Shared custom dropdown sizing and Bengali type parity. */
@@ -67,7 +67,7 @@ html[lang='bn'] .hero-copy,html[lang='bn'] .page-heading p,html[lang='bn'] .tour
 html[lang='bn'] .hero-copy,html[lang='bn'] .page-heading p,html[lang='bn'] .tour-body p{color:#536266}
 /* Keep the landing page still between intentional transitions. */
 .site-header{backdrop-filter:none}
-.brand img,.hero>div:first-child,.hero-backdrop,.hero-backdrop-image,.hero h1,.hero-copy,.hero-actions,.hero-note,.travel-title,.hero-art,.hero-main-photo,.floating-card,.story-sticker{animation:none!important}
+.brand img,.hero h1,.hero-copy,.hero-art,.hero-main-photo,.floating-card,.story-sticker{animation:none!important}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 html[lang='bn'] .dropdown-option:hover,html[lang='bn'] .dropdown-option.selected{color:var(--teal-dark)}
 
@@ -94,6 +94,278 @@ html[lang='bn'] .dropdown-option:hover,html[lang='bn'] .dropdown-option.selected
 /* Checkpoint cards use a predictable status column and a separated form action. */
 .checkpoint-item{min-height:94px;background:linear-gradient(135deg,#fff 0%,#fbfefd 100%);box-shadow:0 6px 16px rgba(31,64,69,.05);border-left:4px solid #cbdedd}.checkpoint-item.done{border-left-color:var(--teal)}.checkpoint-item.in_progress{border-left-color:var(--yellow)}.checkpoint-item.upcoming{border-left-color:#b9caca}.checkpoint-content>.status,.checkpoint-heading>.status{min-width:104px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;text-align:center;text-transform:capitalize;white-space:nowrap}.checkpoint-item>.primary-button,.checkpoint-item>.soft-button{min-width:106px;min-height:42px;white-space:nowrap}.checkpoint-add-form .form-grid{row-gap:18px;margin-bottom:0}.checkpoint-add-form>button{display:inline-flex;margin-top:20px;min-height:46px;align-items:center;justify-content:center}.checkpoint-api-note{padding:13px 15px;border-radius:12px;background:#f5faf9;border:1px solid #e2efec}
 @media(max-width:640px){.checkpoint-item{min-height:0}.checkpoint-content>.status{min-width:104px;margin-top:8px}.checkpoint-add-form>button{margin-top:24px}.checkpoint-add-form .form-grid{margin-bottom:0;gap:16px}}
+
+/* ==========================================
+   TOUR OSTAD — SHARED DESIGN SYSTEM
+   AB-01 | Design Tokens & UI Foundations
+========================================== */
+
+:root {
+  /* Brand colors */
+  --ds-primary: var(--teal);
+  --ds-primary-hover: var(--teal-dark);
+  --ds-secondary: var(--sky);
+  --ds-danger: var(--red);
+  --ds-warning: var(--yellow);
+
+  /* Semantic colors */
+  --ds-text: var(--ink);
+  --ds-text-muted: var(--muted);
+  --ds-border: var(--line);
+  --ds-surface: #ffffff;
+  --ds-surface-subtle: #f5faf9;
+  --ds-background: var(--cream);
+
+  /* Typography */
+  --ds-font-body: 'DM Sans', 'Noto Sans Bengali', sans-serif;
+  --ds-font-heading: 'Fredoka', 'Noto Sans Bengali', sans-serif;
+  --ds-text-xs: 0.75rem;
+  --ds-text-sm: 0.875rem;
+  --ds-text-base: 1rem;
+  --ds-text-lg: 1.125rem;
+  --ds-text-xl: 1.25rem;
+  --ds-text-2xl: 1.5rem;
+  --ds-text-3xl: 2rem;
+
+  /* Spacing */
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-5: 20px;
+  --ds-space-6: 24px;
+  --ds-space-8: 32px;
+  --ds-space-10: 40px;
+  --ds-space-12: 48px;
+
+  /* Radius */
+  --ds-radius-sm: 8px;
+  --ds-radius-md: 12px;
+  --ds-radius-lg: 18px;
+  --ds-radius-xl: 24px;
+  --ds-radius-full: 999px;
+
+  /* Elevation */
+  --ds-shadow-sm: 0 2px 8px rgba(31, 64, 69, 0.06);
+  --ds-shadow-md: 0 8px 24px rgba(31, 64, 69, 0.08);
+  --ds-shadow-lg: 0 18px 48px rgba(31, 64, 69, 0.10);
+
+  /* Interaction */
+  --ds-transition: 180ms ease;
+  --ds-focus-ring: 0 0 0 4px rgba(8, 184, 157, 0.16);
+}
+
+/* Base design rules */
+.ds-page {
+  width: 100%;
+  min-height: 100vh;
+  background: var(--ds-background);
+  color: var(--ds-text);
+  font-family: var(--ds-font-body);
+}
+
+.ds-container {
+  width: min(100% - 32px, 1240px);
+  margin-inline: auto;
+}
+
+.ds-heading {
+  color: var(--ds-text);
+  font-family: var(--ds-font-heading);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.ds-muted {
+  color: var(--ds-text-muted);
+}
+
+/* Shared surfaces */
+.ds-card {
+  min-width: 0;
+  padding: var(--ds-space-6);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-xl);
+  box-shadow: var(--ds-shadow-sm);
+  transition: box-shadow var(--ds-transition),
+              transform var(--ds-transition);
+}
+
+.ds-card:hover {
+  box-shadow: var(--ds-shadow-md);
+}
+
+.ds-panel {
+  padding: var(--ds-space-5);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+}
+
+/* Shared buttons */
+.ds-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-space-2);
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--ds-radius-md);
+  font: 700 var(--ds-text-sm) var(--ds-font-body);
+  cursor: pointer;
+  transition: background var(--ds-transition),
+              color var(--ds-transition),
+              transform var(--ds-transition);
+}
+
+.ds-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ds-button-primary {
+  background: var(--ds-primary);
+  color: #ffffff;
+}
+
+.ds-button-primary:hover:not(:disabled) {
+  background: var(--ds-primary-hover);
+}
+
+.ds-button-secondary {
+  background: var(--sky-soft);
+  color: var(--ds-secondary);
+}
+
+.ds-button-outline {
+  background: transparent;
+  border-color: var(--ds-border);
+  color: var(--ds-text);
+}
+
+.ds-button-danger {
+  background: var(--ds-danger);
+  color: #ffffff;
+}
+
+/* Shared form controls */
+.ds-input,
+.ds-select,
+.ds-textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 13px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  font: 400 var(--ds-text-sm) var(--ds-font-body);
+  transition: border-color var(--ds-transition),
+              box-shadow var(--ds-transition);
+}
+
+.ds-textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.ds-input:focus,
+.ds-select:focus,
+.ds-textarea:focus {
+  outline: none;
+  border-color: var(--ds-primary);
+  box-shadow: var(--ds-focus-ring);
+}
+
+.ds-input::placeholder,
+.ds-textarea::placeholder {
+  color: var(--ds-text-muted);
+}
+
+/* Status badges */
+.ds-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--ds-radius-full);
+  font-size: var(--ds-text-xs);
+  font-weight: 700;
+}
+
+.ds-badge-success {
+  background: #e9faf6;
+  color: #087d69;
+}
+
+.ds-badge-warning {
+  background: #fff4d9;
+  color: #94620b;
+}
+
+.ds-badge-danger {
+  background: #ffe6e9;
+  color: #c51f33;
+}
+
+.ds-badge-info {
+  background: var(--sky-soft);
+  color: #0879bd;
+}
+
+/* Accessibility */
+.ds-button:focus-visible,
+.ds-card:focus-visible,
+.ds-input:focus-visible,
+.ds-select:focus-visible,
+.ds-textarea:focus-visible {
+  outline: 3px solid rgba(8, 184, 157, 0.4);
+  outline-offset: 3px;
+}
+
+/* Responsive layout helpers */
+.ds-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ds-space-5);
+}
+
+@media (max-width: 950px) {
+  .ds-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .ds-container {
+    width: min(100% - 24px, 100%);
+  }
+
+  .ds-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ds-card {
+    padding: var(--ds-space-4);
+  }
+
+  .ds-button {
+    min-height: 44px;
+  }
+}
+
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .ds-card,
+  .ds-button,
+  .ds-input,
+  .ds-select,
+  .ds-textarea {
+    transition: none;
+  }
+}
 
 /* Touch controls and narrow screens */
 :is(.admin-workspace,.staff-workspace) input[type=file] {width:100%;min-width:0;padding:8px;border:1px dashed #9bcac1;border-radius:12px;background:#f7fcfb}
