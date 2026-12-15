@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { apiFetch } from '@/lib/api-client';
+import { useLanguage } from '@/components/language-provider';
 import './staff-layout.css';
 
 const links = [
@@ -14,7 +15,7 @@ const links = [
   ['◇', 'Checkpoint management', '/staff/checkpoints'],
   ['!', 'Incident reports', '/staff/incidents'],
   ['◌', 'Notifications', '/staff/notifications'],
-  ['⚙', 'Profile', '/staff/profile'],
+  ['⚙', 'Profile & settings', '/staff/profile'],
 ] as const;
 
 export default function StaffLayout({
@@ -23,17 +24,26 @@ export default function StaffLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const { language, setLanguage, t } = useLanguage();
   const [compact, setCompact] = useState(false);
   const [open, setOpen] = useState(false);
   const [signOutError, setSignOutError] = useState('');
+
+  const toggleLanguage = () => setLanguage(language === 'en' ? 'bn' : 'en');
+
+  const activeLink =
+    links.find(([, , href]) => pathname === href) ??
+    (pathname === '/staff/settings' ? links[links.length - 1] : links[0]);
+
   async function signOut() {
     try {
       await apiFetch('/auth/logout', { method: 'POST' });
       window.location.assign('/auth/login');
     } catch {
-      setSignOutError('Sign out failed. Please try again.');
+      setSignOutError(t('Sign out failed. Please try again.'));
     }
   }
+
   return (
     <div className={compact ? 'staff-workspace compact' : 'staff-workspace'}>
       <header className="staff-mobile-bar">
@@ -43,9 +53,9 @@ export default function StaffLayout({
           aria-controls="staff-navigation"
           onClick={() => setOpen(!open)}
         >
-          ☰ Menu
+          ☰ {t('Menu')}
         </button>
-        <span>Tour Ostad staff</span>
+        <span>{t('Tour Ostad staff')}</span>
       </header>
       <aside
         id="staff-navigation"
@@ -57,32 +67,77 @@ export default function StaffLayout({
           onClick={() => setOpen(false)}
         >
           <img src="/assets/Logo.png" alt="" />
-          Tour Ostad <small>Staff workspace</small>
+          Tour Ostad <small>{t('Staff workspace')}</small>
         </Link>
-        <button className="collapse-staff" onClick={() => setCompact(!compact)}>
-          {compact ? '→' : 'Collapse sidebar'}
+        <button
+          type="button"
+          className="collapse-staff"
+          aria-label={compact ? t('Expand sidebar') : t('Collapse sidebar')}
+          onClick={() => setCompact(!compact)}
+        >
+          {compact ? '→' : t('Collapse sidebar')}
         </button>
-        <nav aria-label="Staff navigation">
-          {links.map(([icon, label, href]) => (
-            <Link
-              key={label}
-              aria-label={label}
-              title={label}
-              href={href}
-              className={pathname === href ? 'active' : ''}
-              onClick={() => setOpen(false)}
-            >
-              <span aria-hidden="true">{icon}</span>
-              <b>{label}</b>
-            </Link>
-          ))}
+        <nav aria-label={t('Staff navigation')}>
+          {links.map(([icon, label, href]) => {
+            const translated = t(label);
+            const isActive =
+              pathname === href ||
+              (href === '/staff/profile' && pathname === '/staff/settings');
+            return (
+              <Link
+                key={label}
+                aria-label={translated}
+                title={translated}
+                href={href}
+                className={isActive ? 'active' : ''}
+                onClick={() => setOpen(false)}
+              >
+                <span aria-hidden="true">{icon}</span>
+                <b>{translated}</b>
+              </Link>
+            );
+          })}
         </nav>
         {signOutError && <p role="alert">{signOutError}</p>}
         <button className="staff-exit" type="button" onClick={signOut}>
-          Sign out
+          {t('Sign out')}
         </button>
       </aside>
-      <div className="staff-workspace-content">{children}</div>
+      <div className="staff-workspace-content">
+        <div className="staff-topbar">
+          <div className="staff-topbar-crumb">
+            <span className="staff-topbar-dot" aria-hidden="true" />
+            <span>{t('Staff workspace')}</span>
+            <i aria-hidden="true">/</i>
+            <strong>{t(activeLink[1])}</strong>
+          </div>
+
+          <button
+            type="button"
+            className="staff-lang-toggle"
+            aria-label={t('Switch language')}
+            onClick={toggleLanguage}
+          >
+            <span
+              className={
+                language === 'en' ? 'staff-lang-opt is-active' : 'staff-lang-opt'
+              }
+            >
+              EN
+            </span>
+            <i aria-hidden="true">/</i>
+            <span
+              className={
+                language === 'bn' ? 'staff-lang-opt is-active' : 'staff-lang-opt'
+              }
+            >
+              বাং
+            </span>
+            <b aria-hidden="true">⌄</b>
+          </button>
+        </div>
+        {children}
+      </div>
     </div>
   );
 }
