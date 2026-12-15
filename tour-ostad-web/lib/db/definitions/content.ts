@@ -12,8 +12,50 @@ import {
   positiveInteger,
   requiredString,
 } from '../schema-fields';
+import { stages } from '../../custom-plan';
 
 export const contentCollections: CollectionDefinition[] = [
+  defineCollection(
+    COLLECTIONS.customTours,
+    {
+      name: requiredString,
+      email: requiredString,
+      mobile: requiredString,
+      whatsapp: optionalString,
+      destination: requiredString,
+      additional: optionalString,
+      type: enumString(['Adventure', 'Nature & Relaxation', 'Historical & Cultural', 'Beach & Island', 'Family Tour', 'Honeymoon', 'Group Tour', 'Other']),
+      start: { bsonType: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+      end: { bsonType: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+      flexible: { bsonType: 'bool' },
+      adults: positiveInteger,
+      children: nonNegativeInteger,
+      infants: nonNegativeInteger,
+      group: enumString(['Solo', 'Couple', 'Family', 'Friends', 'Corporate', 'Other']),
+      budget: { bsonType: ['int', 'long', 'double', 'decimal'], minimum: 0 },
+      basis: enumString(['Per person', 'Total group']),
+      stay: enumString(['Budget', 'Standard', 'Premium', 'Luxury']),
+      transport: enumString(['Bus', 'Train', 'Flight', 'Private Vehicle', 'No Preference']),
+      activities: optionalString,
+      food: optionalString,
+      requirements: optionalString,
+      notes: optionalString,
+      duration: positiveInteger,
+      status: enumString(stages),
+      adminNotes: optionalString,
+      createdAt: dateField,
+      updatedAt: dateField,
+    },
+    [
+      'name', 'email', 'mobile', 'destination', 'type', 'start', 'end', 'flexible',
+      'adults', 'children', 'infants', 'group', 'budget', 'basis', 'stay', 'transport',
+      'duration', 'status', 'createdAt', 'updatedAt',
+    ],
+    [
+      { key: { status: 1, createdAt: -1 }, name: 'ix_custom_tours_status_created' },
+      { key: { email: 1, createdAt: -1 }, name: 'ix_custom_tours_email_created' },
+    ],
+  ),
   defineCollection(
     COLLECTIONS.notifications,
     {
@@ -80,6 +122,71 @@ export const contentCollections: CollectionDefinition[] = [
     },
     ['key', 'channel', 'language', 'body', 'active', 'createdAt', 'updatedAt'],
     [{ key: { key: 1, channel: 1, language: 1 }, name: 'uq_notification_templates_variant', unique: true }],
+  ),
+  defineCollection(
+    COLLECTIONS.emailSettings,
+    {
+    key: enumString(['primary']),
+    senderEmail: requiredString,
+    encryptedAppPassword: {
+      bsonType: 'object',
+      required: ['algorithm', 'iv', 'ciphertext', 'tag', 'keyVersion'],
+      properties: {
+        algorithm: enumString(['aes-256-gcm']),
+        iv: requiredString,
+        ciphertext: requiredString,
+        tag: requiredString,
+        keyVersion: positiveInteger,
+      },
+    },
+    updatedBy: objectIdField,
+    ...auditFields,
+    },
+    ['key', 'senderEmail', 'encryptedAppPassword', 'updatedBy', 'createdAt', 'updatedAt'],
+    [{ key: { key: 1 }, name: 'uq_email_settings_key', unique: true }],
+  ),
+  defineCollection(
+    COLLECTIONS.paymentGatewaySettings,
+    {
+      key: enumString(['primary']),
+      enabled: { bsonType: 'bool' },
+      mode: enumString(['Sandbox', 'Live']),
+      storeId: requiredString,
+      encryptedStorePassword: {
+        bsonType: 'object',
+        required: ['algorithm', 'iv', 'ciphertext', 'tag', 'keyVersion'],
+        properties: {
+          algorithm: enumString(['aes-256-gcm']),
+          iv: requiredString,
+          ciphertext: requiredString,
+          tag: requiredString,
+          keyVersion: positiveInteger,
+        },
+      },
+      updatedBy: objectIdField,
+      ...auditFields,
+    },
+    ['key', 'enabled', 'mode', 'storeId', 'encryptedStorePassword', 'updatedBy', 'createdAt', 'updatedAt'],
+    [{ key: { key: 1 }, name: 'uq_payment_gateway_settings_key', unique: true }],
+  ),
+  defineCollection(
+    COLLECTIONS.workspaceKeySettings,
+    {
+      role: enumString(['admin', 'staff']),
+      keyHash: {
+        bsonType: 'object',
+        required: ['algorithm', 'salt', 'digest'],
+        properties: {
+          algorithm: enumString(['scrypt-v1']),
+          salt: requiredString,
+          digest: requiredString,
+        },
+      },
+      updatedBy: objectIdField,
+      ...auditFields,
+    },
+    ['role', 'keyHash', 'updatedBy', 'createdAt', 'updatedAt'],
+    [{ key: { role: 1 }, name: 'uq_workspace_key_settings_role', unique: true }],
   ),
   defineCollection(
     COLLECTIONS.cmsContent,

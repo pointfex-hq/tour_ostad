@@ -1,0 +1,17 @@
+services:
+  mongodb:
+    image: mongo:7
+    profiles:
+      - local-db
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - tour-ostad-mongodb:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  tour-ostad-mongodb:

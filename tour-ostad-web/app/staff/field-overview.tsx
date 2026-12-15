@@ -4,7 +4,6 @@ import { FormEvent, useState, useEffect } from 'react';
 import { guests } from './manifest/roster';
 import Link from 'next/link';
 import { tours } from '@/lib/mock-data';
-import { CheckpointManager } from '@/components/checkpoint-manager';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
 import { pushAdminNotification } from '@/lib/admin-store';
@@ -510,8 +509,6 @@ export function FieldOverview({ checklistOnly = false }) {
           </div>
         </section>
       </div>
-
-      <CheckpointManager mode="staff" />
     </section>
   );
 }

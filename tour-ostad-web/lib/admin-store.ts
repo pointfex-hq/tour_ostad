@@ -99,7 +99,7 @@ export type AdminCustomRequest = {
   stay: string;
   transport: string;
   notes: string;
-  status: 'New' | 'Contacted' | 'Quoted' | 'Confirmed' | 'Archived';
+  status: 'New' | 'Contacted' | 'Quoted' | 'Confirmed' | 'Declined' | 'Archived';
   submittedAt: string;
   adminNotes: string;
 };
@@ -177,12 +177,6 @@ export type AdminSettingsData = {
   holdDurationMinutes: number;
   currency: string;
   timezone: string;
-  sslCommerzEnabled: boolean;
-  sslCommerzMode: 'Sandbox' | 'Live';
-  sslStoreId: string;
-  sslAutoConfirmIpn: boolean;
-  sslSendReceiptEmail: boolean;
-  sslAllowEmi: boolean;
 };
 
 export type AdminProfileData = {
@@ -234,9 +228,10 @@ export const STORE_KEYS = {
 } as const;
 
 export const STORE_EVENT = 'tour-ostad-admin-store-updated';
+export const ACCOUNT_PROFILE_UPDATED_EVENT = 'tour-ostad-account-profile-updated';
 
 export const DEFAULT_CMS: WebsiteCmsContent = {
-  heroBackgroundPhoto: '/assets/sylhet-card.png',
+  heroBackgroundPhoto: '/assets/trip-1.jpg',
   heroMainPhoto: '/assets/hero-bangladesh.png',
   floatingCardOnePhoto: '/assets/sajek-card.png',
   floatingCardTwoPhoto: '/assets/saint-martin-card.png',
@@ -1022,12 +1017,6 @@ export const DEFAULT_SETTINGS: AdminSettingsData = {
   holdDurationMinutes: 15,
   currency: 'BDT',
   timezone: 'Asia/Dhaka',
-  sslCommerzEnabled: true,
-  sslCommerzMode: 'Live',
-  sslStoreId: 'tourostadlive01',
-  sslAutoConfirmIpn: true,
-  sslSendReceiptEmail: true,
-  sslAllowEmi: false,
 };
 
 export const DEFAULT_ADMIN_PROFILE: AdminProfileData = {

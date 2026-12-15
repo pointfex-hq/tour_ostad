@@ -8,7 +8,6 @@ import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
 import {
   DEFAULT_ADMIN_NOTIFICATIONS,
-  DEFAULT_ADMIN_PROFILE,
   DEFAULT_ADMIN_TOURS,
   DEFAULT_BOOKINGS,
   DEFAULT_CUSTOM_REQUESTS,
@@ -22,11 +21,12 @@ import {
   type AdminCustomRequest,
   type AdminNotificationItem,
   type AdminParticipantRecord,
-  type AdminProfileData,
   type AdminStaffMember,
   type AdminTourPackage,
   type TourHistoryRecord,
 } from '@/lib/admin-store';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
+import { LiveAdminDashboard } from '@/components/live-admin-dashboard';
 
 const SERIES_BY_RANGE: Record<
   string,
@@ -54,11 +54,13 @@ const SERIES_BY_RANGE: Record<
 };
 
 export default function AdminPage() {
+  return USE_MOCK_API ? <DemoAdminPage /> : <LiveAdminDashboard />;
+}
+
+function DemoAdminPage() {
   const { t, formatNumber, localizeDigits } = useLanguage();
   const [range, setRange] = useState('Last 6 months');
-  const [profile, setProfile] = useState<AdminProfileData>(
-    DEFAULT_ADMIN_PROFILE,
-  );
+  const profileName = 'Admin';
   const [tours, setTours] = useState<AdminTourPackage[]>(DEFAULT_ADMIN_TOURS);
   const [bookings, setBookings] =
     useState<AdminBookingRecord[]>(DEFAULT_BOOKINGS);
@@ -75,7 +77,6 @@ export default function AdminPage() {
 
   useEffect(() => {
     const sync = () => {
-      setProfile(readStore(STORE_KEYS.profile, DEFAULT_ADMIN_PROFILE));
       setTours(readStore(STORE_KEYS.tours, DEFAULT_ADMIN_TOURS));
       setBookings(readStore(STORE_KEYS.bookings, DEFAULT_BOOKINGS));
       setParticipants(readStore(STORE_KEYS.participants, DEFAULT_PARTICIPANTS));
@@ -188,6 +189,14 @@ export default function AdminPage() {
       desc: 'Create packages, upload multi-photo galleries, and build day-by-day itineraries.',
     },
     {
+      href: '/admin/checkpoints',
+      icon: '◇',
+      tone: 'teal',
+      badge: t('Live field updates'),
+      title: 'Checkpoint monitoring',
+      desc: 'Review progress for each departure separately and follow staff updates.',
+    },
+    {
       href: '/admin/participants',
       icon: '♧',
       tone: 'sky',
@@ -240,10 +249,10 @@ export default function AdminPage() {
   return (
     <AdminShell
       eyebrow="Company Executive Command Center"
-      title={`${t('Welcome back,')} ${profile.fullName}`}
+      title={`${t('Welcome back,')} ${profileName}`}
       subtitle="Live graphical overview of Tour Ostad revenue, departures, SSLCommerz bookings, staff readiness, and website operations."
       heroAction={
-        <Link href="/admin/tours" className="admin-hero-cta">
+        <Link href="/admin/tours?create=1" className="admin-hero-cta">
           {t('+ Add tour package')}
         </Link>
       }

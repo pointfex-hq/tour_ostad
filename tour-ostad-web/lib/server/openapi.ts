@@ -43,6 +43,8 @@ export function buildOpenApiSpec(): Record<string, unknown> {
       '/admin/departures/{departureId}/checkpoints': {
         parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
         get: { operationId: 'adminCheckpoints', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+        post: { operationId: 'createAdminCheckpoint', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+        patch: { operationId: 'updateAdminCheckpoint', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
       },
 
       '/auth/register': { post: { tags: ['auth'], operationId: 'register', responses: { '200': { description: 'Account request completed.' } } } },
@@ -51,14 +53,55 @@ export function buildOpenApiSpec(): Record<string, unknown> {
       '/auth/refresh': { post: { tags: ['auth'], operationId: 'refresh', responses: { '200': { description: 'Account request completed.' } } } },
       '/auth/verify-email': { post: { tags: ['auth'], operationId: 'verifyEmail', responses: { '200': { description: 'Account request completed.' } } } },
       '/auth/forgot-password': { post: { tags: ['auth'], operationId: 'forgotPassword', responses: { '200': { description: 'Account request completed.' } } } },
+      '/auth/verify-password-reset-otp': { post: { tags: ['auth'], operationId: 'verifyPasswordResetOtp', responses: { '200': { description: 'Verification code accepted.' }, '401': { description: 'Verification code is invalid or expired.' } } } },
       '/auth/reset-password': { post: { tags: ['auth'], operationId: 'resetPassword', responses: { '200': { description: 'Account request completed.' } } } },
       '/auth/resend-verification': { post: { tags: ['auth'], operationId: 'resendVerification', responses: { '200': { description: 'Account request completed.' } } } },
       '/auth/staff-setup': { post: { tags: ['auth'], operationId: 'setupStaff', responses: { '200': { description: 'Account request completed.' } } } },
       '/me': {
-        get: { operationId: 'getProfile', tags: ['profile'], responses: { '200': { description: 'Own authenticated profile.' } } },
-        patch: { operationId: 'updateProfile', tags: ['profile'], responses: { '200': { description: 'Own authenticated profile.' } } },
+        get: { operationId: 'getProfile', tags: ['profile'], responses: { '200': { description: 'Own database-backed account profile.' } } },
+        patch: { operationId: 'updateProfile', tags: ['profile'], responses: { '200': { description: 'Own profile updated in MongoDB.' } } },
       },
       '/me/change-password': { post: { tags: ['profile'], operationId: 'changePassword', responses: { '200': { description: 'Password changed; sessions revoked.' } } } },
+      '/payments/init': {
+        post: {
+          tags: ['payments'],
+          operationId: 'initiateSslCommerzPayment',
+          summary: 'Create a server-priced SSLCommerz hosted checkout for a submitted pending booking.',
+          parameters: [{
+            name: 'Idempotency-Key',
+            in: 'header',
+            required: true,
+            schema: { type: 'string', minLength: 8, maxLength: 200 },
+          }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['bookingId', 'paymentType'],
+                  properties: {
+                    bookingId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+                    paymentType: { type: 'string', enum: ['Full'] },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Hosted checkout URL and server-generated transaction reference.' },
+            '409': { description: 'Booking is not payable or gateway is disabled.' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/payments/sslcommerz/callback': {
+        get: { tags: ['payments'], operationId: 'sslCommerzReturn', responses: { '303': { description: 'Redirects to the booking checkout result.' } } },
+        post: { tags: ['payments'], operationId: 'sslCommerzBrowserCallback', responses: { '303': { description: 'Validates the transaction with SSLCommerz before redirecting.' } } },
+      },
+      '/payments/sslcommerz/ipn': {
+        post: { tags: ['payments'], operationId: 'sslCommerzIpn', responses: { '200': { description: 'Server-validated SSLCommerz payment result.' } } },
+      },
       '/staff/my-departures': { get: { tags: ['operations'], operationId: 'listMyDepartures', responses: { '200': { description: 'Departures assigned to the authenticated staff member.' } } } },
       '/departures/{departureId}/attendance': {
         parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
@@ -104,13 +147,192 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/admin/bookings': {
+        get: {
+          operationId: 'listAdminBookings',
+          tags: ['admin', 'bookings'],
+          summary: 'List the latest booking records with current payment and departure details.',
+          responses: {
+            '200': { description: 'Admin-only booking list.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+          },
+        },
+      },
+      '/admin/participants': {
+        get: {
+          operationId: 'listAdminParticipants',
+          tags: ['admin', 'participants'],
+          summary: 'List participant records linked to their booking, package, departure, and payment.',
+          responses: {
+            '200': { description: 'Admin-only participant records; sensitive references are not exposed.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+          },
+        },
+        patch: {
+          operationId: 'updateParticipantArrivalStatus',
+          tags: ['admin', 'participants'],
+          summary: 'Update arrival status for a participant on a confirmed booking.',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['participantId', 'arrivalStatus'],
+                  properties: {
+                    participantId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+                    arrivalStatus: { type: 'string', enum: ['Pending', 'Present', 'Absent'] },
+                  },
+                  additionalProperties: false,
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Arrival status updated and audited.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '409': { description: 'Only participants on confirmed bookings can be checked in.' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/custom-tours': {
+        post: {
+          operationId: 'submitCustomTourRequest',
+          tags: ['custom-tours'],
+          summary: 'Submit a validated custom-tour request.',
+          responses: {
+            '200': { description: 'Custom-tour request stored in MongoDB.' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/custom-tours': {
+        get: {
+          operationId: 'listAdminCustomTourRequests',
+          tags: ['admin', 'custom-tours'],
+          summary: 'List recent custom-tour requests for administrators.',
+          responses: {
+            '200': { description: 'Custom-tour requests with internal notes.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+          },
+        },
+        patch: {
+          operationId: 'updateAdminCustomTourRequest',
+          tags: ['admin', 'custom-tours'],
+          summary: 'Change a custom-tour request stage or save internal notes.',
+          responses: {
+            '200': { description: 'Request update saved and audited.' },
+            '409': { description: 'Request status changed concurrently.' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/settings/workspace-keys': {
+        get: {
+          operationId: 'getWorkspaceKeySettings',
+          tags: ['admin', 'settings'],
+          summary: 'Read whether admin and staff workspace keys are configured; never returns key values.',
+          responses: {
+            '200': { description: 'Workspace key configuration status.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { description: 'Administrator access is required.' },
+          },
+          '/admin/settings/sslcommerz': {
+            get: {
+              operationId: 'getSslCommerzSettings',
+              tags: ['admin', 'settings'],
+              summary: 'Read SSLCommerz connection settings without returning the Store Password.',
+              responses: {
+                '200': { description: 'Admin-only payment gateway settings and credential status.' },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+              },
+            },
+            put: {
+              operationId: 'updateSslCommerzSettings',
+              tags: ['admin', 'settings'],
+              summary: 'Save SSLCommerz merchant credentials with the Store Password encrypted at rest.',
+              requestBody: {
+                required: true,
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['enabled', 'mode', 'storeId'],
+                      properties: {
+                        enabled: { type: 'boolean' },
+                        mode: { type: 'string', enum: ['Sandbox', 'Live'] },
+                        storeId: { type: 'string', minLength: 1, maxLength: 100 },
+                        storePassword: { type: 'string', maxLength: 256 },
+                      },
+                    },
+                  },
+                },
+              },
+              responses: {
+                '200': { description: 'Settings saved. The Store Password is never returned.' },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+                '422': { $ref: '#/components/responses/ValidationError' },
+              },
+            },
+          },
+        },
+        put: {
+          operationId: 'updateWorkspaceKeys',
+          tags: ['admin', 'settings'],
+          summary: 'Create or rotate workspace keys; values are stored as salted Scrypt hashes.',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  minProperties: 1,
+                  properties: {
+                    adminKey: { type: 'string', minLength: 24, maxLength: 256 },
+                    staffKey: { type: 'string', minLength: 24, maxLength: 256 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Workspace key configuration updated; raw values are not returned.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { description: 'Administrator access is required.' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
       '/admin/staff': {
         get: { operationId: 'listStaff', tags: ['admin'], responses: { '200': { description: 'Admin staff roster.' } } },
-        post: { operationId: 'inviteStaff', tags: ['admin'], responses: { '200': { description: 'Staff invitation created.' } } },
+        post: {
+          operationId: 'inviteStaff',
+          tags: ['admin'],
+          description: 'Set restoreExistingAccess=true to restore a previously removed staff profile or explicitly reactivate a disabled account. Blocked accounts must be unblocked separately.',
+          responses: { '200': { description: 'A new staff invitation is created, an existing active account is linked, or staff access is restored.' } },
+        },
       },
       '/admin/staff/{staffId}': {
         parameters: [{ in: 'path', name: 'staffId', required: true, schema: { type: 'string' } }],
         patch: { operationId: 'updateStaff', tags: ['admin'], responses: { '200': { description: 'Staff status or invitation updated.' } } },
+        delete: {
+          operationId: 'deleteStaff',
+          tags: ['admin'],
+          summary: 'Remove a staff member from the active directory while preserving history and revoking access.',
+          responses: {
+            '200': { description: 'Staff hidden, account disabled, and sessions revoked.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+          },
+        },
       },
       '/admin/staff/{staffId}/ledger': {
         parameters: [{ in: 'path', name: 'staffId', required: true, schema: { type: 'string' } }],
@@ -444,6 +666,37 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             '404': { $ref: '#/components/responses/NotFound' },
             '409': { $ref: '#/components/responses/Conflict' },
             '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+        '/admin/bookings/{bookingId}/cancel': {
+          post: {
+            tags: ['admin', 'booking'],
+            summary: 'Cancel a pending or confirmed booking',
+            operationId: 'cancelBooking',
+            parameters: [
+              { name: 'bookingId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+              { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 200 } },
+            ],
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    required: ['reason'],
+                    properties: { reason: { type: 'string', minLength: 5, maxLength: 500 } },
+                  },
+                },
+              },
+            },
+            responses: {
+              '200': { description: 'Booking cancelled idempotently and status history appended.' },
+              '401': { $ref: '#/components/responses/Unauthorized' },
+              '403': { $ref: '#/components/responses/Forbidden' },
+              '404': { $ref: '#/components/responses/NotFound' },
+              '409': { $ref: '#/components/responses/Conflict' },
+              '422': { $ref: '#/components/responses/ValidationError' },
+            },
           },
         },
       },

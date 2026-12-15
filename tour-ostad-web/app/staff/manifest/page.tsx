@@ -7,13 +7,14 @@ import Link from 'next/link';
 import { travellerManifest, type TravellerRecord } from './roster';
 import { useLanguage } from '@/components/language-provider';
 import { pushAdminNotification } from '@/lib/admin-store';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
 
 const STORAGE_KEY = 'staff-manifest-checked-dep-sajek-18';
 
 type FilterTab = 'all' | 'checked' | 'awaiting';
 
 export default function StaffManifestPage() {
-  return process.env.NEXT_PUBLIC_USE_MOCK_API === 'false' ? (
+  return !USE_MOCK_API ? (
     <FieldWork mode="manifest" />
   ) : (
     <DemoPage />

@@ -3,6 +3,7 @@ import { bookingSubmitSchema } from '@/lib/bookings/booking-submit-validation';
 import { requireIdempotencyKey } from '@/lib/bookings/seat-hold-validation';
 import { getDatabase } from '@/lib/db/get-database';
 import { queueBookingSubmittedNotifications } from '@/lib/notifications/notification-triggers';
+import { scheduleQueuedEmailDelivery } from '@/lib/notifications/email-delivery-scheduler';
 import { recordAudit } from '@/lib/server/audit';
 import { ApiError, correlationId, fail, ok } from '@/lib/server/api-envelope';
 import { applyCors, handlePreflight } from '@/lib/server/cors';
@@ -25,6 +26,7 @@ export async function POST(request: Request, context: Context) {
     const submitted = await submitBooking(db, bookingId, key, input);
     await recordAudit({ actorType: 'guest', action: 'booking.submitted', targetType: 'booking', targetId: submitted.bookingId, outcome: 'success', correlationId: correlation });
     await queueBookingSubmittedNotifications(db, submitted.bookingId);
+    scheduleQueuedEmailDelivery(db);
     const response = ok(submitted, { correlationId: correlation });
     response.headers.set('Cache-Control', 'private, no-store'); applyCors(request, response); return response;
   } catch (error) { const response = fail(error, correlation); applyCors(request, response); return response; }

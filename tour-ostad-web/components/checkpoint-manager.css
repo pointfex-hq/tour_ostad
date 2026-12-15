@@ -148,7 +148,7 @@
   transition: width 0.25s ease;
 }
 
-/* Checkpoint items with cleanly aligned status pill + action button */
+/* Checkpoint items with cleanly aligned details and status controls */
 .checkpoint-list {
   display: grid;
   gap: 12px;
@@ -256,6 +256,11 @@
   justify-content: flex-end;
   gap: 10px;
   flex-shrink: 0;
+}
+
+.checkpoint-actions .checkpoint-status-select {
+  width: 140px;
+  min-width: 130px;
 }
 
 .checkpoint-status-pill {
@@ -614,6 +619,10 @@
     width: 100%;
     padding-top: 8px;
     border-top: 1px dashed #e6f0ee;
+  }
+
+  .checkpoint-actions .checkpoint-status-select {
+    flex: 1 1 150px;
   }
 
   .checkpoint-edit-grid {

@@ -1,20 +1,61 @@
 import { Booking, Tour, User } from './types';
 import { demoBooking, demoUser, tours } from './mock-data';
+import { USE_MOCK_API } from './runtime-mode';
 
 export type ApiError = { error: { code: string; message: string; fields?: Record<string, string>; correlationId?: string } };
-export type ApiOptions = RequestInit & { idempotencyKey?: string };
-
-const useMock = process.env.NEXT_PUBLIC_USE_MOCK_API !== 'false';
+export type ApiOptions = RequestInit & {
+  idempotencyKey?: string;
+  forceLive?: boolean;
+};
 
 export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promise<T> {
-  if (useMock) return mockRequest<T>(path, options);
-  const headers = new Headers(options.headers);
+  const { forceLive = false, idempotencyKey, ...requestOptions } = options;
+  if (USE_MOCK_API && !forceLive) return mockRequest<T>(path, options);
+  const headers = new Headers(requestOptions.headers);
   headers.set('Content-Type', 'application/json');
-  if (options.idempotencyKey) headers.set('Idempotency-Key', options.idempotencyKey);
-  const response = await fetch(`/api/v1${path}`, { ...options, headers, credentials: 'include' });
-  const body = await response.json();
-  if (!response.ok) throw body as ApiError;
-  return (body.data ?? body) as T;
+  if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey);
+  const response = await fetch(`/api/v1${path}`, { ...requestOptions, headers, credentials: 'include' });
+  const responseText = await response.text();
+  if (!responseText) {
+    throw {
+      error: {
+        code: 'EMPTY_RESPONSE',
+        message: `The server returned an empty response (HTTP ${response.status}).`,
+      },
+    } satisfies ApiError;
+  }
+
+  let body: unknown;
+  try {
+    body = JSON.parse(responseText);
+  } catch {
+    throw {
+      error: {
+        code: 'INVALID_RESPONSE',
+        message: `The server returned an invalid response (HTTP ${response.status}).`,
+      },
+    } satisfies ApiError;
+  }
+
+  if (!response.ok) {
+    if (body && typeof body === 'object' && 'error' in body) throw body as ApiError;
+    throw {
+      error: {
+        code: 'HTTP_ERROR',
+        message: `The server request failed (HTTP ${response.status}).`,
+      },
+    } satisfies ApiError;
+  }
+
+  if (!body || typeof body !== 'object') {
+    throw {
+      error: {
+        code: 'INVALID_RESPONSE',
+        message: `The server returned an unexpected response (HTTP ${response.status}).`,
+      },
+    } satisfies ApiError;
+  }
+  return (('data' in body ? body.data : body) as T);
 }
 
 async function mockRequest<T>(path: string, options: ApiOptions): Promise<T> {
@@ -25,7 +66,6 @@ async function mockRequest<T>(path: string, options: ApiOptions): Promise<T> {
   if (path === '/me') return demoUser as T;
   if (path === '/bookings') return [demoBooking] as T;
   if (path === '/bookings/holds' && options.method === 'POST') return { ...demoBooking, holdExpiresAt: new Date(Date.now() + 900000).toISOString() } as T;
-  if (path.includes('/payments/init')) return { paymentId: 'pay-demo', tranId: 'TO-2618-DEMO', amount: demoBooking.total.amount, gatewayUrl: '#payment-demo' } as T;
   return {} as T;
 }
 
@@ -36,5 +76,5 @@ export const api = {
   me: () => apiFetch<User>('/me'),
   bookings: () => apiFetch<Booking[]>('/bookings'),
   createHold: (payload: unknown) => apiFetch<Booking>('/bookings/holds', { method: 'POST', body: JSON.stringify(payload), idempotencyKey: crypto.randomUUID() }),
-  initPayment: (bookingId: string, paymentType: 'Full' | 'Advance' | 'Balance') => apiFetch<{ paymentId: string; tranId: string; amount: number; gatewayUrl: string }>('/payments/init', { method: 'POST', body: JSON.stringify({ bookingId, paymentType }), idempotencyKey: crypto.randomUUID() })
+  initPayment: (bookingId: string, paymentType: 'Full') => apiFetch<{ paymentId: string; tranId: string; amount: number; gatewayUrl: string }>('/payments/init', { method: 'POST', body: JSON.stringify({ bookingId, paymentType }), idempotencyKey: crypto.randomUUID(), forceLive: true })
 };

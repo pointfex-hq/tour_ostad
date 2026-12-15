@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { AdminShell } from '@/components/admin-shell';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
+import { apiFetch } from '@/lib/api-client';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
 import {
   DEFAULT_CUSTOM_REQUESTS,
   readStore,
@@ -12,47 +14,118 @@ import {
   type AdminCustomRequest,
 } from '@/lib/admin-store';
 
-const STAGES: AdminCustomRequest['status'][] = [
+type CustomTourStatus = 'New' | 'Reviewing' | 'Contacted' | 'Closed';
+type CustomTourRequest = Omit<AdminCustomRequest, 'status'> & { status: CustomTourStatus };
+type CustomTourDocument = Omit<CustomTourRequest, 'submittedAt'> & {
+  submittedAt: string | null;
+  additional?: string;
+};
+
+const STAGES: CustomTourStatus[] = [
   'New',
+  'Reviewing',
   'Contacted',
-  'Quoted',
-  'Confirmed',
-  'Archived',
+  'Closed',
 ];
 
-function badgeClass(status: AdminCustomRequest['status']) {
+function badgeClass(status: CustomTourStatus) {
   if (status === 'New') return 'is-new';
+  if (status === 'Reviewing') return 'is-amber';
   if (status === 'Contacted') return 'is-sky';
-  if (status === 'Quoted') return 'is-amber';
-  if (status === 'Confirmed') return 'is-confirmed';
-  return '';
+  return 'is-confirmed';
+}
+
+function mapCustomTour(document: CustomTourDocument): CustomTourRequest {
+  if (!STAGES.includes(document.status)) {
+    throw new Error(`Unsupported custom-tour status: ${String(document.status)}`);
+  }
+  return {
+    ...document,
+    status: document.status,
+    submittedAt: document.submittedAt
+      ? new Date(document.submittedAt).toLocaleString()
+      : '—',
+    adminNotes: document.adminNotes ?? '',
+    notes: document.notes ?? document.additional ?? '',
+  };
+}
+
+function mapDemoRequest(request: AdminCustomRequest): CustomTourRequest {
+  return {
+    ...request,
+    status: request.status === 'New'
+      ? 'New'
+      : request.status === 'Contacted'
+        ? 'Contacted'
+        : request.status === 'Quoted'
+          ? 'Reviewing'
+          : 'Closed',
+  };
 }
 
 export default function AdminCustomRequestsPage() {
   const { t, formatNumber, localizeDigits } = useLanguage();
-  const [requests, setRequests] = useState<AdminCustomRequest[]>(
-    DEFAULT_CUSTOM_REQUESTS,
-  );
+  const [requests, setRequests] = useState<CustomTourRequest[]>(() => DEFAULT_CUSTOM_REQUESTS.map(mapDemoRequest));
   const [query, setQuery] = useState('');
-  const [stageFilter, setStageFilter] = useState<'All' | AdminCustomRequest['status']>('All');
+  const [stageFilter, setStageFilter] = useState<'All' | CustomTourStatus>('All');
   const [activeId, setActiveId] = useState<string | null>(null);
   const [toast, setToast] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(!USE_MOCK_API);
+  const [notesDraft, setNotesDraft] = useState('');
 
   useEffect(() => {
-    setRequests(readStore(STORE_KEYS.customRequests, DEFAULT_CUSTOM_REQUESTS));
+    if (USE_MOCK_API) {
+      const demoRequests = readStore(STORE_KEYS.customRequests, DEFAULT_CUSTOM_REQUESTS);
+      setRequests(demoRequests.map(mapDemoRequest));
+      return;
+    }
+    let active = true;
+    void apiFetch<CustomTourDocument[]>('/admin/custom-tours', { forceLive: true })
+      .then((documents) => {
+        if (active) setRequests(documents.map(mapCustomTour));
+      })
+      .catch((cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : 'Could not load custom tour requests.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  function updateRequest(id: string, patch: Partial<AdminCustomRequest>) {
-    const next = requests.map((item) =>
-      item.id === id ? { ...item, ...patch } : item,
-    );
-    setRequests(next);
-    writeStore(STORE_KEYS.customRequests, next);
-    const updated = next.find((r) => r.id === id);
-    if (updated && patch.status) {
-      setToast(`Updated ${updated.name}'s request to "${patch.status}".`);
-    } else if (updated) {
-      setToast(`Saved internal notes for ${updated.name}.`);
+  async function updateRequest(id: string, patch: Partial<CustomTourRequest>) {
+    const current = requests.find((item) => item.id === id);
+    if (!current) return;
+    setError('');
+    try {
+      if (!USE_MOCK_API && patch.status !== undefined) {
+        await apiFetch('/admin/custom-tours', {
+          method: 'PATCH',
+          body: JSON.stringify({ id, status: patch.status, previous: current.status }),
+          forceLive: true,
+        });
+      }
+      if (!USE_MOCK_API && patch.adminNotes !== undefined) {
+        await apiFetch('/admin/custom-tours', {
+          method: 'PATCH',
+          body: JSON.stringify({ id, adminNotes: patch.adminNotes }),
+          forceLive: true,
+        });
+      }
+      const next = requests.map((item) => item.id === id ? { ...item, ...patch } : item);
+      setRequests(next);
+      if (USE_MOCK_API) writeStore(STORE_KEYS.customRequests, next);
+      const updated = next.find((request) => request.id === id);
+      if (updated && patch.status) {
+        setToast(`Updated ${updated.name}'s request to "${patch.status}".`);
+      } else if (updated && patch.adminNotes !== undefined) {
+        setToast(`Saved internal notes for ${updated.name}.`);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save this custom request.');
     }
   }
 
@@ -74,6 +147,7 @@ export default function AdminCustomRequestsPage() {
 
   useEffect(() => {
     if (!activeRequest) return;
+    setNotesDraft(activeRequest.adminNotes);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
@@ -90,11 +164,11 @@ export default function AdminCustomRequestsPage() {
     <AdminShell
       eyebrow="Tailor-Made Trip Inquiries"
       title="Custom tour requests"
-      subtitle="All customer-submitted custom itinerary requests listed serially — zero access key required. Track stages, review group specs, and record quote notes."
+      subtitle="Review custom itinerary requests, track quote stages, and mark requests as confirmed or declined."
       heroAction={
         <div className="admin-hero-stat">
           <strong>{localizeDigits(requests.length)}</strong>
-          <span>{t('Total serial requests')}</span>
+          <span>{t('Latest 50 requests')}</span>
         </div>
       }
     >
@@ -111,27 +185,27 @@ export default function AdminCustomRequestsPage() {
         </div>
         <div className="admin-kpi-card">
           <div className="admin-kpi-top">
-            <span>{t('Quoted')}</span>
+            <span>{t('Reviewing')}</span>
             <span className="admin-kpi-icon tone-amber">৳</span>
           </div>
           <strong>
             {localizeDigits(
-              requests.filter((r) => r.status === 'Quoted').length,
+              requests.filter((r) => r.status === 'Reviewing').length,
             )}
           </strong>
-          <small>{t('Awaiting customer approval')}</small>
+          <small>{t('Being reviewed by the team')}</small>
         </div>
         <div className="admin-kpi-card">
           <div className="admin-kpi-top">
-            <span>{t('Confirmed')}</span>
+            <span>{t('Closed')}</span>
             <span className="admin-kpi-icon tone-mint">✓</span>
           </div>
           <strong>
             {localizeDigits(
-              requests.filter((r) => r.status === 'Confirmed').length,
+              requests.filter((r) => r.status === 'Closed').length,
             )}
           </strong>
-          <small>{t('Converted to private trips')}</small>
+          <small>{t('Requests completed or declined')}</small>
         </div>
         <div className="admin-kpi-card">
           <div className="admin-kpi-top">
@@ -184,6 +258,8 @@ export default function AdminCustomRequestsPage() {
           </div>
         </div>
 
+        {loading && <p role="status">{t('Loading custom tour requests…')}</p>}
+        {error && <p className="admin-toast is-error" role="alert">{error}</p>}
         {toast && (
           <p className="admin-toast" role="status">
             ✓ {toast}
@@ -193,7 +269,7 @@ export default function AdminCustomRequestsPage() {
         <div style={{ display: 'grid', gap: 12 }}>
           {visible.length === 0 ? (
             <p style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>
-              {t('No notifications in this view.')}
+              {t('No custom requests in this view.')}
             </p>
           ) : (
             visible.map((req, idx) => {
@@ -278,16 +354,17 @@ export default function AdminCustomRequestsPage() {
                           value={req.status}
                           options={STAGES}
                           onChange={(nextStatus) =>
-                            updateRequest(req.id, {
-                              status: nextStatus as AdminCustomRequest['status'],
-                            })
+                            void updateRequest(req.id, { status: nextStatus as CustomTourStatus })
                           }
                         />
                       </div>
                       <button
                         type="button"
                         className="text-link"
-                        onClick={() => setActiveId(req.id)}
+                        onClick={() => {
+                          setNotesDraft(req.adminNotes);
+                          setActiveId(req.id);
+                        }}
                       >
                         {t('Open brief')}
                       </button>
@@ -452,13 +529,14 @@ export default function AdminCustomRequestsPage() {
                   <span>Internal follow-up note</span>
                   <textarea
                     rows={3}
-                    value={activeRequest.adminNotes}
+                    value={notesDraft}
                     placeholder="Record quoted price, assigned guide, or call summary..."
-                    onChange={(e) =>
-                      updateRequest(activeRequest.id, {
-                        adminNotes: e.target.value,
-                      })
-                    }
+                    onChange={(e) => setNotesDraft(e.target.value)}
+                    onBlur={() => {
+                      if (notesDraft !== activeRequest.adminNotes) {
+                        void updateRequest(activeRequest.id, { adminNotes: notesDraft });
+                      }
+                    }}
                   />
                 </label>
               </div>

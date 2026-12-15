@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AdminShell, AdminTable } from '@/components/admin-shell';
 import { useLanguage } from '@/components/language-provider';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
+import { LiveAdminBookings } from '@/components/live-admin-bookings';
 import {
   DEFAULT_BOOKINGS,
   pushAdminNotification,
@@ -23,6 +25,10 @@ function statusBadgeClass(status: AdminBookingStatus) {
 }
 
 export default function AdminBookingsPage() {
+  return USE_MOCK_API ? <DemoAdminBookingsPage /> : <LiveAdminBookings />;
+}
+
+function DemoAdminBookingsPage() {
   const { t, formatNumber, localizeDigits } = useLanguage();
   const [bookings, setBookings] =
     useState<AdminBookingRecord[]>(DEFAULT_BOOKINGS);

@@ -12,8 +12,8 @@ export type TravellerRecord = {
   meetingPoint: string;
   groupSummary: string;
   roomAssignment: string;
-  bookingStatus: 'Confirmed' | 'Pending';
-  paymentStatus: 'Verified via SSLCommerz' | 'Pending';
+  bookingStatus: 'Confirmed' | 'Pending' | 'Cancelled';
+  paymentStatus: 'Verified via SSLCommerz' | 'Pending' | 'Refunded';
   email: string;
   mobile: string;
   nidMasked: string;

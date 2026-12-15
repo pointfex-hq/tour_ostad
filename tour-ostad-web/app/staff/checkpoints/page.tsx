@@ -19,7 +19,7 @@ export default function StaffCheckpointsPage() {
         <h1>{t('Move the day forward.')}</h1>
         <p>
           {t(
-            'Update each checkpoint so guests, coordinators, and admins share the same trip status.',
+            'Add or update checkpoints so guests, coordinators, and admins share the same trip status.',
           )}
         </p>
       </div>

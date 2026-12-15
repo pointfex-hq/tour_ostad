@@ -10,12 +10,19 @@ export const adminBn: Record<string, string> = {
   'Account': 'অ্যাকাউন্ট',
   'Bookings': 'বুকিংসমূহ',
   'Tours & departures': 'ট্যুর ও যাত্রা',
+  'Checkpoint monitoring': 'চেকপয়েন্ট পর্যবেক্ষণ',
+  'Tour departure': 'ট্যুর যাত্রা',
   'Participants': 'অংশগ্রহণকারী',
   'Custom requests': 'কাস্টম অনুরোধ',
   'Content & CMS': 'কনটেন্ট ও সিএমএস',
   'Staff & guides': 'স্টাফ ও গাইড',
   'Reports': 'প্রতিবেদন',
   'Settings': 'সেটিংস',
+  'Monitor each departure separately and review field updates from assigned staff.':
+    'প্রতিটি যাত্রা আলাদাভাবে পর্যবেক্ষণ করুন এবং নিযুক্ত স্টাফের আপডেট দেখুন।',
+  'Live field updates': 'ফিল্ডের সরাসরি আপডেট',
+  'Review progress for each departure separately and follow staff updates.':
+    'প্রতিটি যাত্রার অগ্রগতি আলাদাভাবে দেখুন এবং স্টাফের আপডেট অনুসরণ করুন।',
 
   // Admin Overview (/admin)
   'Company Executive Command Center': 'কোম্পানি এক্সিকিউটিভ কমান্ড সেন্টার',
@@ -199,6 +206,9 @@ export const adminBn: Record<string, string> = {
   'Dietary or medical reminders': 'খাবার বা চিকিৎসা সংক্রান্ত নোট',
   'Cleared for boarding': 'বোর্ডিংয়ের জন্য প্রস্তুত',
   'All tours': 'সব ট্যুর',
+  'Filter by tour': 'ট্যুর অনুযায়ী ফিল্টার',
+  'Matching participants': 'মিলে যাওয়া অংশগ্রহণকারী',
+  'Clear filters': 'ফিল্টার মুছুন',
   'Participant': 'অংশগ্রহণকারী',
   'Booking & Tour': 'বুকিং ও ট্যুর',
   'Type': 'ধরন',
@@ -216,6 +226,7 @@ export const adminBn: Record<string, string> = {
   'New requests': 'নতুন অনুরোধ',
   'Ready for initial contact': 'প্রাথমিক যোগাযোগের জন্য প্রস্তুত',
   'Quoted': 'কোটেশন পাঠানো',
+  'Declined': 'প্রত্যাখ্যাত',
   'Awaiting customer approval': 'গ্রাহকের অনুমোদনের অপেক্ষায়',
   'Converted to private trips': 'ব্যক্তিগত ট্যুরে নিশ্চিত',
   'New': 'নতুন',
@@ -336,6 +347,8 @@ export const adminBn: Record<string, string> = {
     'SSLCommerz পেমেন্টের পর ইমেইলে ডিজিটাল রসিদ পাঠান',
   'Enable SSLCommerz card EMI option': 'SSLCommerz কার্ড EMI সুবিধা চালু করুন',
   '02 · Company & booking policy': '০২ · কোম্পানি ও বুকিং নীতি',
+  'Email credentials are saved and used by the secure backend. A server-backed admin session, MongoDB, and EMAIL_CREDENTIAL_ENCRYPTION_KEY are required; demo-only login cannot send real email.':
+    'ইমেইল তথ্য নিরাপদ ব্যাকএন্ডে সংরক্ষিত হয়। ইমেইল পাঠাতে সার্ভার অ্যাডমিন সেশন, MongoDB এবং EMAIL_CREDENTIAL_ENCRYPTION_KEY প্রয়োজন; ডেমো লগইন দিয়ে আসল ইমেইল পাঠানো যায় না।',
   'Operational defaults': 'পরিচালনাগত ডিফল্ট',
   'Company name': 'কোম্পানির নাম',
   'Support email': 'সাপোর্ট ইমেইল',
@@ -343,6 +356,26 @@ export const adminBn: Record<string, string> = {
   'Seat hold duration (minutes)': 'আসন ধরে রাখার সময় (মিনিট)',
   'Default currency': 'ডিফল্ট মুদ্রা',
   'Timezone': 'সময় অঞ্চল',
+  '04 · Workspace access keys': '০৪ · ওয়ার্কস্পেস অ্যাক্সেস কী',
+  'Admin and staff workspace keys': 'অ্যাডমিন ও স্টাফ ওয়ার্কস্পেস কী',
+  'Create or rotate the access keys used by legacy workspace API routes.':
+    'পুরোনো ওয়ার্কস্পেস API রুটের অ্যাক্সেস কী তৈরি বা পরিবর্তন করুন।',
+  'A server-backed Admin session and MongoDB are required to manage workspace keys.':
+    'ওয়ার্কস্পেস কী পরিচালনার জন্য সার্ভার-ভিত্তিক অ্যাডমিন সেশন ও MongoDB প্রয়োজন।',
+  'Keys are write-only and stored as salted Scrypt hashes. Save a secure copy before submitting; the raw key cannot be retrieved. A database key overrides its matching environment key.':
+    'কী শুধু লেখা যায় এবং salted Scrypt hash হিসেবে সংরক্ষিত হয়। জমা দেওয়ার আগে নিরাপদে কপি রাখুন; আসল কী পরে দেখা যাবে না। ডেটাবেসের কী একই ধরনের environment key-কে প্রতিস্থাপন করবে।',
+  'Admin workspace key': 'অ্যাডমিন ওয়ার্কস্পেস কী',
+  'Staff workspace key': 'স্টাফ ওয়ার্কস্পেস কী',
+  'Enter a new key to add or rotate': 'নতুন কী যোগ বা পরিবর্তন করতে লিখুন',
+  'Configured in database': 'ডেটাবেসে সেট করা',
+  'Using legacy environment key': 'পুরোনো environment key ব্যবহার হচ্ছে',
+  'Not configured': 'সেট করা নেই',
+  'Unavailable': 'পাওয়া যাচ্ছে না',
+  'Loading workspace key settings…': 'ওয়ার্কস্পেস কী সেটিংস লোড হচ্ছে…',
+  'Save workspace keys': 'ওয়ার্কস্পেস কী সংরক্ষণ করুন',
+  'Workspace keys saved. The raw keys cannot be viewed again.':
+    'ওয়ার্কস্পেস কী সংরক্ষিত হয়েছে। আসল কী পরে দেখা যাবে না।',
+  'Saving…': 'সংরক্ষণ হচ্ছে…',
 
   // Admin Profile (/admin/profile)
   'Administrator Account & Security': 'অ্যাডমিন অ্যাকাউন্ট ও নিরাপত্তা',

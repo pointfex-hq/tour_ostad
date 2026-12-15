@@ -22,7 +22,7 @@ export const catalogQuerySchema = z
     maxPrice: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
     durationMin: z.coerce.number().int().min(1).max(90).optional(),
     durationMax: z.coerce.number().int().min(1).max(90).optional(),
-    duration: z.enum(['Any duration', '1-2 days', '3-4 days']).optional(),
+    duration: z.enum(['Any duration', '1-2 days', '3-4 days', 'Custom duration']).optional(),
     departureFrom: isoDate.optional(),
     departureTo: isoDate.optional(),
     difficulty: z.enum(['easy', 'moderate', 'challenging']).optional(),

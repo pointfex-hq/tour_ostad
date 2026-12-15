@@ -495,29 +495,6 @@ export default function UserSettingsPage() {
           </div>
         )}
 
-        <label className="admin-switch-row">
-          <div>
-            <strong>
-              {t('Require two-factor verification on new devices')}
-            </strong>
-            <small>
-              {t(
-                'Adds an extra email OTP check whenever someone signs into your account.',
-              )}
-            </small>
-          </div>
-          <input
-            type="checkbox"
-            className="admin-switch"
-            checked={profile.twoFactorEnabled}
-            onChange={(e) => {
-              const next = { ...profile, twoFactorEnabled: e.target.checked };
-              setProfile(next);
-              writeStore(USER_STORE_KEYS.profile, next);
-            }}
-          />
-        </label>
-
         <div>
           <button type="submit" className="primary-button">
             {t('Update password')}

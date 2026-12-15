@@ -8,8 +8,13 @@
   border-radius: 20px;
   box-shadow: var(--shadow);
   display: grid;
-  grid-template-columns: 1.3fr 1fr 0.92fr 1.24fr auto;
-  gap: 10px;
+  grid-template-columns:
+    minmax(0, 1.3fr)
+    minmax(0, 1fr)
+    minmax(0, 0.92fr)
+    minmax(0, 1.24fr)
+    auto;
+  gap: 16px;
   align-items: stretch;
   position: relative;
   z-index: 4;
@@ -19,8 +24,57 @@
   min-width: 0;
 }
 
+.catalog-search-bar > .dropdown-field {
+  min-width: 0;
+}
+
 .catalog-search-bar .search-submit {
   min-width: 106px;
+}
+
+.catalog-search-duration .dropdown-menu.has-custom-content {
+  left: auto;
+  right: 0;
+  width: min(340px, calc(100vw - 40px));
+  min-width: min(280px, calc(100vw - 40px));
+  max-height: min(320px, 45dvh);
+  overflow-y: auto;
+}
+
+.catalog-search-duration .dropdown-menu.has-custom-content::before {
+  display: none;
+}
+
+.catalog-search-duration .dropdown-custom-content {
+  margin-top: 6px;
+  padding: 12px 4px 4px;
+  border-top: 1px solid #e3eeec;
+}
+
+.catalog-search-duration .duration-range-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.catalog-search-duration .duration-range-fields label {
+  display: grid;
+  gap: 5px;
+  color: #314858;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: auto;
+}
+
+.catalog-search-duration .duration-range-fields input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #d5e5e1;
+  border-radius: 12px;
+  background: #f0f7f5;
+  color: var(--ink);
+  pointer-events: auto;
 }
 
 .catalog-results-meta {
@@ -73,6 +127,7 @@
 @media (max-width: 960px) {
   .catalog-search-bar.search-box {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
 
   .catalog-search-bar .search-submit {
@@ -96,5 +151,12 @@
   .catalog-search-bar .combobox-row,
   .catalog-search-bar .dropdown-trigger {
     min-height: 30px;
+  }
+
+  .catalog-search-duration .dropdown-menu.has-custom-content {
+    left: 0;
+    right: auto;
+    width: min(340px, calc(100vw - 32px));
+    min-width: min(280px, calc(100vw - 32px));
   }
 }

@@ -19,7 +19,7 @@ SMS and WhatsApp entries remain catalog metadata only. They are not enabled beca
 1. A future MO-24 event handler calls `queueEmailNotification` after its business write succeeds.
 2. The service resolves an active MongoDB template, falling back to the matching built-in template during bootstrap.
 3. The rendered message is inserted with `Queued` status. The unique event/recipient/channel index makes repeated enqueue calls idempotent.
-4. A deployment scheduler or queue runner calls `processQueuedEmails` outside the booking/payment request.
+4. Request handlers schedule a bounded after-response delivery pass for prompt notifications. The `notifications:deliver` worker is the durable recovery path and processes the queue outside booking/payment requests; admins can also request a bounded immediate batch from settings.
 5. The worker atomically changes one item to `Sending`, invokes the injected `EmailSender`, and records `Sent` or `Failed`.
 
 Provider failure does not roll back or throw into the original booking/payment flow because delivery runs asynchronously. MO-25 will add bounded retry policy, retry controls, and the admin failure list.
@@ -39,4 +39,8 @@ interface EmailSender {
 }
 ```
 
-Provider API keys and the verified sender identity must remain server-only environment configuration. MO-23 cannot be marked live-delivery complete until the provider, sender identity, deployment worker, and staging delivery are approved and verified.
+The Gmail adapter reads the sender address and app password from the admin-managed `emailSettings` MongoDB document. The app password is encrypted with AES-256-GCM; only the 32-byte `EMAIL_CREDENTIAL_ENCRYPTION_KEY` remains in server-side runtime configuration. The secret and ciphertext are never returned to the browser or written to logs.
+
+Run `npm run notifications:deliver` from a scheduled worker (recommended every minute) so queued invitations, account links, booking notifications, and payment notifications are delivered reliably, including when an after-response pass is interrupted. A settings-page action can process up to 100 queued messages on demand. The worker leaves messages queued until a sender and valid encryption key are configured.
+
+Live delivery still requires a Gmail sender with 2-step verification and an app password, the runtime encryption key, a successful test email, and a scheduled worker in each deployment environment. See `../DEPLOY.md` for setup and key-rotation requirements.

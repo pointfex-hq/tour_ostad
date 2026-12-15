@@ -17,8 +17,9 @@ export const POST = withApi(async (request, correlation) => {
   if (!user || !await passwordMatches(input.currentPassword, user.passwordHash)) throw new ApiError('FORBIDDEN', 'Incorrect current password.');
   const passwordHash = await hashPassword(input.newPassword);
   await db.client.withSession(session => session.withTransaction(async () => {
+    const changedAt = new Date();
     const result = await db.collection(C.users).updateOne({ _id, status: 'Active', passwordHash: user.passwordHash },
-      { $set: { passwordHash, updatedAt: new Date() } }, { session });
+      { $set: { passwordHash, passwordChangedAt: changedAt, updatedAt: changedAt } }, { session });
     if (!result.modifiedCount) throw new ApiError('CONFLICT', 'Account has changed.');
     await db.collection(C.authTokens).updateMany({ userId: _id, type: { $in: ['Refresh', 'PasswordReset'] } },
       { $set: { revokedAt: new Date() } }, { session });

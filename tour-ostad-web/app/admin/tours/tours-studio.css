@@ -10,6 +10,27 @@
   gap: 22px;
 }
 
+.admin-modal.is-wide.tour-studio-modal {
+  max-width: min(1120px, calc(100vw - 36px));
+  max-height: min(94dvh, 1080px);
+}
+
+.tour-studio-modal .tour-studio-modal-form {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #fff;
+  padding: clamp(16px, 2.2vw, 28px);
+}
+
+.tour-studio-modal .live-tour-modal-form {
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
 .tour-studio-section {
   display: grid;
   gap: 14px;
@@ -213,5 +234,11 @@
 @media (max-width: 720px) {
   .itinerary-slot-editor {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .tour-studio-modal .tour-studio-modal-form {
+    padding: 16px;
   }
 }

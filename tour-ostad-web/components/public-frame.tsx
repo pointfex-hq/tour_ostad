@@ -17,6 +17,7 @@ export function PublicFrame({ children }: { children: React.ReactNode }) {
   return (
     <>
       <SiteHeader />
+      {path !== '/' && <div className="site-header-spacer" aria-hidden="true" />}
       <main>{children}</main>
       <SiteFooter />
     </>

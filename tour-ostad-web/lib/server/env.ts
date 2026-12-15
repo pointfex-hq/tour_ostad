@@ -12,6 +12,8 @@ export type AppEnv = {
   guestLookupTokenSecret: string | null;
   accessTokenSecret: string | null;
   contactKey: string | null;
+  emailCredentialEncryptionKey: string | null;
+  paymentCredentialEncryptionKey: string | null;
   logLevel: 'debug' | 'info' | 'warn' | 'error';
 };
 
@@ -38,6 +40,14 @@ export function getEnv(): AppEnv {
     guestLookupTokenSecret: optional('GUEST_LOOKUP_TOKEN_SECRET', process.env.GUEST_LOOKUP_TOKEN_SECRET),
     accessTokenSecret: optional('ACCESS_TOKEN_SECRET', process.env.ACCESS_TOKEN_SECRET),
     contactKey: optional('CONTACT_ENCRYPTION_KEY', process.env.CONTACT_ENCRYPTION_KEY),
+    emailCredentialEncryptionKey: optional(
+      'EMAIL_CREDENTIAL_ENCRYPTION_KEY',
+      process.env.EMAIL_CREDENTIAL_ENCRYPTION_KEY,
+    ),
+    paymentCredentialEncryptionKey: optional(
+      'PAYMENT_CREDENTIAL_ENCRYPTION_KEY',
+      process.env.PAYMENT_CREDENTIAL_ENCRYPTION_KEY,
+    ),
     logLevel: ['debug', 'info', 'warn', 'error'].includes(level)
       ? (level as AppEnv['logLevel'])
       : 'info',

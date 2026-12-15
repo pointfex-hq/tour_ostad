@@ -306,6 +306,25 @@ export function TripGuide({ tour }: { tour: Tour }) {
                     <div className="timeline-body">
                       <p className="day-narrative">{t(day.body)}</p>
 
+                      {!!day.slots?.length && (
+                        <div className="public-day-schedule">
+                          <h4>{t('Day & night schedule')}</h4>
+                          <div className="rhythm-list">
+                            {day.slots.map((slot, slotIndex) => (
+                              <div
+                                className="rhythm-row"
+                                key={`${slot.time}-${slotIndex}`}
+                              >
+                                <span className="rhythm-time">
+                                  {localizeDigits(slot.time)} · {t(slot.window)}
+                                </span>
+                                <p>{t(slot.activity)}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                       <div className="day-highlights-grid">
                         {hasTransport && (
                           <div className="day-chip chip-sky">
@@ -455,14 +474,32 @@ export function TripGuide({ tour }: { tour: Tour }) {
               <p className="day-modal-lead">{t(activeDay.body)}</p>
 
               <div className="day-modal-rhythm">
-                <h4>{t('How the day flows')}</h4>
+                <h4>
+                  {t(
+                    activeDay.slots?.length
+                      ? 'Day & night schedule'
+                      : 'How the day flows',
+                  )}
+                </h4>
                 <div className="rhythm-list">
-                  {activeSpotlight.moments.map((moment) => (
-                    <div key={moment.time} className="rhythm-row">
-                      <span className="rhythm-time">{t(moment.time)}</span>
-                      <p>{t(moment.detail)}</p>
-                    </div>
-                  ))}
+                  {activeDay.slots?.length
+                    ? activeDay.slots.map((slot, slotIndex) => (
+                        <div
+                          key={`${slot.time}-${slotIndex}`}
+                          className="rhythm-row"
+                        >
+                          <span className="rhythm-time">
+                            {localizeDigits(slot.time)} · {t(slot.window)}
+                          </span>
+                          <p>{t(slot.activity)}</p>
+                        </div>
+                      ))
+                    : activeSpotlight.moments.map((moment) => (
+                        <div key={moment.time} className="rhythm-row">
+                          <span className="rhythm-time">{t(moment.time)}</span>
+                          <p>{t(moment.detail)}</p>
+                        </div>
+                      ))}
                 </div>
               </div>
 
