@@ -4,7 +4,16 @@ const assert = require('node:assert/strict');
 const base = process.env.BASE_URL || 'http://127.0.0.1:3000';
 const routes = [
   '/',
+  '/custom-tour',
   '/about',
+  '/tours/saint-martin-blue',
+  '/tours/sylhet-tea-trails',
+  '/staff/checklist',
+  '/staff/itinerary',
+  '/staff/notifications',
+  '/staff/profile',
+  '/admin/custom-tours',
+  '/admin/departures/demo',
   '/catalog',
   '/contact',
   '/auth/login',
@@ -38,7 +47,7 @@ const routes = [
     console.log('Chrome', browser.version());
     const page = await browser.newPage();
     await page.route(/^https:\/\//, (route) => route.abort());
-    for (const width of [360, 768, 1440]) {
+    for (const width of [320, 360, 390, 768, 900, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const path of routes) {
         const response = await page.goto(base + path);
@@ -51,8 +60,31 @@ const routes = [
           process.exitCode = 1;
         }
       }
+      if ([320, 390, 768].includes(width)) {
+        await page.goto(base + '/');
+        await page.locator('.language').click();
+        await page.locator('html[lang=bn]').waitFor();
+        for (const path of routes.filter(
+          (path) => !/^\/(admin|staff)/.test(path),
+        )) {
+          await page.goto(base + path);
+          await page.locator('html[lang=bn]').waitFor({ timeout: 5000 });
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - innerWidth,
+          );
+          if (overflow > 1) {
+            console.error('Bangla', path, width, overflow);
+            process.exitCode = 1;
+          }
+        }
+        await page.goto(base + '/');
+        await page.locator('html[lang=bn]').waitFor();
+        await page.locator('.language').click();
+        await page.locator('html[lang=en]').waitFor();
+        console.log('Bangla overflow checks passed', width);
+      }
       await page.goto(base + '/');
-      assert.equal(await page.locator('.banner-images i').count(), 3);
+      assert.equal(await page.locator('.hero-backdrop img').count(), 1);
       await page.locator('.search-submit').click();
       await page.waitForURL('**/catalog?**');
       await page.goto(base + '/auth/register');
@@ -68,9 +100,14 @@ const routes = [
       await page.getByRole('heading', { name: /স্থানীয়দের চোখে/ }).waitFor();
       await page.locator('.language').click();
       await page.getByRole('heading', { name: /Local knowledge/ }).waitFor();
-      await page.screenshot({
-        path: require('node:path').join(__dirname, 'about-' + width + '.png'),
-      });
+      if (process.env.QA_SCREENSHOTS) {
+        await page.screenshot({
+          path: require('node:path').join(
+            process.env.QA_SCREENSHOTS,
+            'about-' + width + '.jpg',
+          ),
+        });
+      }
       await page.goto(base + '/contact');
       await page.getByRole('link', { name: /plan custom tour/i }).click();
       await page.waitForURL('**/custom-tour');

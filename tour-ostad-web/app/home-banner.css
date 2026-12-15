@@ -1,12 +1,105 @@
-.hero.rotating-hero {position:relative;isolation:isolate;width:100%;max-width:none;margin:0;overflow:hidden;padding:clamp(3rem,8vw,8rem) max(5vw,calc((100% - 1160px)/2));background:#def3eb}
-.banner-images,.banner-images i {position:absolute;inset:0;z-index:-2}
-.banner-images i {background-size:cover;background-position:center;animation:banner-cycle 18s linear infinite;opacity:0}
-.banner-images i:first-child {opacity:1;animation-delay:-1s}
-.banner-images i:nth-child(2) {animation-delay:5s}
-.banner-images i:nth-child(3) {animation-delay:11s}
-.banner-images::after {content:'';position:absolute;inset:0;background:linear-gradient(90deg,#edfaf1e8,#edfaf1b8 38%,transparent 76%)}
-@keyframes banner-cycle {0%,33%{opacity:1} 40%,93%{opacity:0} 100%{opacity:1}}
-.rotating-hero + .search-box {position:relative;margin-block:0;transform:translateY(-50%);z-index:3}
-@media(max-width:760px){.rotating-hero + .search-box{transform:none;margin-top:-1rem}.banner-images::after{background:#edfaf1dd}}
-@media(prefers-reduced-motion:reduce){.banner-images i{animation:none}}
-@media(max-width:760px){.banner-images i:not(:first-child){animation:none;opacity:0}}
+.hero.hero-banner {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  overflow: hidden;
+  padding: clamp(3rem, 8vw, 8rem) max(5vw, calc((100% - 1160px) / 2));
+  background: #def3eb;
+}
+
+.hero-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  user-select: none;
+  animation: none;
+  transition: none;
+}
+
+.hero-backdrop-image {
+  object-fit: cover;
+  object-position: center 45%;
+  animation: none;
+  transition: none;
+}
+
+.hero-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, #edfaf1ee 0%, #edfaf1cc 42%, #edfaf159 78%, #edfaf133 100%);
+}
+
+.hero-banner + .search-box {
+  position: relative;
+  margin-block: 0;
+  transform: translateY(-50%);
+  z-index: 3;
+}
+
+@media (max-width: 950px) {
+  .hero.hero-banner {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 32px 5vw 40px;
+    gap: 16px;
+  }
+
+  .hero-banner .hero-art {
+    max-width: 540px;
+    margin: 0 auto;
+  }
+
+  .hero-banner + .search-box {
+    transform: none;
+    margin: -18px auto clamp(36px, 7vw, 60px);
+    width: calc(100% - 32px);
+  }
+
+  .hero-backdrop::after {
+    background: linear-gradient(180deg, #edfaf1eb 0%, #edfaf1dc 60%, #edfaf1cc 100%);
+  }
+}
+
+@media (max-width: 640px) {
+  .hero.hero-banner {
+    padding-top: 26px;
+  }
+
+  .hero.hero-banner h1 {
+    font-size: clamp(40px, 12.5vw, 56px);
+    line-height: 1.04;
+  }
+
+  .hero.hero-banner .hero-art {
+    min-height: clamp(245px, 72vw, 310px);
+  }
+
+  .hero.hero-banner .hero-actions {
+    gap: 10px;
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .hero.hero-banner .hero-actions a {
+    flex: 1 1 135px;
+    min-height: 46px;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .hero-banner + .search-box .dropdown-trigger {
+    min-height: 30px;
+  }
+
+  .hero-banner + .search-box .search-field {
+    padding: 8px 12px;
+  }
+
+  .hero-banner + .search-box .search-submit {
+    min-height: 48px;
+  }
+}

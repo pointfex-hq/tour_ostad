@@ -41,7 +41,7 @@ select{appearance:none;-webkit-appearance:none;background-color:#fff;background-
 .heart{display:grid;place-items:center;border:1px solid rgba(255,255,255,.72);box-shadow:0 5px 16px rgba(23,34,40,.12);transition:transform .2s,background .2s,color .2s}.heart span{display:block;line-height:1;color:var(--red)}.heart:hover{background:#fff;transform:scale(1.08)}
 .tour-image .tour-chip{box-shadow:0 4px 12px rgba(0,0,0,.12)}
 @media(max-width:950px){.site-header nav a{padding-left:11px;padding-right:11px}.language{display:none}.saved-button{padding:8px 10px}.saved-button small{display:none}}
-@media(max-width:640px){.site-header{height:70px;position:sticky}.site-header nav,.header-actions .language,.header-actions .saved-button,.header-actions .sign-in-button{display:none}.mobile-nav{position:absolute;display:grid;top:70px;left:12px;right:12px;padding:10px;background:rgba(255,255,255,.98);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 36px rgba(31,64,69,.14);z-index:30}.mobile-nav a{padding:12px 14px;border-radius:11px;font-weight:700;color:var(--muted)}.mobile-nav a.active,.mobile-nav a:hover{background:#eef9f7;color:var(--teal-dark)}.hero>div:first-child{animation-duration:8s}.hero h1{animation-duration:6s}.travel-title{animation-duration:7s}}
+@media(max-width:950px){.site-header{height:70px;position:sticky}.site-header nav,.header-actions .language,.header-actions .saved-button,.header-actions .sign-in-button{display:none}.site-header .mobile-nav{position:absolute;display:grid;top:100%;max-height:calc(100dvh - 82px);overflow-y:auto;overscroll-behavior:contain;left:12px;right:12px;padding:10px;background:rgba(255,255,255,.98);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 36px rgba(31,64,69,.14);z-index:30}.site-header .mobile-nav a{min-height:44px;padding:12px 14px;border-radius:11px;font-weight:700;color:var(--muted)}.mobile-nav a.active,.mobile-nav a:hover{background:#eef9f7;color:var(--teal-dark)}.hero>div:first-child{animation-duration:8s}.hero h1{animation-duration:6s}.travel-title{animation-duration:7s}}
 .dropdown-menu{max-height:260px;overflow:auto}
 .account-card button.full{display:flex;align-items:center;justify-content:center;width:100%;max-width:100%;min-height:48px;line-height:1.3;text-align:center;white-space:normal;overflow-wrap:anywhere}.account-card .form-field.full{display:grid;grid-column:1/-1;min-width:0}
 .account-card .form-grid{align-items:start}.account-card .form-field input,.account-card .form-field select,.account-card .form-field textarea{width:100%;min-width:0}
@@ -50,9 +50,9 @@ select{appearance:none;-webkit-appearance:none;background-color:#fff;background-
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 
 /* Mobile QA fixes: keep every section inside the viewport and prevent menu/card collisions. */
-html,body{overflow-x:hidden}
+html,body{overflow-x:clip}
 .dropdown-control .dropdown-trigger .selected-value,.dropdown-control .dropdown-trigger .placeholder-value{font-size:14px!important;color:var(--ink);line-height:1.35}.dropdown-control .dropdown-trigger .placeholder-value{color:var(--muted)}.dropdown-control .dropdown-trigger .dropdown-chevron{font-size:17px!important;color:var(--teal-dark)}.dropdown-menu .dropdown-option span{font-size:13px!important;color:inherit}
-@media(max-width:780px){.site-header nav:not(.mobile-nav){display:none}.site-header .mobile-nav{display:grid}.menu-button{display:block}.header-actions .language,.header-actions .saved-button,.header-actions .sign-in-button{display:none}.site-header{padding-left:18px;padding-right:18px}.mobile-nav{top:70px}}
+@media(max-width:950px){.site-header nav:not(.mobile-nav){display:none}.site-header .mobile-nav{display:grid}.menu-button{display:block;min-height:44px;min-width:44px}.header-actions .language,.header-actions .saved-button,.header-actions .sign-in-button{display:none}.site-header{padding-left:18px;padding-right:18px}.mobile-nav{top:70px}}
 @media(max-width:640px){.hero{width:100%;padding:36px 16px 26px;gap:12px}.hero h1{font-size:clamp(45px,15vw,60px);line-height:.96;margin-top:15px}.hero-copy{max-width:100%;font-size:15px}.hero-actions{gap:9px;margin-top:22px}.hero-actions a{font-size:13px;padding:10px 14px}.hero-art{width:100%;min-height:315px;margin-top:8px}.hero-main-photo{inset:44px 5% 18px 7%;border-radius:38% 38% 18px 18px}.travel-title{top:1px;font-size:clamp(28px,11vw,44px)}.floating-card.one{width:92px;height:116px;left:-1px;top:48px;padding:9px;border-width:5px;font-size:13px}.floating-card.two{width:108px;height:112px;right:-1px;bottom:8px;padding:9px;border-width:5px;font-size:13px}.stamp{right:5%;top:5px;width:64px;height:64px;font-size:9px}.search-box{width:calc(100% - 24px);margin:0 12px 52px;padding:10px;border-radius:17px;gap:8px}.search-field{min-width:0;padding:10px 12px}.dropdown-menu{top:calc(100% + 9px);max-height:220px}.search-submit{width:100%;min-height:44px}.section-heading h2{font-size:34px}.tour-body h3{font-size:22px}.story-band{width:100%;overflow:hidden}.story-sticker{right:-14px}.detail-layout,.dash-grid{gap:16px}.detail-card,.booking-card,.account-card,.panel{padding:17px;border-radius:18px}.footer{padding-left:18px;padding-right:18px}.footer-grid{grid-template-columns:1fr;gap:22px}.footer-bottom{margin-top:25px}.mobile-nav{left:10px;right:10px}}
 
 /* Shared custom dropdown sizing and Bengali type parity. */
@@ -67,7 +67,7 @@ html[lang='bn'] .hero-copy,html[lang='bn'] .page-heading p,html[lang='bn'] .tour
 html[lang='bn'] .hero-copy,html[lang='bn'] .page-heading p,html[lang='bn'] .tour-body p{color:#536266}
 /* Keep the landing page still between intentional transitions. */
 .site-header{backdrop-filter:none}
-.brand img,.hero h1,.hero-copy,.hero-art,.hero-main-photo,.floating-card,.story-sticker{animation:none!important}
+.brand img,.hero>div:first-child,.hero-backdrop,.hero-backdrop-image,.hero h1,.hero-copy,.hero-actions,.hero-note,.travel-title,.hero-art,.hero-main-photo,.floating-card,.story-sticker{animation:none!important}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 html[lang='bn'] .dropdown-option:hover,html[lang='bn'] .dropdown-option.selected{color:var(--teal-dark)}
 
@@ -94,3 +94,33 @@ html[lang='bn'] .dropdown-option:hover,html[lang='bn'] .dropdown-option.selected
 /* Checkpoint cards use a predictable status column and a separated form action. */
 .checkpoint-item{min-height:94px;background:linear-gradient(135deg,#fff 0%,#fbfefd 100%);box-shadow:0 6px 16px rgba(31,64,69,.05);border-left:4px solid #cbdedd}.checkpoint-item.done{border-left-color:var(--teal)}.checkpoint-item.in_progress{border-left-color:var(--yellow)}.checkpoint-item.upcoming{border-left-color:#b9caca}.checkpoint-content>.status,.checkpoint-heading>.status{min-width:104px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;text-align:center;text-transform:capitalize;white-space:nowrap}.checkpoint-item>.primary-button,.checkpoint-item>.soft-button{min-width:106px;min-height:42px;white-space:nowrap}.checkpoint-add-form .form-grid{row-gap:18px;margin-bottom:0}.checkpoint-add-form>button{display:inline-flex;margin-top:20px;min-height:46px;align-items:center;justify-content:center}.checkpoint-api-note{padding:13px 15px;border-radius:12px;background:#f5faf9;border:1px solid #e2efec}
 @media(max-width:640px){.checkpoint-item{min-height:0}.checkpoint-content>.status{min-width:104px;margin-top:8px}.checkpoint-add-form>button{margin-top:24px}.checkpoint-add-form .form-grid{margin-bottom:0;gap:16px}}
+
+/* Touch controls and narrow screens */
+:is(.admin-workspace,.staff-workspace) input[type=file] {width:100%;min-width:0;padding:8px;border:1px dashed #9bcac1;border-radius:12px;background:#f7fcfb}
+:is(.admin-workspace,.staff-workspace) input::file-selector-button {border:none;border-radius:9px;background:#dcf5ef;color:#08675f;font-weight:700;min-height:42px;margin-right:10px;cursor:pointer}
+:is(.admin-workspace,.staff-workspace) .form-grid .form-field {margin-top:0}
+:is(.admin-workspace,.staff-workspace) button:disabled {opacity:.65;cursor:wait}
+@media (max-width:950px) {
+  .filter-bar {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+  .filter-bar > * {min-width:0;width:100%}
+  .filter-bar .filter-count {align-self:center;text-align:center}
+  .dropdown-menu {max-height:min(240px,45dvh);overscroll-behavior:contain}
+  .dropdown-menu .dropdown-option {min-height:44px;white-space:normal}
+  .form-grid > *, .detail-layout > *, .account-card, .panel {min-width:0}
+  body :is(input:not([type=checkbox],[type=radio],[type=file]),textarea,select) {font-size:16px;max-width:100%}
+  .page-shell :is(.primary-button,.red-button,.outline-button,.soft-button) {min-height:46px;white-space:normal;text-align:center;height:auto;line-height:1.35}
+}
+@media(max-width:640px) {
+ .filter-bar {grid-template-columns:minmax(0,1fr);gap:10px}
+ .filter-bar .dropdown-field,.filter-bar input {width:100%;min-width:0}
+ .filter-bar .filter-count {text-align:left}
+ .filter-bar button.primary-button {min-height:46px}
+ .page-shell .account-card > a,.page-shell .account-card > button {max-width:100%;overflow-wrap:anywhere}
+ .page-shell .account-card > :is(button,a) + :is(button,a) {margin-top:12px}
+ .price-breakdown {grid-template-columns:minmax(0,1fr) auto}
+ .price-breakdown > * {overflow-wrap:anywhere}
+ .page-shell .departure-row {flex-wrap:wrap;gap:12px}
+ .page-shell .departure-row > * {min-width:0;overflow-wrap:anywhere}
+ .page-shell .page-heading {overflow-wrap:anywhere}
+ .form-field :is(input,textarea) {min-width:0;width:100%}
+}
