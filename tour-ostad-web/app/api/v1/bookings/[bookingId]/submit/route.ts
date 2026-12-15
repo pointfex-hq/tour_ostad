@@ -2,6 +2,7 @@ import { submitBooking } from '@/lib/bookings/booking-submit-repository';
 import { bookingSubmitSchema } from '@/lib/bookings/booking-submit-validation';
 import { requireIdempotencyKey } from '@/lib/bookings/seat-hold-validation';
 import { getDatabase } from '@/lib/db/get-database';
+import { queueBookingSubmittedNotifications } from '@/lib/notifications/notification-triggers';
 import { recordAudit } from '@/lib/server/audit';
 import { ApiError, correlationId, fail, ok } from '@/lib/server/api-envelope';
 import { applyCors, handlePreflight } from '@/lib/server/cors';
@@ -20,8 +21,10 @@ export async function POST(request: Request, context: Context) {
     catch { throw new ApiError('VALIDATION_ERROR', 'A valid Idempotency-Key header is required.'); }
     const input = await parseJsonBody(request, bookingSubmitSchema);
     const { bookingId } = await context.params;
-    const submitted = await submitBooking(await getDatabase(), bookingId, key, input);
+    const db = await getDatabase();
+    const submitted = await submitBooking(db, bookingId, key, input);
     await recordAudit({ actorType: 'guest', action: 'booking.submitted', targetType: 'booking', targetId: submitted.bookingId, outcome: 'success', correlationId: correlation });
+    await queueBookingSubmittedNotifications(db, submitted.bookingId);
     const response = ok(submitted, { correlationId: correlation });
     response.headers.set('Cache-Control', 'private, no-store'); applyCors(request, response); return response;
   } catch (error) { const response = fail(error, correlation); applyCors(request, response); return response; }

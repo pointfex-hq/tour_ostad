@@ -2,6 +2,10 @@ import { Long, ObjectId, type ClientSession, type Db, type Document } from 'mong
 import { COLLECTIONS } from '../db/collection-names';
 import { ApiError } from '../server/api-envelope';
 import {
+  queueBookingDecisionNotifications,
+  queuePaymentStatusNotifications,
+} from '../notifications/notification-triggers';
+import {
   bookingTransitionTarget,
   canTransitionBooking,
   paymentCanConfirmBooking,
@@ -189,6 +193,10 @@ export async function confirmBookingFromVerifiedPayment(
       );
     });
     if (!result) throw new ApiError('SERVICE_ERROR', 'Payment confirmation hook did not complete.');
+    await queuePaymentStatusNotifications(db, paymentId, now);
+    if (result.status === 'Confirmed') {
+      await queueBookingDecisionNotifications(db, bookingId, 'Confirmed', undefined, now);
+    }
     return result;
   } finally {
     await session.endSession();

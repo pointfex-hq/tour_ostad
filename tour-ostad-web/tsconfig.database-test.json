@@ -11,6 +11,7 @@
   },
   "include": [
     "scripts/database.ts",
+    "scripts/queue-notification-reminders.ts",
     "lib/db/**/*.ts",
     "lib/catalog/**/*.ts",
     "lib/bookings/**/*.ts",
@@ -38,6 +39,7 @@
     "tests/coupon-api.test.ts",
     "tests/notification-service.test.ts",
     "tests/notification-log-retry.test.ts",
+    "tests/notification-triggers.test.ts",
     "tests/cms-api.test.ts",
     "tests/customer-management.test.ts"
   ]

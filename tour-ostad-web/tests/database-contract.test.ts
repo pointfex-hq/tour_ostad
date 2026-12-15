@@ -37,6 +37,10 @@ test('protects identity, booking, payment, and catalog uniqueness', () => {
     channel: 'Email',
     recipientAddress: { $type: 'string' },
   });
+  assert.deepEqual(index(COLLECTIONS.notifications, 'uq_notifications_event_user_in_app').partialFilterExpression, {
+    channel: 'InApp',
+    recipientUserId: { $type: 'objectId' },
+  });
   assert.deepEqual(index(COLLECTIONS.notifications, 'ix_notifications_admin_status_created').key, {
     status: 1,
     createdAt: -1,
