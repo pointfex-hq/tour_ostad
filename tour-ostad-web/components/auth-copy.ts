@@ -24,7 +24,13 @@ const translations: Record<string,string> = {
   "Demo mode. Live authentication is available when the server is connected.": "এটি ডেমো সংস্করণ। সার্ভার যুক্ত হলে অ্যাকাউন্ট সেবা চালু হবে।",
   "We could not process your request. Please try again.": "আপনার অনুরোধটি সম্পন্ন হয়নি। আবার চেষ্টা করুন।",
   "Please complete this field.": "এই ঘরটি পূরণ করুন।",
-  "Enter a valid email address.": "সঠিক ইমেইল ঠিকানা লিখুন।"
+  "Enter a valid email address.": "সঠিক ইমেইল ঠিকানা লিখুন।",
+  "e.g. Sifat Rahman": "যেমন: সিফাত রহমান",
+  "e.g. +8801712345678": "যেমন: +8801712345678",
+  "e.g. you@example.com": "যেমন: you@example.com",
+  "Enter your password": "আপনার পাসওয়ার্ড লিখুন",
+  "Create a strong password": "একটি শক্তিশালী পাসওয়ার্ড দিন",
+  "Re-enter your password": "পাসওয়ার্ডটি আবার লিখুন"
 };
 
 export function useAuthCopy() {
