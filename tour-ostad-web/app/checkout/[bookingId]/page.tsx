@@ -7,7 +7,16 @@ import { demoBooking } from '@/lib/mock-data';
 import type { Booking } from '@/lib/types';
 import { api } from '@/lib/api-client';
 import { useLanguage } from '@/components/language-provider';
-import { pushAdminNotification } from '@/lib/admin-store';
+
+function paymentErrorMessage(error: unknown): string {
+  if (error && typeof error === 'object' && 'error' in error) {
+    const detail = error.error;
+    if (detail && typeof detail === 'object' && 'message' in detail && typeof detail.message === 'string') {
+      return detail.message;
+    }
+  }
+  return 'Could not start SSLCommerz checkout. Please try again.';
+}
 
 function formatRange(start: string, end: string, language: 'en' | 'bn') {
   const locale = language === 'bn' ? 'bn-BD' : 'en-US';
@@ -36,9 +45,14 @@ export default function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [tranId, setTranId] = useState('');
   const [error, setError] = useState('');
+  const [paymentResult, setPaymentResult] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(15 * 60);
 
   useEffect(() => {
+    const payment = new URLSearchParams(window.location.search).get('payment');
+    if (payment === 'success' || payment === 'failed' || payment === 'cancelled' || payment === 'review') {
+      setPaymentResult(payment);
+    }
     try {
       const raw = window.sessionStorage.getItem('tour-ostad-active-checkout');
       if (raw) {
@@ -102,18 +116,9 @@ export default function CheckoutPage() {
     try {
       const result = await api.initPayment(booking.id, 'Full');
       setTranId(result.tranId);
-      pushAdminNotification({
-        category: 'Payments',
-        severity: 'success',
-        icon: '৳',
-        title: `SSLCommerz payment initiated — #${booking.reference}`,
-        body: `Customer started SSLCommerz checkout for ${booking.tour.title} (${totalTravellers} travellers, ৳ ${computedTotal.toLocaleString()}). TXN: ${result.tranId}.`,
-        actor: 'SSLCommerz Checkout',
-        actionLabel: 'Review payment →',
-        actionHref: '/admin/bookings',
-      });
-    } catch {
-      setError('Could not start SSLCommerz checkout. Please try again.');
+      window.location.assign(result.gatewayUrl);
+    } catch (paymentError) {
+      setError(paymentErrorMessage(paymentError));
     } finally {
       setBusy(false);
     }
@@ -290,6 +295,17 @@ export default function CheckoutPage() {
               {language === 'bn'
                 ? `পেমেন্ট প্রচেষ্টা ${tranId} তৈরি হয়েছে। SSLCommerz Hosted Checkout-এ যাওয়া হচ্ছে।`
                 : `Payment attempt ${tranId} created. Redirecting to SSLCommerz Hosted Checkout.`}
+            </p>
+          )}
+          {paymentResult && (
+            <p className={paymentResult === 'success' ? 'status' : 'form-error'} role="status">
+              {paymentResult === 'success'
+                ? t('Payment verified. Booking confirmation will follow the tour confirmation policy.')
+                : paymentResult === 'cancelled'
+                  ? t('Payment was cancelled. You can try again when ready.')
+                  : paymentResult === 'review'
+                    ? t('Payment received and is under verification. Please do not retry; contact support if needed.')
+                    : t('Payment could not be verified. Please retry or contact support.')}
             </p>
           )}
           {error && (

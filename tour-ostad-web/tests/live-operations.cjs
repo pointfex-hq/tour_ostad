@@ -49,6 +49,15 @@ async function run() {
     const row = await db.collection('notifications').findOne({ recipientAddress: address, templateKey: type }, { sort: { _id: -1 } });
     return new URL(row.body).searchParams.get('token');
   };
+  const resetCode = async address => {
+    const row = await db.collection('notifications').findOne(
+      { recipientAddress: address, templateKey: 'PasswordReset' },
+      { sort: { _id: -1 } },
+    );
+    const match = row?.body.match(/code is (\d{6})/);
+    assert.ok(match, 'password reset notification should contain a six-digit OTP');
+    return match[1];
+  };
   try {
     await installCoreDatabaseSchema(db);
     await seedDemoData(db, { environment: 'test' });
@@ -61,6 +70,7 @@ async function run() {
     await api('/auth/verify-email', 'POST', verification);
     await api('/auth/verify-email', 'POST', verification, 401);
     const customer = (await api('/auth/login', 'POST', input)).cookie;
+    assert.equal((await api('/me', 'GET', undefined, 200, customer)).data.role, 'Customer');
     await api('/admin/activity', 'GET', undefined, 403, customer);
     await api('/admin/activity', 'GET', undefined, 401, '', { 'x-actor-role': 'admin', 'x-actor-id': 'ignored' });
     const user = await db.collection('users').findOne({ email: input.email });
@@ -68,6 +78,7 @@ async function run() {
     const admin = (await api('/auth/refresh', 'POST', {}, 200, customer)).cookie;
     await api('/auth/refresh', 'POST', {}, 401, customer);
     await api('/me', 'GET', undefined, 401, customer);
+    assert.equal((await api('/me', 'GET', undefined, 200, admin)).data.role, 'Admin');
     const profile = await api('/me', 'PATCH', { name: 'Updated' }, 200, admin);
     assert.equal(profile.data.name, 'Updated');
     const staffInput = { name: 'Test guide', email: 'guide@example.test', mobile: '01712345679', employeeCode: 'RH-test', role: 'Guide' };
@@ -77,12 +88,59 @@ async function run() {
     await api('/auth/staff-setup', 'POST', { token: first, password: input.password }, 401);
     await api('/auth/staff-setup', 'POST', { token: await link(staffInput.email, 'StaffInvite'), password: input.password });
     const guide = (await api('/auth/login', 'POST', { email: staffInput.email, password: input.password })).cookie;
+    assert.equal((await api('/me', 'GET', undefined, 200, guide)).data.role, 'Guide');
     const dep = DEMO_IDS.departures.saintMartinLimited.toHexString();
     const checkpoints = `/departures/${dep}/checkpoints`;
     await api(checkpoints, 'GET', undefined, 403, guide);
     await api(`/admin/departures/${dep}/assignments`, 'POST', { staffId: invite.data.id, assignmentRole: 'SupportGuide' }, 200, admin);
     assert.equal((await api('/staff/my-departures', 'GET', undefined, 200, guide)).data.length, 1);
     await api(`/admin/staff/${invite.data.id}`, 'PATCH', { status: 'Disabled' }, 409, admin);
+    const formerStaffInput = {
+      name: 'Former guide',
+      email: 'former-guide@example.test',
+      mobile: '01712345680',
+      employeeCode: 'RH-former-guide',
+      role: 'Guide',
+    };
+    const formerStaff = await api('/admin/staff', 'POST', formerStaffInput, 200, admin);
+    await api('/auth/staff-setup', 'POST', {
+      token: await link(formerStaffInput.email, 'StaffInvite'),
+      password: input.password,
+    });
+    await api(`/admin/staff/${formerStaff.data.id}`, 'DELETE', undefined, 200, admin);
+    assert.equal(
+      (await db.collection('users').findOne({ emailNormalized: formerStaffInput.email })).status,
+      'Disabled',
+    );
+    await db.collection('staff').deleteOne({ _id: new ObjectId(formerStaff.data.id) });
+    await api('/admin/staff', 'POST', formerStaffInput, 409, admin);
+    const restoredStaff = await api('/admin/staff', 'POST', {
+      ...formerStaffInput,
+      restoreExistingAccess: true,
+    }, 200, admin);
+    assert.equal(restoredStaff.data.status, 'Active');
+    assert.equal(restoredStaff.data.restoredAccount, true);
+    assert.equal(restoredStaff.data.restoredProfile, false);
+    assert.equal(
+      (await db.collection('users').findOne({ emailNormalized: formerStaffInput.email })).status,
+      'Active',
+    );
+    const restoredGuide = (await api('/auth/login', 'POST', {
+      email: formerStaffInput.email,
+      password: input.password,
+    })).cookie;
+    assert.equal((await api('/me', 'GET', undefined, 200, restoredGuide)).data.role, 'Guide');
+
+    await db.collection('users').updateOne(
+      { emailNormalized: formerStaffInput.email },
+      { $set: { status: 'Blocked' } },
+    );
+    await api('/admin/staff', 'POST', {
+      ...formerStaffInput,
+      employeeCode: 'RH-former-guide-blocked',
+      restoreExistingAccess: true,
+    }, 409, admin);
+
     const checkpoint = { title: 'Meet group', location: 'Dhaka', scheduledTime: '09:00' };
     await api(checkpoints, 'POST', { ...checkpoint, updatedBy: 'not-a-server-actor' }, 422, guide);
     const created = (await api(checkpoints, 'POST', checkpoint, 200, guide)).data;
@@ -92,6 +150,54 @@ async function run() {
     assert.ok(Date.parse(changed.updatedAt) >= Date.parse(created.updatedAt));
     await api('/admin' + checkpoints, 'GET', undefined, 403, guide);
     assert.equal((await api('/admin' + checkpoints, 'GET', undefined, 200, admin)).data.progress, 100);
+    const adminCheckpoint = (await api('/admin' + checkpoints, 'POST', {
+      title: 'Admin added stop',
+      location: 'Admin test location',
+      scheduledTime: '11:30',
+    }, 200, admin)).data;
+    assert.equal(adminCheckpoint.status, 'upcoming');
+    const editedAdminCheckpoint = (await api('/admin' + checkpoints, 'PATCH', {
+      id: adminCheckpoint.id,
+      title: 'Admin edited stop',
+      location: 'Updated location',
+      scheduledTime: '12:00',
+      status: 'in_progress',
+    }, 200, admin)).data;
+    assert.equal(editedAdminCheckpoint.title, 'Admin edited stop');
+    assert.equal(editedAdminCheckpoint.location, 'Updated location');
+    assert.equal(editedAdminCheckpoint.scheduledTime, '12:00');
+    assert.equal(editedAdminCheckpoint.status, 'in_progress');
+    await api('/admin' + checkpoints, 'POST', {
+      title: 'Unauthorized stop',
+      location: 'Unauthorized location',
+      scheduledTime: '13:00',
+    }, 403, guide);
+    const originalDeparture = await db.collection('departures').findOne({ _id: new ObjectId(dep) });
+    const concurrentDepartureId = new ObjectId();
+    const concurrentStart = new Date(Date.now() + 10 * 365 * 86400000);
+    await db.collection('departures').insertOne({
+      ...originalDeparture,
+      _id: concurrentDepartureId,
+      startDate: concurrentStart,
+      endDate: new Date(concurrentStart.getTime() + 86400000),
+    });
+    await db.collection('departureCheckpoints').insertOne({
+      _id: new ObjectId(),
+      departureId: concurrentDepartureId,
+      packageId: originalDeparture.packageId,
+      title: 'Independent concurrent stop',
+      location: 'Test location',
+      scheduledTime: '10:00',
+      status: 'upcoming',
+      updatedBy: new ObjectId(created.updatedBy),
+      updatedAt: new Date(),
+    });
+    const firstFeed = (await api('/admin' + checkpoints, 'GET', undefined, 200, admin)).data;
+    const concurrentFeed = (await api(`/admin/departures/${concurrentDepartureId}/checkpoints`, 'GET', undefined, 200, admin)).data;
+    assert.equal(firstFeed.progress, 100);
+    assert.equal(firstFeed.checkpoints.length, 1);
+    assert.equal(concurrentFeed.progress, 0);
+    assert.equal(concurrentFeed.checkpoints.length, 1);
     const roster = (await api(`/departures/${dep}/manifest`, 'GET', undefined, 200, guide)).data;
     const participantId = roster[0]._id;
     const contactPath = `/participants/${participantId}`;
@@ -131,12 +237,21 @@ async function run() {
     // Force ONLY audit inserts to fail on this disposable DB. Business write must roll back.
     await db.command({ collMod: 'auditEvents', validator: { action: { $ne: 'checkpoint.created' } } });
     await api(checkpoints, 'POST', checkpoint, 503, guide);
-    assert.equal(await db.collection('departureCheckpoints').countDocuments(), 1);
+    assert.equal(await db.collection('departureCheckpoints').countDocuments(), 2);
     await installCoreDatabaseSchema(db);
     await stop(); await start();
     assert.equal((await api('/admin/activity?action=checkpoint.created', 'GET', undefined, 200, admin)).data.total, 1);
-    await api('/auth/forgot-password', 'POST', { email: input.email });
-    const reset = { token: await link(input.email, 'PasswordReset'), password: 'replacement-123' };
+    const unknownEmail = 'not-registered@example.test';
+    const otpCountBefore = await db.collection('authTokens').countDocuments({ type: 'PasswordResetOtp' });
+    const unknownRequest = await api('/auth/forgot-password', 'POST', { email: unknownEmail });
+    assert.equal(await db.collection('authTokens').countDocuments({ type: 'PasswordResetOtp' }), otpCountBefore);
+    const validRequest = await api('/auth/forgot-password', 'POST', { email: input.email });
+    assert.deepEqual(unknownRequest.data, validRequest.data);
+    const resetVerification = (await api('/auth/verify-password-reset-otp', 'POST', {
+      email: input.email,
+      code: await resetCode(input.email),
+    })).data;
+    const reset = { token: resetVerification.token, password: 'replacement-123' };
     await api('/auth/reset-password', 'POST', reset);
     await api('/auth/reset-password', 'POST', reset, 401);
     await api('/me', 'GET', undefined, 401, admin);

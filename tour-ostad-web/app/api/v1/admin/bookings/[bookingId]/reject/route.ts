@@ -6,6 +6,7 @@ import { recordAudit } from '@/lib/server/audit';
 import { ApiError } from '@/lib/server/api-envelope';
 import { parseJsonBody } from '@/lib/server/validate';
 import { queueBookingDecisionNotifications } from '@/lib/notifications/notification-triggers';
+import { scheduleQueuedEmailDelivery } from '@/lib/notifications/email-delivery-scheduler';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -34,6 +35,7 @@ export async function POST(request: Request, context: Context) {
       detail: { previousStatus: booking.previousStatus, newStatus: booking.status, replayed: booking.replayed },
     });
     await queueBookingDecisionNotifications(db, booking.bookingId, 'Rejected', input.reason);
+    scheduleQueuedEmailDelivery(db);
     return booking;
   });
 }

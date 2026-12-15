@@ -4,7 +4,7 @@ import { ok, fail, ApiError, correlationId } from '@/lib/server/api-envelope';
 import { z } from 'zod';
 async function handle(request: Request) {
   try {
-    workspaceAccess(request, 'staff');
+    await workspaceAccess(request, 'staff');
     const db = await getDatabase();
     const incidents = db.collection('incidents');
     if (request.method === 'POST') {

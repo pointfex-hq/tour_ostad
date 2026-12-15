@@ -13,7 +13,7 @@ import {
 } from './booking-state-validation';
 
 type TransitionActor = { id: string; type: 'staff' | 'system' | 'payment' };
-type AdminAction = 'approve' | 'reject';
+type AdminAction = 'approve' | 'reject' | 'cancel';
 
 function objectId(value: string, resource: 'Booking' | 'Payment'): ObjectId {
   if (!ObjectId.isValid(value)) throw new ApiError('NOT_FOUND', `${resource} not found.`);

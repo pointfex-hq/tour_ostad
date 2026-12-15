@@ -3,31 +3,89 @@
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import { AdminShell } from '@/components/admin-shell';
 import { useLanguage } from '@/components/language-provider';
+import { apiFetch, type ApiError } from '@/lib/api-client';
 import {
+  ACCOUNT_PROFILE_UPDATED_EVENT,
   compressImageFile,
   DEFAULT_ADMIN_PROFILE,
   getInitials,
-  readStore,
-  STORE_KEYS,
-  writeStore,
   type AdminProfileData,
 } from '@/lib/admin-store';
+
+type AccountProfile = {
+  name: string;
+  email: string;
+  mobile: string;
+  profession?: string;
+  officeLocation?: string;
+  bio?: string;
+  avatarUrl?: string;
+  passwordChangedAt?: string | null;
+};
+
+function mapProfile(account: AccountProfile): AdminProfileData {
+  return {
+    ...DEFAULT_ADMIN_PROFILE,
+    fullName: account.name,
+    email: account.email,
+    phone: account.mobile,
+    profession: account.profession ?? '',
+    officeLocation: account.officeLocation ?? '',
+    bio: account.bio ?? '',
+    avatarUrl: account.avatarUrl ?? '',
+    twoFactorEnabled: false,
+    passwordLastChanged: account.passwordChangedAt
+      ? new Date(account.passwordChangedAt).toLocaleDateString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        })
+      : 'Not recorded',
+  };
+}
 
 export default function AdminProfilePage() {
   const { t, localizeDigits } = useLanguage();
   const [profile, setProfile] = useState<AdminProfileData>(
-    DEFAULT_ADMIN_PROFILE,
+    {
+      ...DEFAULT_ADMIN_PROFILE,
+      fullName: 'Admin',
+      email: '',
+      phone: '',
+      profession: '',
+      officeLocation: '',
+      bio: '',
+      avatarUrl: '',
+      twoFactorEnabled: false,
+      passwordLastChanged: 'Not recorded',
+    },
   );
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPasswords, setShowPasswords] = useState(false);
   const [profileToast, setProfileToast] = useState('');
+  const [profileToastIsError, setProfileToastIsError] = useState(false);
+  const [profileBusy, setProfileBusy] = useState(false);
   const [securityToast, setSecurityToast] = useState('');
   const [securityError, setSecurityError] = useState('');
+  const [securityBusy, setSecurityBusy] = useState(false);
 
   useEffect(() => {
-    setProfile(readStore(STORE_KEYS.profile, DEFAULT_ADMIN_PROFILE));
+    let active = true;
+    void apiFetch<AccountProfile>('/me', { forceLive: true })
+      .then((account) => {
+        if (active) setProfile(mapProfile(account));
+      })
+      .catch((error: ApiError) => {
+        if (active) {
+          setProfileToastIsError(true);
+          setProfileToast(error?.error?.message ?? 'Could not load your account profile.');
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   function updateField<K extends keyof AdminProfileData>(
@@ -36,31 +94,73 @@ export default function AdminProfilePage() {
   ) {
     setProfile((prev) => ({ ...prev, [key]: value }));
     setProfileToast('');
+    setProfileToastIsError(false);
+  }
+
+  async function saveAvatar(avatarUrl: string) {
+    setProfileBusy(true);
+    setProfileToast('');
+    try {
+      await apiFetch<AccountProfile>('/me', {
+        method: 'PATCH',
+        body: JSON.stringify({ avatarUrl }),
+        forceLive: true,
+      });
+      setProfile((current) => ({ ...current, avatarUrl }));
+      setProfileToastIsError(false);
+      setProfileToast(avatarUrl ? 'Profile photo saved to your account.' : 'Profile photo removed.');
+      window.dispatchEvent(new Event(ACCOUNT_PROFILE_UPDATED_EVENT));
+    } catch (error) {
+      setProfileToastIsError(true);
+      setProfileToast((error as ApiError)?.error?.message ?? 'Could not save your profile photo.');
+    } finally {
+      setProfileBusy(false);
+    }
   }
 
   async function handleAvatarUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
     try {
-      const dataUrl = await compressImageFile(file, 480, 0.85);
-      const next = { ...profile, avatarUrl: dataUrl };
-      setProfile(next);
-      writeStore(STORE_KEYS.profile, next);
-      setProfileToast('Profile photo updated.');
-    } catch {
-      setProfileToast('Could not upload image.');
+      const avatarUrl = await compressImageFile(file, 480, 0.75);
+      await saveAvatar(avatarUrl);
+    } catch (error) {
+      setProfileToastIsError(true);
+      setProfileToast((error as ApiError)?.error?.message ?? 'Could not save your profile photo.');
     } finally {
       event.target.value = '';
     }
   }
 
-  function handleSaveProfile(event: FormEvent) {
+  async function handleSaveProfile(event: FormEvent) {
     event.preventDefault();
-    writeStore(STORE_KEYS.profile, profile);
-    setProfileToast('Admin profile details saved and synced across the console.');
+    setProfileBusy(true);
+    setProfileToast('');
+    try {
+      const account = await apiFetch<AccountProfile>('/me', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: profile.fullName,
+          mobile: profile.phone.replace(/[\s()-]/g, ''),
+          profession: profile.profession,
+          officeLocation: profile.officeLocation,
+          bio: profile.bio,
+        }),
+        forceLive: true,
+      });
+      setProfile(mapProfile(account));
+      setProfileToastIsError(false);
+      setProfileToast('Admin profile details saved to your account.');
+      window.dispatchEvent(new Event(ACCOUNT_PROFILE_UPDATED_EVENT));
+    } catch (error) {
+      setProfileToastIsError(true);
+      setProfileToast((error as ApiError)?.error?.message ?? 'Could not save your profile details.');
+    } finally {
+      setProfileBusy(false);
+    }
   }
 
-  function handleUpdatePassword(event: FormEvent) {
+  async function handleUpdatePassword(event: FormEvent) {
     event.preventDefault();
     setSecurityError('');
     setSecurityToast('');
@@ -78,20 +178,30 @@ export default function AdminProfilePage() {
       return;
     }
 
-    const updated: AdminProfileData = {
-      ...profile,
-      passwordLastChanged: new Date().toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      }),
-    };
-    setProfile(updated);
-    writeStore(STORE_KEYS.profile, updated);
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setSecurityToast('Admin password updated securely.');
+    setSecurityBusy(true);
+    try {
+      await apiFetch<{ changed: true }>('/me/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+        forceLive: true,
+      });
+      setProfile((current) => ({
+        ...current,
+        passwordLastChanged: new Date().toLocaleDateString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        }),
+      }));
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setSecurityToast('Password changed on your account. Sign in again to continue.');
+    } catch (error) {
+      setSecurityError((error as ApiError)?.error?.message ?? 'Could not update your password.');
+    } finally {
+      setSecurityBusy(false);
+    }
   }
 
   const strengthScore =
@@ -185,6 +295,7 @@ export default function AdminProfilePage() {
                   type="file"
                   accept="image/*"
                   onChange={handleAvatarUpload}
+                  disabled={profileBusy}
                   style={{ display: 'none' }}
                 />
                 ↑ {t('Upload photo')}
@@ -193,11 +304,8 @@ export default function AdminProfilePage() {
                 <button
                   type="button"
                   className="admin-row-btn is-danger"
-                  onClick={() => {
-                    const next = { ...profile, avatarUrl: '' };
-                    setProfile(next);
-                    writeStore(STORE_KEYS.profile, next);
-                  }}
+                  onClick={() => void saveAvatar('')}
+                  disabled={profileBusy}
                 >
                   {t('Remove photo')}
                 </button>
@@ -231,11 +339,10 @@ export default function AdminProfilePage() {
             <span>{t('Admin email')}</span>
             <input
               type="email"
-              required
+              readOnly
               value={profile.email}
-              placeholder="admin@tourostad.com"
-              onChange={(e) => updateField('email', e.target.value)}
             />
+            <small>{t('Login email changes require account verification.')}</small>
           </label>
 
           <label className="admin-field">
@@ -269,14 +376,14 @@ export default function AdminProfilePage() {
         </div>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button type="submit" className="primary-button">
-            {t('Save profile details')}
+          <button type="submit" className="primary-button" disabled={profileBusy}>
+            {t(profileBusy ? 'Saving…' : 'Save profile details')}
           </button>
         </div>
 
         {profileToast && (
-          <p className="admin-toast" role="status">
-            ✓ {profileToast}
+          <p className={`admin-toast${profileToastIsError ? ' is-error' : ''}`} role={profileToastIsError ? 'alert' : 'status'}>
+            {profileToastIsError ? '⚠ ' : '✓ '}{profileToast}
           </p>
         )}
       </form>
@@ -360,26 +467,15 @@ export default function AdminProfilePage() {
               {t('Require two-factor verification on new devices')}
             </strong>
             <small>
-              {t(
-                'Adds an extra email OTP check whenever someone signs into your account.',
-              )}
+              {t('Two-factor sign-in is not connected yet. This option is unavailable until OTP verification is enforced during login.')}
             </small>
           </div>
-          <input
-            type="checkbox"
-            className="admin-switch"
-            checked={profile.twoFactorEnabled}
-            onChange={(e) => {
-              const next = { ...profile, twoFactorEnabled: e.target.checked };
-              setProfile(next);
-              writeStore(STORE_KEYS.profile, next);
-            }}
-          />
+          <span className="admin-badge is-amber">{t('Not available')}</span>
         </label>
 
         <div>
-          <button type="submit" className="primary-button">
-            {t('Update password')}
+          <button type="submit" className="primary-button" disabled={securityBusy}>
+            {t(securityBusy ? 'Updating…' : 'Update password')}
           </button>
         </div>
 

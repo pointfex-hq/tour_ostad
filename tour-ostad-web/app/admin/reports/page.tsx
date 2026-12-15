@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { AdminShell } from '@/components/admin-shell';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
+import { LiveAdminReports } from '@/components/live-admin-reports';
 import {
   DEFAULT_ADMIN_TOURS,
   DEFAULT_BOOKINGS,
@@ -16,6 +18,10 @@ import {
 } from '@/lib/admin-store';
 
 export default function AdminReportsPage() {
+  return USE_MOCK_API ? <DemoAdminReportsPage /> : <LiveAdminReports />;
+}
+
+function DemoAdminReportsPage() {
   const { t, formatNumber, localizeDigits } = useLanguage();
   const [period, setPeriod] = useState('This quarter');
   const [tours, setTours] = useState<AdminTourPackage[]>(DEFAULT_ADMIN_TOURS);

@@ -1,7 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { FormEvent, useRef, useState } from 'react';
-import { apiFetch, type ApiError } from '@/lib/api-client';
+import { apiFetch } from '@/lib/api-client';
+import { AuthFeedback } from '@/components/auth-feedback';
+import { PasswordInput } from '@/components/password-input';
+import { getAuthErrorFeedback, type AuthFeedbackState } from '@/lib/auth-feedback';
+import { workspacePathForRoles } from '@/lib/role-routing';
+import type { User } from '@/lib/types';
 import { useAuthCopy } from '@/components/auth-copy';
 import {
   DEFAULT_USER_PROFILE,
@@ -14,40 +19,43 @@ import styles from './form.module.css';
 
 export default function AuthPage() {
   const t = useAuthCopy();
-  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [feedback, setFeedback] = useState<AuthFeedbackState | null>(null);
   const submitting = useRef(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
     const data = Object.fromEntries(new FormData(event.currentTarget));
-    const email = String(data.email || '').trim();
 
     submitting.current = true;
     setBusy(true);
-    setMessage('');
+    setFeedback(null);
     try {
       await apiFetch('/auth/login', {
         method: 'POST',
         body: JSON.stringify(data),
+        forceLive: true,
       });
+      const user = await apiFetch<User>('/me', { forceLive: true });
+      const workspace = workspacePathForRoles([user.role]);
+      if (workspace !== '/account') {
+        window.location.assign(workspace ?? '/auth/login');
+        return;
+      }
+
       const current = readStore<UserProfile>(
         USER_STORE_KEYS.profile,
         DEFAULT_USER_PROFILE,
       );
       writeStore(USER_STORE_KEYS.profile, {
         ...current,
-        email: email || current.email,
+        email: user.email || current.email,
       });
       window.localStorage.setItem(USER_STORE_KEYS.session, 'active');
       window.location.assign('/account');
     } catch (error) {
-      setMessage(
-        (error as ApiError)?.error?.message ||
-          'We could not process your request. Please try again.',
-      );
+      setFeedback(getAuthErrorFeedback(error, 'sign-in'));
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -63,15 +71,18 @@ export default function AuthPage() {
       <form
         className={styles.card}
         onSubmit={submit}
-        onInput={(event) =>
-          (event.target as HTMLInputElement).setCustomValidity('')
-        }
+        onInput={(event) => {
+          if (event.target instanceof HTMLInputElement) event.target.setCustomValidity('');
+          setFeedback(null);
+        }}
         onInvalid={(event) => {
           const field = event.target as HTMLInputElement;
           field.setCustomValidity(
             t(
               field.validity.typeMismatch
                 ? 'Enter a valid email address.'
+                : field.validity.tooShort
+                  ? 'Password must be at least 8 characters.'
                 : 'Please complete this field.',
             ),
           );
@@ -89,26 +100,18 @@ export default function AuthPage() {
             placeholder={t('e.g. you@example.com')}
           />
         </label>
-        <label>
-          {t('Password')}
-          <input
-            required
-            name="password"
-            type={visible ? 'text' : 'password'}
-            autoComplete="current-password"
-            placeholder={t('Enter your password')}
-          />
-        </label>
-
-        <button
-          className="text-link"
-          type="button"
-          aria-pressed={visible}
-          onClick={() => setVisible(!visible)}
-        >
-          {t(visible ? 'Hide password' : 'Show password')}
-        </button>
-        {message && <p role="status">{t(message)}</p>}
+        <PasswordInput
+          label="Password"
+          translateText={t}
+          required
+          name="password"
+          autoComplete="current-password"
+          placeholder={t('Enter your password')}
+        />
+        <Link className="text-link" href="/auth/reset-password">
+          {t('Forgot password?')}
+        </Link>
+        <AuthFeedback feedback={feedback} translate={t} />
         <button disabled={busy} className="primary-button">
           {t(busy ? 'Please wait…' : 'Sign in')}
         </button>

@@ -10,6 +10,8 @@ import { recordAudit } from './audit';
 import { getEnv } from './env';
 import { enforceRateLimit } from './rate-limit';
 import { parseJsonBody } from './validate';
+import { scheduleQueuedEmailDelivery } from '../notifications/email-delivery-scheduler';
+import { createPasswordResetOtp, hashPasswordResetOtp } from './password-reset-otp';
 
 const derive = promisify(scrypt);
 const email = z.string().trim().email().max(254).toLowerCase();
@@ -53,6 +55,7 @@ export async function emailLink(context: Context, userId: ObjectId, address: str
     subject: { EmailVerification: 'Verify your email address', PasswordReset: 'Reset your password', StaffInvite: 'Set up your staff account' }[type],
     body: url.toString(), attemptCount: 0, createdAt: now, updatedAt: now, nextAttemptAt: now,
   }, { session: context.session });
+  scheduleQueuedEmailDelivery(context.db);
 }
 
 async function consume({ db, session }: Context, type: string, raw: string) {
@@ -197,11 +200,102 @@ export const logout = authRoute('logout', async (request, correlation) => {
 
 export const forgotPassword = authRoute('forgot-password', async (request, correlation) => {
   const input = await parseJsonBody(request, z.object({ email }));
+  enforceRateLimit(request, 'password-reset-request-email', 3, 15 * 60_000, input.email);
+  const secret = getEnv().accessTokenSecret;
+  if (!secret || Buffer.byteLength(secret) < 32) {
+    throw new ApiError('SERVICE_ERROR', 'Password reset is not configured on the server.');
+  }
   await transaction(async ctx => {
     const user = await ctx.db.collection(C.users).findOne({ emailNormalized: input.email, status: 'Active' }, { session: ctx.session });
-    if (user) await emailLink(ctx, user._id, input.email, 'PasswordReset');
+    if (!user) return;
+
+    const now = new Date();
+    const activeOtps = await ctx.db.collection(C.authTokens).find(
+      { userId: user._id, type: 'PasswordResetOtp', consumedAt: null, revokedAt: null },
+      { projection: { _id: 1 }, session: ctx.session },
+    ).toArray();
+    const priorIds = activeOtps.map((item) => item._id);
+    if (priorIds.length > 0) {
+      await ctx.db.collection(C.authTokens).updateMany(
+        { _id: { $in: priorIds }, consumedAt: null, revokedAt: null },
+        { $set: { revokedAt: now } },
+        { session: ctx.session },
+      );
+      await ctx.db.collection(C.notifications).updateMany(
+        { eventId: { $in: priorIds.map((id) => id.toHexString()) }, channel: 'Email', status: 'Queued' },
+        { $set: { status: 'Failed', failureReason: 'Password reset code was replaced.', updatedAt: now } },
+        { session: ctx.session },
+      );
+    }
+
+    const { code, tokenHash } = createPasswordResetOtp(secret, user._id.toHexString());
+    const { insertedId } = await ctx.db.collection(C.authTokens).insertOne({
+      userId: user._id,
+      type: 'PasswordResetOtp',
+      tokenHash,
+      createdAt: now,
+      expiresAt: new Date(now.getTime() + 10 * 60_000),
+      consumedAt: null,
+      revokedAt: null,
+    }, { session: ctx.session });
+    await ctx.db.collection(C.notifications).insertOne({
+      recipientUserId: user._id,
+      recipientAddress: input.email,
+      eventId: insertedId.toHexString(),
+      subjectType: 'account',
+      subjectId: user._id.toHexString(),
+      templateKey: 'PasswordReset',
+      channel: 'Email',
+      status: 'Queued',
+      subject: 'Your Tour Ostad password reset code',
+      body: `Your password reset code is ${code}. It expires in 10 minutes. If you did not request this, you can ignore this email.`,
+      attemptCount: 0,
+      createdAt: now,
+      updatedAt: now,
+      nextAttemptAt: now,
+    }, { session: ctx.session });
+    scheduleQueuedEmailDelivery(ctx.db);
   });
   return ok({ accepted: true }, { requestId: correlation });
+});
+
+export const verifyPasswordResetOtp = authRoute('verify-password-reset-otp', async (request, correlation) => {
+  const input = await parseJsonBody(request, z.object({
+    email,
+    code: z.string().regex(/^\d{6}$/),
+  }));
+  enforceRateLimit(request, 'password-reset-otp-email', 8, 15 * 60_000, input.email);
+
+  const resetToken = await transaction(async ctx => {
+    const user = await ctx.db.collection(C.users).findOne(
+      { emailNormalized: input.email, status: 'Active' },
+      { projection: { _id: 1 }, session: ctx.session },
+    );
+    const secret = getEnv().accessTokenSecret;
+    if (!user || !secret || Buffer.byteLength(secret) < 32) {
+      throw new ApiError('UNAUTHORIZED', 'The code is invalid or expired. Request a new code and try again.');
+    }
+
+    const now = new Date();
+    const otp = await ctx.db.collection(C.authTokens).findOneAndUpdate(
+      {
+        userId: user._id,
+        type: 'PasswordResetOtp',
+        tokenHash: hashPasswordResetOtp(secret, user._id.toHexString(), input.code),
+        expiresAt: { $gt: now },
+        consumedAt: null,
+        revokedAt: null,
+      },
+      { $set: { consumedAt: now } },
+      { session: ctx.session, returnDocument: 'after' },
+    );
+    if (!otp) {
+      throw new ApiError('UNAUTHORIZED', 'The code is invalid or expired. Request a new code and try again.');
+    }
+    return (await createToken(ctx, user._id, 'PasswordReset', 10 * 60)).raw;
+  });
+
+  return ok({ verified: true, token: resetToken }, { requestId: correlation });
 });
 
 export const resetPassword = authRoute('reset-password', async (request, correlation) => {
@@ -212,7 +306,7 @@ export const resetPassword = authRoute('reset-password', async (request, correla
     const updated = await ctx.db.collection(C.users).updateOne({ _id: userId, status: 'Active' },
       { $set: { passwordHash, updatedAt: new Date() } }, { session: ctx.session });
     if (!updated.matchedCount) throw new ApiError('UNAUTHORIZED', 'Account is inactive.');
-    await ctx.db.collection(C.authTokens).updateMany({ userId, type: { $in: ['Refresh', 'PasswordReset'] }, revokedAt: null },
+    await ctx.db.collection(C.authTokens).updateMany({ userId, type: { $in: ['Refresh', 'PasswordReset', 'PasswordResetOtp'] }, revokedAt: null },
       { $set: { revokedAt: new Date() } }, { session: ctx.session });
     await recordAudit({ actorType: 'user', actorId: userId.toHexString(), action: 'account.password.reset',
       targetType: 'user', targetId: userId.toHexString(), outcome: 'success', correlationId: correlation }, ctx);

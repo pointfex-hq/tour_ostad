@@ -53,7 +53,10 @@ export default function AdminCmsPage() {
   const [toast, setToast] = useState('');
 
   useEffect(() => {
-    setCms(readStore(STORE_KEYS.cms, DEFAULT_CMS));
+    setCms({
+      ...DEFAULT_CMS,
+      ...readStore<Partial<WebsiteCmsContent>>(STORE_KEYS.cms, DEFAULT_CMS),
+    });
   }, []);
 
   function updateField<K extends keyof WebsiteCmsContent>(
@@ -82,7 +85,7 @@ export default function AdminCmsPage() {
         writeStore(STORE_KEYS.cms, next);
         return next;
       });
-      setToast('Photo updated and published live to the homepage hero!');
+      setToast('Photo saved in this browser only; it has not been synced to MongoDB.');
     } catch {
       setToast('Could not read the selected image file.');
     } finally {
@@ -94,33 +97,35 @@ export default function AdminCmsPage() {
   function handlePublish(event: FormEvent) {
     event.preventDefault();
     const next: WebsiteCmsContent = {
+      ...DEFAULT_CMS,
       ...cms,
       updatedAt: new Date().toLocaleString(),
     };
     setCms(next);
     writeStore(STORE_KEYS.cms, next);
-    setToast(
-      'All hero photos, floating cards, and captions published live to the website!',
-    );
+    setToast('Homepage preview saved in this browser only; it is not published across devices.');
   }
 
   function handleResetDefaults() {
     setCms(DEFAULT_CMS);
     writeStore(STORE_KEYS.cms, DEFAULT_CMS);
-    setToast('Homepage hero photos and captions restored to Tour Ostad defaults.');
+    setToast('Browser-local homepage preview restored to Tour Ostad defaults.');
   }
 
   return (
     <AdminShell
-      eyebrow="Live Website Visual & Copy Editor"
+      eyebrow="Browser-local Homepage Preview Editor"
       title="Content & CMS studio"
-      subtitle="Control the live homepage hero background photo, all 3 front showcase photos, hero headlines, floating card captions, and brand story directly."
+      subtitle="Edit the homepage preview in this browser. This editor is not connected to the MongoDB CMS yet, so changes do not sync across devices."
       heroAction={
         <Link href="/" className="admin-hero-cta">
           {t('Preview live homepage ↗')}
         </Link>
       }
     >
+      <p className="admin-section-note" role="note">
+        {t('This editor currently saves to browser storage only. The changes are not database-backed or published for other visitors.')}
+      </p>
       {toast && (
         <p className="admin-toast" role="status">
           ✓ {toast}
@@ -138,7 +143,7 @@ export default function AdminCmsPage() {
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="submit" className="primary-button">
-                {t('Publish to website')}
+                {t('Save browser preview')}
               </button>
               <button
                 type="button"
@@ -487,7 +492,7 @@ export default function AdminCmsPage() {
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button type="submit" className="primary-button">
-              {t('Publish all CMS changes live')}
+              {t('Save all local changes')}
             </button>
             <button
               type="button"

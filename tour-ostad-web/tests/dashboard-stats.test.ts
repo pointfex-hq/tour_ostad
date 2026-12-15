@@ -193,3 +193,12 @@ test('OpenAPI publishes the MO-26 dashboard stats contract', () => {
   assert.equal(paths['/admin/dashboard']?.get?.operationId, 'getAdminDashboardStats');
   assert.ok(schemas.DashboardStatsEnvelope);
 });
+
+test('OpenAPI publishes the live Admin booking and participant contracts', () => {
+  const paths = buildOpenApiSpec().paths as Record<string, Document>;
+  assert.equal(paths['/admin/bookings']?.get?.operationId, 'listAdminBookings');
+  assert.equal(paths['/admin/participants']?.get?.operationId, 'listAdminParticipants');
+  assert.equal(paths['/admin/participants']?.patch?.operationId, 'updateParticipantArrivalStatus');
+  assert.equal(paths['/admin/custom-tours']?.get?.operationId, 'listAdminCustomTourRequests');
+  assert.equal(paths['/admin/custom-tours']?.patch?.operationId, 'updateAdminCustomTourRequest');
+});

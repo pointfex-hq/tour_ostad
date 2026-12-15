@@ -4,23 +4,22 @@ This folder is Sifat's production-oriented frontend workspace for the Tour Ostad
 
 ## Run locally
 
-Use Node.js 22 LTS or newer. This workspace has Node `22.22.0` installed through nvm.
+Use Node.js 22 LTS or newer.
 
 ```bash
+nvm use 22
 npm install
+cp .env.example .env.local
+docker compose --profile local-db up -d
+npm run db:migrate
 npm run dev
 ```
 
-If the shell still reports Node 18, activate the installed version first:
+The local MongoDB container binds to `127.0.0.1:27017` and stores data in a named Docker volume. The migration creates the database collections and indexes without dropping existing data. Do not remove the volume unless you intend to delete the local database.
 
-```bash
-source /home/sifatmazib/.nvm/nvm.sh
-nvm use 22
-```
+The app uses the backend by default. Set `NEXT_PUBLIC_USE_MOCK_API=true` only for local, non-production UI review with mock data; production always uses the backend. Configure the required local secrets in `.env.local` before testing authenticated routes or encrypted email credentials. See [DEPLOY.md](./DEPLOY.md) for the full setup and production checklist.
 
 Open `http://localhost:3000`.
-
-The current default uses mock data so the visual frontend can be reviewed before the backend branch is ready. Set `NEXT_PUBLIC_USE_MOCK_API=false` after the backend API is available.
 
 ## Important files
 
@@ -29,7 +28,9 @@ The current default uses mock data so the visual frontend can be reviewed before
 - `lib/types.ts` - shared frontend domain types.
 - `lib/mock-data.ts` - local review data.
 - `lib/api-client.ts` - one integration boundary for backend calls.
+- `lib/notifications/` - durable email queue, Gmail SMTP adapter, and encrypted sender settings.
 - `docs/Frontend_Backend_Integration.md` - route-to-API connection map.
+- `DEPLOY.md` - database, secret, SMTP, and worker setup.
 - `Sifat_Implementation_Checklist.md` - task status and remaining work.
 - `public/assets/` - accepted Tour Ostad imagery.
 

@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { LiveCheckpoints } from './live-checkpoints';
 import { tours } from '@/lib/mock-data';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
 import { useLanguage } from '@/components/language-provider';
 import { pushAdminNotification } from '@/lib/admin-store';
 
@@ -13,6 +14,7 @@ type CheckpointStatus = 'upcoming' | 'in_progress' | 'done';
 type Checkpoint = {
   id: string;
   tourId: string;
+  departureId: string;
   title: string;
   location: string;
   scheduledTime: string;
@@ -23,11 +25,19 @@ type Checkpoint = {
 type Mode = 'staff' | 'admin';
 
 const STORAGE_KEY = 'tour-ostad-checkpoints';
+const demoDepartures = tours.flatMap((tour) =>
+  tour.departures.map((departure) => ({
+    id: departure.id,
+    tourId: tour.id,
+    label: `${tour.title} · ${departure.date} · ${departure.meetingPoint}`,
+  })),
+);
 
 const initialCheckpoints: Checkpoint[] = [
   {
     id: 'cp-1',
     tourId: 'pkg-sajek',
+    departureId: 'dep-sajek-18',
     title: 'Meet-up and departure',
     location: 'Dhanmondi, Dhaka',
     scheduledTime: '06:30',
@@ -37,6 +47,7 @@ const initialCheckpoints: Checkpoint[] = [
   {
     id: 'cp-2',
     tourId: 'pkg-sajek',
+    departureId: 'dep-sajek-18',
     title: 'Lunch stop',
     location: 'Comilla',
     scheduledTime: '13:00',
@@ -46,6 +57,7 @@ const initialCheckpoints: Checkpoint[] = [
   {
     id: 'cp-3',
     tourId: 'pkg-sajek',
+    departureId: 'dep-sajek-18',
     title: 'Guesthouse check-in',
     location: 'Sajek',
     scheduledTime: '17:30',
@@ -55,6 +67,7 @@ const initialCheckpoints: Checkpoint[] = [
   {
     id: 'cp-4',
     tourId: 'pkg-saint-martin',
+    departureId: 'dep-saint-21',
     title: 'Ferry boarding',
     location: 'Teknaf',
     scheduledTime: '07:00',
@@ -78,9 +91,61 @@ const LABEL_TO_STATUS: Record<string, CheckpointStatus> = {
 const STATUS_OPTIONS = ['Upcoming', 'In progress', 'Done'];
 
 const TIME_VALUE_RE = /^\d{2}:\d{2}$/;
+function isCheckpointStatus(value: unknown): value is CheckpointStatus {
+  return value === 'upcoming' || value === 'in_progress' || value === 'done';
+}
+
+function readStoredCheckpoints(): Checkpoint[] {
+  const saved = window.localStorage.getItem(STORAGE_KEY);
+  if (!saved) return initialCheckpoints;
+
+  try {
+    const parsed: unknown = JSON.parse(saved);
+    if (!Array.isArray(parsed)) throw new Error('Invalid checkpoint data.');
+    return parsed.flatMap((value): Checkpoint[] => {
+      if (!value || typeof value !== 'object') return [];
+      const row = value as Record<string, unknown>;
+      const legacyTourId = typeof row.tourId === 'string' ? row.tourId : '';
+      const departureId =
+        typeof row.departureId === 'string'
+          ? row.departureId
+          : demoDepartures.find((departure) => departure.tourId === legacyTourId)
+              ?.id;
+      const departure = demoDepartures.find(
+        (candidate) => candidate.id === departureId,
+      );
+      if (
+        !departure ||
+        typeof row.id !== 'string' ||
+        typeof row.title !== 'string' ||
+        typeof row.location !== 'string' ||
+        typeof row.scheduledTime !== 'string' ||
+        typeof row.updatedAt !== 'string' ||
+        !isCheckpointStatus(row.status)
+      ) {
+        return [];
+      }
+      return [
+        {
+          id: row.id,
+          tourId: departure.tourId,
+          departureId: departure.id,
+          title: row.title,
+          location: row.location,
+          scheduledTime: row.scheduledTime,
+          status: row.status,
+          updatedAt: row.updatedAt,
+        },
+      ];
+    });
+  } catch {
+    window.localStorage.removeItem(STORAGE_KEY);
+    return initialCheckpoints;
+  }
+}
 
 export function CheckpointManager({ mode }: { mode: Mode }) {
-  return process.env.NEXT_PUBLIC_USE_MOCK_API === 'false' ? (
+  return !USE_MOCK_API ? (
     <LiveCheckpoints mode={mode} />
   ) : (
     <DemoCheckpoints mode={mode} />
@@ -89,7 +154,9 @@ export function CheckpointManager({ mode }: { mode: Mode }) {
 
 function DemoCheckpoints({ mode }: { mode: Mode }) {
   const { t, localizeDigits } = useLanguage();
-  const [selectedTour, setSelectedTour] = useState(tours[0].title);
+  const [selectedDepartureLabel, setSelectedDepartureLabel] = useState(
+    demoDepartures[0]?.label ?? '',
+  );
   const [items, setItems] = useState<Checkpoint[]>(initialCheckpoints);
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
@@ -107,14 +174,10 @@ function DemoCheckpoints({ mode }: { mode: Mode }) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try {
-        setItems(JSON.parse(saved) as Checkpoint[]);
-      } catch {
-        window.localStorage.removeItem(STORAGE_KEY);
-      }
-    }
+    const sync = () => setItems(readStoredCheckpoints());
+    sync();
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
   }, []);
 
   function persist(next: Checkpoint[]) {
@@ -145,12 +208,23 @@ function DemoCheckpoints({ mode }: { mode: Mode }) {
         severity: becameDone ? 'success' : 'warning',
         icon: '◇',
         title: `${staffName} ${becameDone ? 'completed' : 'reopened'} checkpoint: ${target.title}`,
-        body: `Journey stop "${target.title}" at ${target.location} (${selectedTour}) was marked ${becameDone ? 'Done' : 'Upcoming'}.`,
+        body: `Journey stop "${target.title}" at ${target.location} (${selectedDepartureLabel}) was marked ${becameDone ? 'Done' : 'Upcoming'}.`,
         actor: `Staff · ${staffName}`,
         actionLabel: 'Inspect checkpoints →',
-        actionHref: '/admin/tours',
+        actionHref: '/admin/checkpoints',
       });
     }
+  }
+
+  function setCheckpointStatus(id: string, status: CheckpointStatus) {
+    persist(
+      items.map((item) =>
+        item.id === id
+          ? { ...item, status, updatedAt: 'Updated just now' }
+          : item,
+      ),
+    );
+    setMessage('Checkpoint status saved locally.');
   }
 
   function startEdit(item: Checkpoint) {
@@ -191,10 +265,10 @@ function DemoCheckpoints({ mode }: { mode: Mode }) {
         severity: 'info',
         icon: '◇',
         title: `${staffName} edited checkpoint: ${editTitle.trim()}`,
-        body: `Updated stop details for ${selectedTour} (${editLocation.trim()} · ${editTime || 'Flexible'} · ${STATUS_LABELS[editStatus]}).`,
+        body: `Updated stop details for ${selectedDepartureLabel} (${editLocation.trim()} · ${editTime || 'Flexible'} · ${STATUS_LABELS[editStatus]}).`,
         actor: `Staff · ${staffName}`,
         actionLabel: 'Inspect checkpoints →',
-        actionHref: '/admin/tours',
+        actionHref: '/admin/checkpoints',
       });
     }
   }
@@ -213,10 +287,10 @@ function DemoCheckpoints({ mode }: { mode: Mode }) {
         severity: 'warning',
         icon: '◇',
         title: `${staffName} deleted checkpoint: ${target.title}`,
-        body: `Removed stop "${target.title}" (${target.location}) from ${selectedTour}.`,
+        body: `Removed stop "${target.title}" (${target.location}) from ${selectedDepartureLabel}.`,
         actor: `Staff · ${staffName}`,
         actionLabel: 'Inspect checkpoints →',
-        actionHref: '/admin/tours',
+        actionHref: '/admin/checkpoints',
       });
     }
   }
@@ -224,8 +298,10 @@ function DemoCheckpoints({ mode }: { mode: Mode }) {
   function addCheckpoint(event: FormEvent) {
     event.preventDefault();
     if (!title.trim() || !location.trim()) return;
-    const selectedTourId =
-      tours.find((item) => item.title === selectedTour)?.id ?? tours[0].id;
+    const selectedRun = demoDepartures.find(
+      (departure) => departure.label === selectedDepartureLabel,
+    );
+    const selectedTourId = selectedRun?.tourId ?? tours[0].id;
     const createdTitle = title.trim();
     const createdLoc = location.trim();
     const createdTime = scheduledTime || 'Flexible';
@@ -234,6 +310,7 @@ function DemoCheckpoints({ mode }: { mode: Mode }) {
       {
         id: `cp-${Date.now()}`,
         tourId: selectedTourId,
+        departureId: selectedRun?.id ?? demoDepartures[0].id,
         title: createdTitle,
         location: createdLoc,
         scheduledTime: createdTime,
@@ -253,19 +330,22 @@ function DemoCheckpoints({ mode }: { mode: Mode }) {
         severity: 'info',
         icon: '◇',
         title: `${staffName} added checkpoint: ${createdTitle}`,
-        body: `New stop logged at ${createdLoc} (${createdTime}) for ${selectedTour}.`,
+        body: `New stop logged at ${createdLoc} (${createdTime}) for ${selectedDepartureLabel}.`,
         actor: `Staff · ${staffName}`,
         actionLabel: 'Inspect checkpoints →',
-        actionHref: '/admin/tours',
+        actionHref: '/admin/checkpoints',
       });
     }
   }
 
-  const selectedTourId =
-    tours.find((item) => item.title === selectedTour)?.id ?? tours[0].id;
+  const selectedRun =
+    demoDepartures.find(
+      (departure) => departure.label === selectedDepartureLabel,
+    ) ?? demoDepartures[0];
+  const selectedTourId = selectedRun?.tourId ?? tours[0].id;
   const visible = useMemo(
-    () => items.filter((item) => item.tourId === selectedTourId),
-    [items, selectedTourId],
+    () => items.filter((item) => item.departureId === selectedRun?.id),
+    [items, selectedRun?.id],
   );
   const completed = visible.filter((item) => item.status === 'done').length;
   const progressPct = visible.length
@@ -275,20 +355,18 @@ function DemoCheckpoints({ mode }: { mode: Mode }) {
   const allDone = completed === visible.length && visible.length > 0;
 
   return (
-    <section
-      className={`checkpoint-manager ${mode === 'admin' ? 'admin-monitor' : ''}`}
-    >
+    <section className="checkpoint-manager">
       <div className="checkpoint-toolbar">
         <div className="checkpoint-tour-picker">
           <StyledDropdown
-            label="Tour journey"
-            value={selectedTour}
-            onChange={(nextTour) => {
-              setSelectedTour(nextTour);
+            label="Tour departure"
+            value={selectedDepartureLabel}
+            onChange={(nextDeparture) => {
+              setSelectedDepartureLabel(nextDeparture);
               setEditingId(null);
               setDeletingId(null);
             }}
-            options={tours.map((item) => item.title)}
+            options={demoDepartures.map((departure) => departure.label)}
           />
         </div>
         <div className="checkpoint-summary-card">
@@ -342,7 +420,7 @@ function DemoCheckpoints({ mode }: { mode: Mode }) {
           </div>
         )}
         {visible.map((item) => {
-          const isEditing = mode === 'staff' && editingId === item.id;
+          const isEditing = editingId === item.id;
           const isDeleting = mode === 'staff' && deletingId === item.id;
 
           if (isEditing) {
@@ -474,10 +552,28 @@ function DemoCheckpoints({ mode }: { mode: Mode }) {
                   </div>
                 ) : (
                   <>
-                    <span className={`checkpoint-status-pill is-${item.status}`}>
-                      <i aria-hidden="true" />
-                      {t(STATUS_LABELS[item.status])}
-                    </span>
+                    {mode === 'staff' && (
+                      <span className={`checkpoint-status-pill is-${item.status}`}>
+                        <i aria-hidden="true" />
+                        {t(STATUS_LABELS[item.status])}
+                      </span>
+                    )}
+                    {mode === 'admin' && (
+                      <div className="form-field checkpoint-input-field checkpoint-status-select">
+                        <span>{t('Update status')}</span>
+                        <StyledDropdown
+                          label="Update status"
+                          value={STATUS_LABELS[item.status]}
+                          options={STATUS_OPTIONS}
+                          onChange={(label) =>
+                            setCheckpointStatus(
+                              item.id,
+                              LABEL_TO_STATUS[label] ?? 'upcoming',
+                            )
+                          }
+                        />
+                      </div>
+                    )}
                     {mode === 'staff' && (
                       <>
                         <button
@@ -516,6 +612,16 @@ function DemoCheckpoints({ mode }: { mode: Mode }) {
                         </div>
                       </>
                     )}
+                    {mode === 'admin' && (
+                      <button
+                        type="button"
+                        className="checkpoint-util-btn"
+                        aria-label={`${t('Edit')} ${t(item.title)}`}
+                        onClick={() => startEdit(item)}
+                      >
+                        {t('Edit')}
+                      </button>
+                    )}
                   </>
                 )}
               </div>
@@ -524,7 +630,7 @@ function DemoCheckpoints({ mode }: { mode: Mode }) {
         })}
       </div>
 
-      {mode === 'staff' ? (
+      {mode === 'staff' || mode === 'admin' ? (
         <form className="checkpoint-add-form" onSubmit={addCheckpoint}>
           <div className="checkpoint-add-head">
             <h3>{t('Add a checkpoint')}</h3>
@@ -532,6 +638,8 @@ function DemoCheckpoints({ mode }: { mode: Mode }) {
               {t(
                 'Log an upcoming stop, transfer, or rest point for this departure.',
               )}
+              {' '}
+              {t('Tour departure')}: {selectedRun?.label}
             </p>
           </div>
           <div className="checkpoint-add-grid">
@@ -571,12 +679,7 @@ function DemoCheckpoints({ mode }: { mode: Mode }) {
             {t('Add checkpoint')}
           </button>
         </form>
-      ) : (
-        <p className="checkpoint-api-note">
-          Admin monitoring reads the shared checkpoint resource. Backend target:{' '}
-          `GET /api/v1/admin/departures/:departureId/checkpoints`.
-        </p>
-      )}
+      ) : null}
 
       {message && (
         <p className="status admin-feedback" role="status">

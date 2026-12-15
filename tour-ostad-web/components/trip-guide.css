@@ -295,6 +295,19 @@
   max-width: 68ch;
 }
 
+.public-day-schedule {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.public-day-schedule h4 {
+  margin: 0;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1rem;
+  color: var(--ink);
+}
+
 .day-highlights-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));

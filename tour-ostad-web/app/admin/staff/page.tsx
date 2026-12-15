@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { AdminShell, AdminTable } from '@/components/admin-shell';
 import { LiveStaff } from '@/components/live-staff';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
 import {
@@ -54,7 +55,7 @@ function statusClass(status: AdminStaffMember['status']) {
 }
 
 export default function AdminStaffPage() {
-  return process.env.NEXT_PUBLIC_USE_MOCK_API === 'false' ? (
+  return !USE_MOCK_API ? (
     <LiveStaff />
   ) : (
     <DemoAdminStaffPage />
@@ -185,6 +186,26 @@ function DemoAdminStaffPage() {
     : null;
 
   useEffect(() => {
+    if (!showAdd) return;
+    const previousOverflow = document.body.style.overflow;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowAdd(false);
+    };
+
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+      previousFocus?.focus();
+    };
+  }, [showAdd]);
+
+  useEffect(() => {
     if (!managingMember) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -198,6 +219,15 @@ function DemoAdminStaffPage() {
     };
   }, [managingMember]);
 
+  function openInviteForm() {
+    setShowAdd(true);
+    setToast('');
+  }
+
+  function closeInviteForm() {
+    setShowAdd(false);
+  }
+
   return (
     <AdminShell
       eyebrow="Field Team & Staff Panel Access"
@@ -207,10 +237,7 @@ function DemoAdminStaffPage() {
         <button
           type="button"
           className="admin-hero-cta"
-          onClick={() => {
-            setShowAdd((v) => !v);
-            setToast('');
-          }}
+          onClick={() => (showAdd ? closeInviteForm() : openInviteForm())}
         >
           {showAdd ? t('× Close invite form') : t('+ Add / Invite staff')}
         </button>
@@ -266,178 +293,204 @@ function DemoAdminStaffPage() {
         </p>
       )}
 
-      {/* Add & Invite Staff Form */}
       {showAdd && (
-        <form
-          className="admin-card admin-form"
-          style={{ borderColor: '#57c9b9' }}
-          onSubmit={handleCreateStaff}
+        <div
+          className="admin-modal-backdrop"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeInviteForm();
+          }}
         >
-          <div className="admin-card-head">
-            <div>
-              <div className="admin-card-eyebrow">New staff credential</div>
-              <h2>Add staff member &amp; send email invitation</h2>
-              <p>
-                Create a staff panel password and tour access code, then invite
-                them directly via email.
-              </p>
-            </div>
-          </div>
-
-          <div className="admin-form-grid">
-            <label className="admin-field">
-              <span>Full name</span>
-              <input
-                required
-                value={newName}
-                placeholder="e.g. Nusrat Jahan"
-                onChange={(e) => setNewName(e.target.value)}
-              />
-            </label>
-
-            <div className="admin-field admin-dropdown-field">
-              <span>Staff role</span>
-              <StyledDropdown
-                label="Staff role"
-                value={newRole}
-                options={ROLES}
-                onChange={setNewRole}
-              />
-            </div>
-
-            <label className="admin-field">
-              <span>Work email (for invite)</span>
-              <input
-                type="email"
-                required
-                value={newEmail}
-                placeholder="e.g. nusrat.guide@tourostad.com"
-                onChange={(e) => setNewEmail(e.target.value)}
-              />
-            </label>
-
-            <label className="admin-field">
-              <span>Mobile number</span>
-              <input
-                type="tel"
-                value={newPhone}
-                placeholder="e.g. +880 1711-556677"
-                onChange={(e) => setNewPhone(e.target.value)}
-              />
-            </label>
-
-            <div className="admin-field admin-dropdown-field">
-              <span>Base city</span>
-              <StyledDropdown
-                label="Base city"
-                value={newCity}
-                options={CITIES}
-                onChange={setNewCity}
-              />
-            </div>
-
-            <div className="admin-field admin-dropdown-field">
-              <span>Assigned tour package</span>
-              <StyledDropdown
-                label="Assigned tour"
-                value={newTour}
-                options={tourOptions}
-                onChange={(val) => {
-                  setNewTour(val);
-                  setNewTourCode(generateTourCode(val));
-                }}
-              />
-            </div>
-
-            <div className="admin-field">
-              <span>Staff panel login password</span>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  required
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  style={{
-                    flex: 1,
-                    height: 44,
-                    padding: '0 12px',
-                    borderRadius: 12,
-                    border: '1px solid var(--admin-border)',
-                    background: '#fbfdfc',
-                    fontFamily: 'monospace',
-                  }}
-                />
-                <button
-                  type="button"
-                  className="soft-button"
-                  onClick={() => setNewPassword(generatePassword(newName || 'Guide'))}
-                >
-                  Generate
-                </button>
+          <div
+            className="admin-modal is-wide staff-invite-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="staff-invite-title"
+          >
+            <div className="admin-modal-header">
+              <div>
+                <span className="admin-hero-badge">New staff credential</span>
+                <h3 id="staff-invite-title">
+                  Add staff member &amp; send email invitation
+                </h3>
+                <p>
+                  Create a staff panel password and tour access code, then invite
+                  them directly via email.
+                </p>
               </div>
+              <button
+                type="button"
+                className="admin-modal-close"
+                aria-label="Close invite form"
+                onClick={closeInviteForm}
+              >
+                ×
+              </button>
             </div>
 
-            <div className="admin-field">
-              <span>Tour access code</span>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  required
-                  value={newTourCode}
-                  onChange={(e) => setNewTourCode(e.target.value)}
-                  style={{
-                    flex: 1,
-                    height: 44,
-                    padding: '0 12px',
-                    borderRadius: 12,
-                    border: '1px solid var(--admin-border)',
-                    background: '#fbfdfc',
-                    fontFamily: 'monospace',
-                    fontWeight: 700,
-                  }}
-                />
-                <button
-                  type="button"
-                  className="soft-button"
-                  onClick={() => setNewTourCode(generateTourCode(newTour))}
-                >
-                  Regenerate
-                </button>
-              </div>
-            </div>
-
-            <div className="admin-field is-full">
-              <label className="admin-switch-row">
-                <div>
-                  <strong>Send email invitation with login credentials</strong>
-                  <small>
-                    Includes Staff Panel URL (/staff), temporary password, and
-                    assigned tour code.
-                  </small>
-                </div>
-                <input
-                  type="checkbox"
-                  className="admin-switch"
-                  checked={sendInviteEmail}
-                  onChange={(e) => setSendInviteEmail(e.target.checked)}
-                />
-              </label>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button type="submit" className="primary-button">
-              {sendInviteEmail
-                ? 'Create account & send email invite'
-                : 'Create staff account'}
-            </button>
-            <button
-              type="button"
-              className="soft-button"
-              onClick={() => setShowAdd(false)}
+            <form
+              className="staff-invite-form admin-form"
+              onSubmit={handleCreateStaff}
             >
-              Cancel
-            </button>
+              <div className="admin-modal-body staff-invite-body">
+                <div className="admin-form-grid">
+                  <label className="admin-field">
+                    <span>Full name</span>
+                    <input
+                      required
+                      autoFocus
+                      value={newName}
+                      placeholder="e.g. Nusrat Jahan"
+                      onChange={(e) => setNewName(e.target.value)}
+                    />
+                  </label>
+
+                  <div className="admin-field admin-dropdown-field">
+                    <span>Staff role</span>
+                    <StyledDropdown
+                      label="Staff role"
+                      value={newRole}
+                      options={ROLES}
+                      onChange={setNewRole}
+                    />
+                  </div>
+
+                  <label className="admin-field">
+                    <span>Work email (for invite)</span>
+                    <input
+                      type="email"
+                      required
+                      value={newEmail}
+                      placeholder="e.g. nusrat.guide@tourostad.com"
+                      onChange={(e) => setNewEmail(e.target.value)}
+                    />
+                  </label>
+
+                  <label className="admin-field">
+                    <span>Mobile number</span>
+                    <input
+                      type="tel"
+                      value={newPhone}
+                      placeholder="e.g. +880 1711-556677"
+                      onChange={(e) => setNewPhone(e.target.value)}
+                    />
+                  </label>
+
+                  <div className="admin-field admin-dropdown-field">
+                    <span>Base city</span>
+                    <StyledDropdown
+                      label="Base city"
+                      value={newCity}
+                      options={CITIES}
+                      onChange={setNewCity}
+                    />
+                  </div>
+
+                  <div className="admin-field admin-dropdown-field">
+                    <span>Assigned tour package</span>
+                    <StyledDropdown
+                      label="Assigned tour"
+                      value={newTour}
+                      options={tourOptions}
+                      onChange={(val) => {
+                        setNewTour(val);
+                        setNewTourCode(generateTourCode(val));
+                      }}
+                    />
+                  </div>
+
+                  <div className="admin-field">
+                    <span>Staff panel login password</span>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <input
+                        required
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        style={{
+                          flex: 1,
+                          height: 44,
+                          padding: '0 12px',
+                          borderRadius: 12,
+                          border: '1px solid var(--admin-border)',
+                          background: '#fbfdfc',
+                          fontFamily: 'monospace',
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="soft-button"
+                        onClick={() => setNewPassword(generatePassword(newName || 'Guide'))}
+                      >
+                        Generate
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="admin-field">
+                    <span>Tour access code</span>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <input
+                        required
+                        value={newTourCode}
+                        onChange={(e) => setNewTourCode(e.target.value)}
+                        style={{
+                          flex: 1,
+                          height: 44,
+                          padding: '0 12px',
+                          borderRadius: 12,
+                          border: '1px solid var(--admin-border)',
+                          background: '#fbfdfc',
+                          fontFamily: 'monospace',
+                          fontWeight: 700,
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="soft-button"
+                        onClick={() => setNewTourCode(generateTourCode(newTour))}
+                      >
+                        Regenerate
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="admin-field is-full">
+                    <label className="admin-switch-row">
+                      <div>
+                        <strong>Send email invitation with login credentials</strong>
+                        <small>
+                          Includes Staff Panel URL (/staff), temporary password, and
+                          assigned tour code.
+                        </small>
+                      </div>
+                      <input
+                        type="checkbox"
+                        className="admin-switch"
+                        checked={sendInviteEmail}
+                        onChange={(e) => setSendInviteEmail(e.target.checked)}
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div className="admin-modal-footer staff-invite-footer">
+                <button type="submit" className="primary-button">
+                  {sendInviteEmail
+                    ? 'Create account & send email invite'
+                    : 'Create staff account'}
+                </button>
+                <button
+                  type="button"
+                  className="soft-button"
+                  onClick={closeInviteForm}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
           </div>
-        </form>
+        </div>
       )}
 
       {/* Staff Directory Table */}
@@ -457,7 +510,7 @@ function DemoAdminStaffPage() {
           <button
             type="button"
             className="primary-button"
-            onClick={() => setShowAdd(true)}
+            onClick={openInviteForm}
           >
             {t('+ Invite team member')}
           </button>

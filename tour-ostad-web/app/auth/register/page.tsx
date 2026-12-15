@@ -1,58 +1,50 @@
 'use client';
 import Link from 'next/link';
 import { FormEvent, useRef, useState } from 'react';
-import { apiFetch, type ApiError } from '@/lib/api-client';
+import { apiFetch } from '@/lib/api-client';
+import { AuthFeedback } from '@/components/auth-feedback';
+import { PasswordInput } from '@/components/password-input';
+import { getAuthErrorFeedback, type AuthFeedbackState } from '@/lib/auth-feedback';
 import { useAuthCopy } from '@/components/auth-copy';
-import {
-  DEFAULT_USER_PROFILE,
-  readStore,
-  USER_STORE_KEYS,
-  writeStore,
-  type UserProfile,
-} from '@/lib/user-store';
 import styles from './form.module.css';
 
 export default function AuthPage() {
   const t = useAuthCopy();
-  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [feedback, setFeedback] = useState<AuthFeedbackState | null>(null);
   const submitting = useRef(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
-    const data = Object.fromEntries(new FormData(event.currentTarget));
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
     if (data.password !== data.confirmPassword) {
-      setMessage('Passwords must match.');
+      setFeedback({
+        kind: 'error',
+        title: 'Passwords do not match',
+        message: 'Enter the same password in both password fields.',
+      });
       return;
     }
     delete data.confirmPassword;
     submitting.current = true;
     setBusy(true);
-    setMessage('');
+    setFeedback(null);
     try {
       await apiFetch('/auth/register', {
         method: 'POST',
         body: JSON.stringify(data),
+        forceLive: true,
       });
-      const current = readStore<UserProfile>(
-        USER_STORE_KEYS.profile,
-        DEFAULT_USER_PROFILE,
-      );
-      writeStore(USER_STORE_KEYS.profile, {
-        ...current,
-        fullName: String(data.name || '').trim() || current.fullName,
-        mobile: String(data.mobile || '').trim() || current.mobile,
-        email: String(data.email || '').trim() || current.email,
+      form.reset();
+      setFeedback({
+        kind: 'success',
+        title: 'Account created',
+        message: 'Your account is awaiting email verification. Check your inbox for the verification link before signing in.',
       });
-      window.localStorage.setItem(USER_STORE_KEYS.session, 'active');
-      window.location.assign('/account');
     } catch (error) {
-      setMessage(
-        (error as ApiError)?.error?.message ||
-          'We could not process your request. Please try again.',
-      );
+      setFeedback(getAuthErrorFeedback(error, 'register'));
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -68,15 +60,20 @@ export default function AuthPage() {
       <form
         className={styles.card}
         onSubmit={submit}
-        onInput={(event) =>
-          (event.target as HTMLInputElement).setCustomValidity('')
-        }
+        onInput={(event) => {
+          if (event.target instanceof HTMLInputElement) event.target.setCustomValidity('');
+          setFeedback(null);
+        }}
         onInvalid={(event) => {
           const field = event.target as HTMLInputElement;
           field.setCustomValidity(
             t(
               field.validity.typeMismatch
                 ? 'Enter a valid email address.'
+                : field.validity.patternMismatch
+                  ? 'Enter a valid Bangladesh mobile number.'
+                  : field.validity.tooShort
+                    ? 'Password must be at least 8 characters.'
                 : 'Please complete this field.',
             ),
           );
@@ -99,6 +96,7 @@ export default function AuthPage() {
             name="mobile"
             type="tel"
             autoComplete="tel"
+            pattern="(?:\+?88)?01[3-9][0-9]{8}"
             placeholder={t('e.g. +8801712345678')}
           />
         </label>
@@ -112,35 +110,27 @@ export default function AuthPage() {
             placeholder={t('e.g. you@example.com')}
           />
         </label>
-        <label>
-          {t('Password')}
-          <input
-            required
-            name="password"
-            type={visible ? 'text' : 'password'}
-            autoComplete="new-password"
-            placeholder={t('Create a strong password')}
-          />
-        </label>
-        <label>
-          {t('Confirm password')}
-          <input
-            required
-            name="confirmPassword"
-            type={visible ? 'text' : 'password'}
-            autoComplete="new-password"
-            placeholder={t('Re-enter your password')}
-          />
-        </label>
-        <button
-          className="text-link"
-          type="button"
-          aria-pressed={visible}
-          onClick={() => setVisible(!visible)}
-        >
-          {t(visible ? 'Hide password' : 'Show password')}
-        </button>
-        {message && <p role="status">{t(message)}</p>}
+        <PasswordInput
+          label="Password"
+          translateText={t}
+          required
+          name="password"
+          autoComplete="new-password"
+          minLength={8}
+          maxLength={128}
+          placeholder={t('Create a strong password')}
+        />
+        <PasswordInput
+          label="Confirm password"
+          translateText={t}
+          required
+          name="confirmPassword"
+          autoComplete="new-password"
+          minLength={8}
+          maxLength={128}
+          placeholder={t('Re-enter your password')}
+        />
+        <AuthFeedback feedback={feedback} translate={t} />
         <button disabled={busy} className="primary-button">
           {t(busy ? 'Please wait…' : 'Create my account')}
         </button>

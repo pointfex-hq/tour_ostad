@@ -10,26 +10,34 @@
 | `/auth/login` | Login and lockout errors | `POST /api/v1/auth/login` |
 | `/auth/register` | Registration and duplicate-field errors | `POST /api/v1/auth/register` |
 | `/auth/verify` | Verify email token | `POST /api/v1/auth/verify-email` |
-| `/auth/reset-password` | Reset password token flow | `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/reset-password` |
+| `/auth/reset-password` | Request and verify an email OTP, then reset the password | `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/verify-password-reset-otp`, `POST /api/v1/auth/reset-password` |
 | `/account` | Profile, notification summary, booking summary | `GET/PATCH /api/v1/me`, `GET /api/v1/bookings`, `GET /api/v1/notifications` |
+| `/admin/profile` | Administrator identity, avatar, and password | `GET/PATCH /api/v1/me`, `POST /api/v1/me/change-password` |
 | `/bookings` | Full customer booking history | `GET /api/v1/bookings` |
 | `/guest-lookup` | Guest booking lookup form | `POST /api/v1/bookings/guest-lookup` |
 | `/checkout/[bookingId]` | Hold summary, payment choice, retry | `POST /api/v1/bookings/holds`, `POST /api/v1/payments/init` |
 | `/payment/[paymentId]` | Manual fallback and payment status | `GET /api/v1/payments/:id`, `POST /api/v1/payments/manual`, `POST /api/v1/payments/:id/retry` |
-| `/admin` | Metrics, alerts, departures, payments | `GET /api/v1/admin/*` |
-| `/admin/bookings` | Booking queue, payment review, booking detail handoff | `GET /api/v1/admin/bookings`, `POST /api/v1/admin/bookings/:id/review` |
-| `/admin/tours` | Package/departure list and create-tour handoff | `GET/POST /api/v1/admin/packages`, `GET/POST /api/v1/admin/departures` |
-| `/admin/participants` | Masked participant manifest and export handoff | `GET /api/v1/admin/participants`, `GET /api/v1/admin/participants/export` |
-| `/admin/cms` | Localized public content cards and editor handoff | `GET/PATCH /api/v1/admin/cms/:slug` |
-| `/admin/staff` | Staff list, assignments, and invitation handoff | `GET/POST /api/v1/admin/staff`, `PATCH /api/v1/admin/staff/:id` |
-| `/admin/reports` | Revenue, occupancy, package performance, export | `GET /api/v1/admin/reports` |
-| `/admin/settings` | Booking defaults, payment channels, workspace settings | `GET/PATCH /api/v1/admin/settings` |
+| `/admin` | Live booking, revenue, departure, incident, and task dashboard | `GET /api/v1/admin/dashboard` |
+| `/admin/bookings` | Latest bookings, payment status, audited approval/rejection/cancellation | `GET /api/v1/admin/bookings`, `POST /api/v1/admin/bookings/:id/{approve,reject,cancel}` |
+| `/admin/tours` | Package/departure list and management | `GET/POST /api/v1/admin/packages`, `/api/v1/admin/departures` |
+| `/admin/participants` | Participant manifest, arrival status, booking cancellation, CSV export | `GET/PATCH /api/v1/admin/participants`, `POST /api/v1/admin/bookings/:id/cancel` |
+| `/admin/custom-tours` | Customer custom-tour requests, status, internal notes | `GET/PATCH /api/v1/admin/custom-tours` |
+| `/admin/notifications` | Database-backed notification delivery log and retry | `GET /api/v1/admin/notifications`, `POST /api/v1/admin/notifications/:id/retry` |
+| `/admin/cms` | Homepage visual editor | Currently browser-only; not yet connected to the public CMS API |
+| `/admin/staff` | Staff list, assignments, and invitations | `GET/POST /api/v1/admin/staff`, `PATCH /api/v1/admin/staff/:id` |
+| `/admin/reports` | Verified receipts, processed refunds, bookings, upcoming seat utilization, CSV export | `GET /api/v1/admin/dashboard?months=...` |
+| `/admin/settings` | SSLCommerz, email, and workspace credentials are server-backed; company defaults remain browser-only | `/api/v1/admin/settings/{sslcommerz,email,workspace-keys}` |
+| `/admin/history` | Tour archive and debrief history | Currently browser-only; debrief/rating data has no persisted collection |
 | `/staff` | Assigned tour, manifest, checkpoints, incidents | `GET/POST /api/v1/staff/*`, `/api/v1/departures/:id/*`, `/api/v1/incidents` |
 | `/staff/manifest` | Guest arrival tracking | `GET/PATCH /api/v1/staff/manifests/:departureId` |
 | `/staff/checkpoints` | Departure checkpoint updates | `GET/PATCH /api/v1/departures/:id/checkpoints` |
 | `/staff/incidents` | Staff incident report form | `POST /api/v1/incidents` |
 | `/contact` | Inquiry form and confirmation | `POST /api/v1/inquiries` |
 | `/faq`, `/terms`, `/about` | CMS/static content | `GET /api/v1/cms/public/:slug` |
+
+### Password reset
+
+The reset page requests a six-digit code with `POST /api/v1/auth/forgot-password` and `{ "email": "..." }`. The API returns the same accepted response whether or not an active account uses that address. A valid code is emailed, expires after 10 minutes, and can be verified once using `POST /api/v1/auth/verify-password-reset-otp` with `{ "email": "...", "code": "123456" }`. Verification returns a short-lived reset token; keep it in memory and submit it with the new password to `POST /api/v1/auth/reset-password`. The legacy reset-token URL remains supported.
 
 ## Client boundary
 
@@ -91,7 +99,7 @@ Shared error envelope:
 - `components/styled-dropdown.tsx` is the shared accessible control: it closes on outside click/Escape, exposes `role="listbox"`, keeps hidden named values for form/API handoff, and translates labels/options through `useLanguage()`.
 - Catalog filter field names remain `type`, `duration`, and `sort`; the new presentation layer does not change the backend query contract.
 - Bengali typography uses `Noto Sans Bengali` with explicit weight/color rules so headings, controls, and body copy have parity with English. Live browser/device verification is still required after the backend branch is merged.
-- Admin and staff navigation now has frontend routes for all dashboard items. Current actions are demo-safe and show the backend endpoint they must call; no production mutation is claimed until role-protected APIs are connected.
+- Admin and staff navigation has routes for all dashboard items, but route presence does not imply database persistence. See the persistence status below; mock data is enabled only with `NEXT_PUBLIC_USE_MOCK_API=true` in non-production.
 - The admin Tours screen now exposes a package/departure creation form with title, destination, duration, starting/adult/child pricing, departure date, capacity, cover image URL/upload, gallery image upload, and description fields. Wire the submit payload to `POST /api/v1/admin/packages` and media to the approved Cloudinary upload flow.
 - Staff checkpoint updates now persist in the browser demo store and are read by the admin Tour Status Monitor. Replace the demo store with `GET/PATCH /api/v1/departures/:departureId/checkpoints` for staff and `GET /api/v1/admin/departures/:departureId/checkpoints` for admin monitoring. Checkpoint records should include `id`, `title`, `location`, `scheduledTime`, `status`, and `updatedAt`.
 - Checkpoint cards now use fixed status/action sizing and responsive spacing; the staff Add Checkpoint action is intentionally separated below the scheduled-time field to prevent overlap. Chrome hover/click verification remains pending because browser access is unavailable in the current environment.
@@ -171,3 +179,9 @@ The current demo uses the browser key `tour-ostad-checkpoints` only to let the s
 ### Verification status
 
 `npm run typecheck`, `npm test`, and `npm run build` pass. The smoke test verifies 34 required files and integration/design contracts, and the build generates the admin/staff routes. Native selects are absent from `app/` and `components/`. Automated Chrome hover/click verification remains open because browser access was unavailable in the local environment.
+
+### Persistence status
+
+The authenticated admin profile (name, mobile, profession, office location, bio, avatar, and password-change timestamp) is stored on the MongoDB user record through `/api/v1/me`. The login email is read-only here because changing it requires a verified email-change flow. Two-factor sign-in is not enabled; the profile page does not present a non-functional toggle.
+
+Admin overview, bookings, participants, custom-tour requests, notification delivery logs, reports, profile, package/departure management, staff, checkpoints, and protected payment/email/workspace settings now use MongoDB-backed APIs in live mode. This is not a claim that the entire Admin console or app is database-synchronized: the homepage CMS editor and tour history/debrief remain browser-only, company defaults in settings remain local, and customer/account/public screens still need a separate integration pass. Demo mode intentionally uses browser storage when `NEXT_PUBLIC_USE_MOCK_API=true` outside production. Do not claim cross-device synchronization for any of the remaining local-only business data.

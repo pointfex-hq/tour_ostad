@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AdminShell } from '@/components/admin-shell';
 import { useLanguage } from '@/components/language-provider';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
+import { LiveAdminNotifications } from '@/components/live-admin-notifications';
 import {
   DEFAULT_ADMIN_NOTIFICATIONS,
   readStore,
@@ -40,6 +42,10 @@ function severityBadgeClass(severity: AdminNotificationItem['severity']) {
 }
 
 export default function AdminNotificationsPage() {
+  return USE_MOCK_API ? <DemoAdminNotificationsPage /> : <LiveAdminNotifications />;
+}
+
+function DemoAdminNotificationsPage() {
   const { t, localizeDigits } = useLanguage();
   const [items, setItems] = useState<AdminNotificationItem[]>(
     DEFAULT_ADMIN_NOTIFICATIONS,

@@ -41,6 +41,8 @@ export const operationsCollections: CollectionDefinition[] = [
       emergencyContact: optionalString,
       joinedAt: optionalDateField,
       disabledAt: optionalDateField,
+      deletedAt: optionalDateField,
+      deletedBy: { bsonType: ['objectId', 'null'] },
       ...auditFields,
     },
     ['userId', 'employeeCode', 'role', 'status', 'createdAt', 'updatedAt'],

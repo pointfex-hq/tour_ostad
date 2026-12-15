@@ -2,6 +2,7 @@
 
 import './language-switch.css';
 import './site-footer.css';
+import './site-header.css';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { FormEvent, useState } from 'react';
@@ -21,7 +22,7 @@ export function SiteHeader() {
   const toggleLanguage = () => setLanguage(language === 'en' ? 'bn' : 'en');
 
   return (
-    <header className="site-header">
+    <header className="site-header site-header-pill">
       <Link className="brand" href="/" onClick={() => setMenuOpen(false)}>
         <img src="/assets/Logo.png" alt="" />{' '}
         <span>

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { ObjectId } from 'mongodb';
 import { COLLECTIONS } from '../lib/db/collection-names';
 import { EmailDeliveryError, type EmailMessage } from '../lib/notifications/email-sender';
+import { classifySmtpFailure } from '../lib/notifications/gmail-email-sender';
 import {
   processNextQueuedEmail,
   queueEmailNotification,
@@ -17,6 +18,20 @@ import {
 import { NotificationTemplateError, renderNotificationTemplate } from '../lib/notifications/template-engine';
 
 type StoredDocument = Record<string, unknown> & { _id: ObjectId };
+
+test('reports Gmail credential and connection failures with actionable messages', () => {
+  const authFailure = classifySmtpFailure(Object.assign(new Error('authentication failed'), {
+    code: 'EAUTH',
+    responseCode: 535,
+  }));
+  assert.equal(authFailure.code, 'SMTP_AUTH_FAILED');
+  assert.match(authFailure.message, /Gmail App Password/i);
+
+  const connectionFailure = classifySmtpFailure(Object.assign(new Error('timeout'), {
+    code: 'ETIMEDOUT',
+  }));
+  assert.equal(connectionFailure.code, 'SMTP_CONNECTION_FAILED');
+});
 
 function createFakeDb() {
   const notifications: StoredDocument[] = [];

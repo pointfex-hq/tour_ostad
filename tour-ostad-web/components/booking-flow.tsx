@@ -224,7 +224,7 @@ export function BookingFlow({ tour }: { tour: Tour }) {
   const [step, setStep] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [counts, setCounts] = useState({ adult: 2, child: 1, infant: 0 });
+  const [counts, setCounts] = useState({ adult: 1, child: 0, infant: 0 });
 
   const departure = tour.departures[0];
   const paidSeats = counts.adult + counts.child;

@@ -9,6 +9,7 @@ export const staffBn: Record<string, string> = {
   'Departure checklist': 'যাত্রাপূর্ব তালিকা',
   'Tour itinerary': 'ট্যুর সূচি',
   'Checkpoint management': 'চেকপয়েন্ট ব্যবস্থাপনা',
+  'Tour departure': 'ট্যুর যাত্রা',
   'Incident reports': 'ঘটনার প্রতিবেদন',
   'Notifications': 'বিজ্ঞপ্তি',
   'Profile & settings': 'প্রোফাইল ও সেটিংস',
@@ -323,8 +324,8 @@ export const staffBn: Record<string, string> = {
 
   // Checkpoint Management (/staff/checkpoints & CheckpointManager)
   'Move the day forward.': 'যাত্রার প্রতিটি ধাপ এগিয়ে নিন।',
-  'Update each checkpoint so guests, coordinators, and admins share the same trip status.':
-    'প্রতিটি চেকপয়েন্ট হালনাগাদ করুন যেন অতিথি, সমন্বয়কারী ও অ্যাডমিন একই তথ্য দেখতে পান।',
+  'Add or update checkpoints so guests, coordinators, and admins share the same trip status.':
+    'চেকপয়েন্ট যোগ বা হালনাগাদ করুন যেন অতিথি, সমন্বয়কারী ও অ্যাডমিন একই তথ্য দেখতে পান।',
   'Tour journey': 'ট্যুর যাত্রা',
   'checkpoints covered': 'চেকপয়েন্ট সম্পন্ন',
   'Live tour monitoring': 'সরাসরি ট্যুর পর্যবেক্ষণ',

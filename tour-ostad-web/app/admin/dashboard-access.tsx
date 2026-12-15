@@ -1,5 +1,6 @@
 'use client';
 import { createContext, useContext, useState } from 'react';
+import { PasswordInput } from '@/components/password-input';
 const Access = createContext('');
 export function DashboardAccess({ children }: { children: React.ReactNode }) {
   const [key, setKey] = useState('');
@@ -14,10 +15,9 @@ export function DashboardAccess({ children }: { children: React.ReactNode }) {
             e.currentTarget.reset();
           }}
         >
-          <input
-            type="password"
+          <PasswordInput
+            label="Admin access key"
             name="key"
-            aria-label="Admin access key"
             required
           />
           <button className="outline-button">Connect</button>

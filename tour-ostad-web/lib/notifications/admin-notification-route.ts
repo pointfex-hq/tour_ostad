@@ -12,6 +12,7 @@ export async function runAdminNotificationRoute(
   request: Request,
   scope: string,
   handler: (context: { db: Db; actor: AdminActor; correlation: string }) => Promise<AdminNotificationResult>,
+  accessDeniedAction = 'notification.admin.access.denied',
 ): Promise<Response> {
   const correlation = correlationId(request);
   try {
@@ -25,15 +26,19 @@ export async function runAdminNotificationRoute(
     return response;
   } catch (error) {
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-      await recordAudit({
-        actorType: 'staff',
-        action: 'notification.admin.access.denied',
-        targetType: 'notification',
-        targetId: new URL(request.url).pathname,
-        outcome: 'failure',
-        reason: error.message,
-        correlationId: correlation,
-      });
+      try {
+        await recordAudit({
+          actorType: 'staff',
+          action: accessDeniedAction,
+          targetType: 'notification',
+          targetId: new URL(request.url).pathname,
+          outcome: 'failure',
+          reason: error.message,
+          correlationId: correlation,
+        });
+      } catch {
+        console.error(`[${scope}] failed to record access-denied audit event.`);
+      }
     }
     const response = fail(error, correlation);
     response.headers.set('Cache-Control', 'private, no-store');

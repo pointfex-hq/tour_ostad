@@ -81,6 +81,9 @@ export default function AdminTourHistoryPage() {
         </div>
       }
     >
+      <p className="admin-section-note" role="note">
+        {t('This archive is browser-local demo data. Departure history, ratings, and trip debriefs are not yet stored in MongoDB.')}
+      </p>
       <div className="admin-kpi-grid">
         <div className="admin-kpi-card">
           <div className="admin-kpi-top">

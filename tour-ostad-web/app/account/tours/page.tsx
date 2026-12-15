@@ -289,6 +289,22 @@ export default function UserExploreToursPage() {
                       >
                         {t(day.body)}
                       </p>
+                      {!!day.slots?.length && (
+                        <div className="user-tour-schedule">
+                          <strong>{t('Day & night schedule')}</strong>
+                          {day.slots.map((slot, index) => (
+                            <div
+                              className="user-tour-schedule-row"
+                              key={`${slot.time}-${index}`}
+                            >
+                              <span>
+                                {localizeDigits(slot.time)} · {t(slot.window)}
+                              </span>
+                              <p>{t(slot.activity)}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

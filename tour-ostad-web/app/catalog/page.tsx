@@ -5,13 +5,15 @@ import { useEffect, useState } from 'react';
 import { tours } from '@/lib/mock-data';
 import { TourCard } from '@/components/tour-card';
 import { DestinationCombobox } from '@/components/destination-combobox';
+import { DurationRangeFields } from '@/components/duration-range-fields';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
-
-const DESTINATION_OPTIONS = ['Anywhere', 'Sajek Valley', 'Saint Martin', 'Sylhet', 'Sundarbans'];
-const STYLE_OPTIONS = ['All trip styles', 'Mountains', 'Beach', 'Green and wild'];
-const DURATION_OPTIONS = ['Any duration', '1-2 days', '3-4 days'];
-const SORT_OPTIONS = ['Sort: Recommended', 'Price: low to high', 'Duration: shortest first'];
+import {
+  DESTINATION_OPTIONS,
+  DURATION_OPTIONS,
+  SORT_OPTIONS,
+  STYLE_OPTIONS,
+} from '@/lib/catalog-search-options';
 
 const TOUR_STYLES: Record<string, string> = {
   'pkg-sajek': 'Mountains',
@@ -28,8 +30,11 @@ function normalizeQuery(raw: string) {
 export default function CatalogPage() {
   const { t, localizeDigits } = useLanguage();
   const [query, setQuery] = useState('');
+  const [departureDate, setDepartureDate] = useState('');
   const [type, setType] = useState('All trip styles');
   const [duration, setDuration] = useState('Any duration');
+  const [durationMin, setDurationMin] = useState('');
+  const [durationMax, setDurationMax] = useState('');
   const [sort, setSort] = useState('Sort: Recommended');
 
   useEffect(() => {
@@ -38,22 +43,63 @@ export default function CatalogPage() {
     if (initialQuery) {
       setQuery(initialQuery === 'Anywhere' ? '' : initialQuery);
     }
+    setDepartureDate(params.get('when') || '');
+    const initialType = params.get('type') || '';
+    const initialDuration = params.get('duration') || '';
+    const initialDurationMin = params.get('durationMin') || '';
+    const initialDurationMax = params.get('durationMax') || '';
+    const initialSort = params.get('sort') || '';
     const initialMood = params.get('mood') || '';
-    if (initialMood === 'Wild and high') setType('Mountains');
-    if (initialMood === 'Sea and sun') setType('Beach');
+    if (STYLE_OPTIONS.includes(initialType)) {
+      setType(initialType);
+    } else if (initialMood === 'Wild and high') {
+      setType('Mountains');
+    } else if (initialMood === 'Sea and sun') {
+      setType('Beach');
+    }
+    if (DURATION_OPTIONS.includes(initialDuration)) {
+      setDuration(initialDuration);
+    } else if (initialDurationMin || initialDurationMax) {
+      setDuration('Custom duration');
+    }
+    if (
+      /^\d+$/.test(initialDurationMin) &&
+      Number(initialDurationMin) >= 1 &&
+      Number(initialDurationMin) <= 90
+    ) {
+      setDurationMin(initialDurationMin);
+    }
+    if (
+      /^\d+$/.test(initialDurationMax) &&
+      Number(initialDurationMax) >= 1 &&
+      Number(initialDurationMax) <= 90
+    ) {
+      setDurationMax(initialDurationMax);
+    }
+    if (SORT_OPTIONS.includes(initialSort)) setSort(initialSort);
   }, []);
 
   const searchNeedle = normalizeQuery(query).toLowerCase();
 
-  const results = tours.filter(
-    (tour) =>
+  const results = tours.filter((tour) => {
+    const matchesDuration =
+      duration === 'Any duration' ||
+      (duration === '1-2 days' && tour.durationDays <= 2) ||
+      (duration === '3-4 days' &&
+        tour.durationDays >= 3 &&
+        tour.durationDays <= 4) ||
+      (duration === 'Custom duration' &&
+        (!durationMin || tour.durationDays >= Number(durationMin)) &&
+        (!durationMax || tour.durationDays <= Number(durationMax)));
+
+    return (
       (tour.title + ' ' + tour.destination).toLowerCase().includes(searchNeedle) &&
+      (!departureDate ||
+        tour.departures.some((departure) => departure.date === departureDate)) &&
       (type === 'All trip styles' || TOUR_STYLES[tour.id] === type) &&
-      (duration === 'Any duration' ||
-        (duration === '1-2 days'
-          ? tour.durationDays <= 2
-          : tour.durationDays >= 3 && tour.durationDays <= 4)),
-  );
+      matchesDuration
+    );
+  });
 
   if (sort === 'Price: low to high') {
     results.sort((a, b) => a.startingPrice.amount - b.startingPrice.amount);
@@ -64,14 +110,18 @@ export default function CatalogPage() {
 
   const hasActiveFilters =
     Boolean(searchNeedle) ||
+    Boolean(departureDate) ||
     type !== 'All trip styles' ||
     duration !== 'Any duration' ||
     sort !== 'Sort: Recommended';
 
   function resetFilters() {
     setQuery('');
+    setDepartureDate('');
     setType('All trip styles');
     setDuration('Any duration');
+    setDurationMin('');
+    setDurationMax('');
     setSort('Sort: Recommended');
   }
 
@@ -120,6 +170,17 @@ export default function CatalogPage() {
           value={duration}
           onChange={setDuration}
           options={DURATION_OPTIONS}
+          className="catalog-search-duration"
+          customOption="Custom duration"
+          customContent={
+            <DurationRangeFields
+              idPrefix="catalog-duration"
+              min={durationMin}
+              max={durationMax}
+              onMinChange={setDurationMin}
+              onMaxChange={setDurationMax}
+            />
+          }
         />
         <StyledDropdown
           icon="↕"

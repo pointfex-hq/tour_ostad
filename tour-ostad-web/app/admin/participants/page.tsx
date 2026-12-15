@@ -2,9 +2,14 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { AdminShell, AdminTable } from '@/components/admin-shell';
+import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
+import { LiveAdminParticipants } from '@/components/live-admin-participants';
 import {
   DEFAULT_PARTICIPANTS,
+  DEFAULT_BOOKINGS,
+  pushAdminNotification,
   readStore,
   STORE_KEYS,
   writeStore,
@@ -12,6 +17,10 @@ import {
 } from '@/lib/admin-store';
 
 export default function AdminParticipantsPage() {
+  return USE_MOCK_API ? <DemoAdminParticipantsPage /> : <LiveAdminParticipants />;
+}
+
+function DemoAdminParticipantsPage() {
   const { t, localizeDigits } = useLanguage();
   const [participants, setParticipants] =
     useState<AdminParticipantRecord[]>(DEFAULT_PARTICIPANTS);
@@ -19,6 +28,8 @@ export default function AdminParticipantsPage() {
   const [tourFilter, setTourFilter] = useState('All tours');
   const [activeId, setActiveId] = useState<string | null>(null);
   const [toast, setToast] = useState('');
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
 
   useEffect(() => {
     setParticipants(readStore(STORE_KEYS.participants, DEFAULT_PARTICIPANTS));
@@ -27,7 +38,9 @@ export default function AdminParticipantsPage() {
   const tourNames = useMemo(
     () => [
       'All tours',
-      ...Array.from(new Set(participants.map((p) => p.tourTitle))),
+      ...Array.from(new Set(participants.map((p) => p.tourTitle))).sort(
+        (a, b) => a.localeCompare(b),
+      ),
     ],
     [participants],
   );
@@ -64,6 +77,44 @@ export default function AdminParticipantsPage() {
         `${person.name} marked as ${person.checkedIn ? 'Checked in' : 'Awaiting arrival'}.`,
       );
     }
+  }
+
+  function cancelParticipantBooking() {
+    if (!activeParticipant || cancelReason.trim().length < 5) return;
+    const next: AdminParticipantRecord[] = participants.map((participant) =>
+      participant.id === activeParticipant.id
+        ? {
+            ...participant,
+            bookingStatus: 'Cancelled' as const,
+            checkedIn: false,
+            paymentStatus: 'Refunded' as const,
+          }
+        : participant,
+    );
+    setParticipants(next);
+    writeStore(STORE_KEYS.participants, next);
+
+    const storedBookings = readStore(STORE_KEYS.bookings, DEFAULT_BOOKINGS);
+    const bookingUpdated = storedBookings.map((booking) =>
+      booking.reference === activeParticipant.bookingRef
+        ? { ...booking, status: 'Cancelled' as const }
+        : booking,
+    );
+    writeStore(STORE_KEYS.bookings, bookingUpdated);
+
+    pushAdminNotification({
+      category: 'Payments',
+      severity: 'urgent',
+      icon: '×',
+      title: `Booking #${activeParticipant.bookingRef} cancelled`,
+      body: `${activeParticipant.name} — ${activeParticipant.tourTitle}. Reason: ${cancelReason.trim()}`,
+      actor: 'Admin Participants',
+      actionLabel: 'Open booking →',
+      actionHref: '/admin/bookings',
+    });
+    setToast(`Booking #${activeParticipant.bookingRef} cancelled successfully.`);
+    setConfirmCancel(false);
+    setCancelReason('');
   }
 
   function exportManifestCsv() {
@@ -114,9 +165,17 @@ export default function AdminParticipantsPage() {
   const activeParticipant = activeId
     ? participants.find((p) => p.id === activeId) ?? null
     : null;
+  const hasFilters = Boolean(query.trim()) || tourFilter !== 'All tours';
+
+  function clearFilters() {
+    setQuery('');
+    setTourFilter('All tours');
+  }
 
   useEffect(() => {
     if (!activeParticipant) return;
+    setConfirmCancel(false);
+    setCancelReason('');
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
@@ -192,7 +251,7 @@ export default function AdminParticipantsPage() {
       </div>
 
       <section className="admin-card">
-        <div className="admin-toolbar">
+        <div className="admin-toolbar participant-filters">
           <div className="admin-search-wrap">
             <span className="admin-search-icon" aria-hidden="true">
               ⌕
@@ -206,23 +265,24 @@ export default function AdminParticipantsPage() {
               aria-label={t('Participants')}
             />
           </div>
+          <StyledDropdown
+            label="Filter by tour"
+            value={tourFilter}
+            options={tourNames}
+            onChange={setTourFilter}
+            className="participant-tour-filter"
+          />
+        </div>
 
-          <div
-            className="admin-filter-tabs"
-            role="group"
-            aria-label={t('All tours')}
-          >
-            {tourNames.map((name) => (
-              <button
-                key={name}
-                type="button"
-                className={`admin-tab-btn${tourFilter === name ? ' is-active' : ''}`}
-                onClick={() => setTourFilter(name)}
-              >
-                {t(name)}
-              </button>
-            ))}
-          </div>
+        <div className="participant-filter-summary" aria-live="polite">
+          <span>
+            {t('Matching participants')}: {localizeDigits(visible.length)}
+          </span>
+          {hasFilters && (
+            <button type="button" className="soft-button" onClick={clearFilters}>
+              {t('Clear filters')}
+            </button>
+          )}
         </div>
 
         {toast && (
@@ -286,7 +346,13 @@ export default function AdminParticipantsPage() {
                     </td>
                     <td>
                       <span
-                        className={`admin-badge ${p.bookingStatus === 'Confirmed' ? 'is-confirmed' : 'is-pending'}`}
+                        className={`admin-badge ${
+                          p.bookingStatus === 'Confirmed'
+                            ? 'is-confirmed'
+                            : p.bookingStatus === 'Cancelled'
+                              ? 'is-cancelled'
+                              : 'is-pending'
+                        }`}
                       >
                         {t(p.bookingStatus)}
                       </span>
@@ -453,7 +519,48 @@ export default function AdminParticipantsPage() {
             </div>
 
             <div className="admin-modal-footer">
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                {confirmCancel ? (
+                  <>
+                    <label className="admin-field" style={{ minWidth: 220 }}>
+                      <span>Cancellation reason</span>
+                      <input
+                        value={cancelReason}
+                        onChange={(event) => setCancelReason(event.target.value)}
+                        placeholder="Enter at least 5 characters"
+                        autoFocus
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="soft-button"
+                      onClick={() => {
+                        setConfirmCancel(false);
+                        setCancelReason('');
+                      }}
+                    >
+                      Keep booking
+                    </button>
+                    <button
+                      type="button"
+                      className="red-button"
+                      disabled={cancelReason.trim().length < 5}
+                      onClick={cancelParticipantBooking}
+                    >
+                      Confirm cancellation
+                    </button>
+                  </>
+                ) : (
+                  activeParticipant.bookingStatus !== 'Cancelled' && (
+                    <button
+                      type="button"
+                      className="red-button"
+                      onClick={() => setConfirmCancel(true)}
+                    >
+                      Cancel booking
+                    </button>
+                  )
+                )}
                 {visible.length > 1 && activeIndex >= 0 && (
                   <>
                     <button

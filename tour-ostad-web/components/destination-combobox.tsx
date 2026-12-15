@@ -1,11 +1,19 @@
 'use client';
 
 import './destination-combobox.css';
-import { KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useLanguage } from '@/components/language-provider';
 
 type DestinationComboboxProps = {
-  icon?: string;
+  icon?: ReactNode;
   label: string;
   name?: string;
   placeholder?: string;

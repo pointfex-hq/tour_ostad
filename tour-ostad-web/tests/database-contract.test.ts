@@ -52,11 +52,72 @@ test('protects identity, booking, payment, and catalog uniqueness', () => {
     startsAt: 1,
     endsAt: 1,
   });
+  assert.equal(index(COLLECTIONS.emailSettings, 'uq_email_settings_key').unique, true);
+  assert.equal(index(COLLECTIONS.paymentGatewaySettings, 'uq_payment_gateway_settings_key').unique, true);
+  assert.equal(index(COLLECTIONS.workspaceKeySettings, 'uq_workspace_key_settings_role').unique, true);
+});
+
+test('validates custom tour requests and indexes the admin work queue', () => {
+  const definitionValue = definition(COLLECTIONS.customTours);
+  const schema = definitionValue.validator.$jsonSchema;
+  assert.deepEqual(schema.properties.status.enum, ['New', 'Reviewing', 'Contacted', 'Closed']);
+  assert.deepEqual(schema.properties.adminNotes.bsonType, ['string', 'null']);
+  assert.deepEqual(index(COLLECTIONS.customTours, 'ix_custom_tours_status_created').key, {
+    status: 1,
+    createdAt: -1,
+  });
+});
+
+test('stores profile details and password-change time with the account', () => {
+  const userSchema = definition(COLLECTIONS.users).validator.$jsonSchema;
+  for (const field of ['profession', 'officeLocation', 'bio', 'avatarUrl']) {
+    assert.deepEqual(userSchema.properties[field].bsonType, ['string', 'null']);
+  }
+  assert.deepEqual(userSchema.properties.passwordChangedAt.bsonType, ['date', 'null']);
+});
+
+test('stores email credentials only as versioned authenticated ciphertext', () => {
+  const schema = definition(COLLECTIONS.emailSettings).validator.$jsonSchema;
+  assert.deepEqual(
+    schema.properties.encryptedAppPassword.properties.algorithm.enum,
+    ['aes-256-gcm'],
+  );
+  assert.deepEqual(
+    schema.properties.encryptedAppPassword.required,
+    ['algorithm', 'iv', 'ciphertext', 'tag', 'keyVersion'],
+  );
+});
+
+test('stores SSLCommerz credentials only as versioned authenticated ciphertext', () => {
+  const schema = definition(COLLECTIONS.paymentGatewaySettings).validator.$jsonSchema;
+  assert.deepEqual(
+    schema.properties.encryptedStorePassword.properties.algorithm.enum,
+    ['aes-256-gcm'],
+  );
+  assert.deepEqual(
+    schema.properties.encryptedStorePassword.required,
+    ['algorithm', 'iv', 'ciphertext', 'tag', 'keyVersion'],
+  );
+  assert.ok(!('storePassword' in schema.properties));
+});
+
+test('stores workspace access keys only as salted Scrypt hashes', () => {
+  const schema = definition(COLLECTIONS.workspaceKeySettings).validator.$jsonSchema;
+  assert.deepEqual(schema.properties.keyHash.properties.algorithm.enum, ['scrypt-v1']);
+  assert.deepEqual(schema.properties.keyHash.required, ['algorithm', 'salt', 'digest']);
+  assert.ok(!('key' in schema.properties));
+});
+
+test('preserves staff history metadata when removing an account from the directory', () => {
+  const staffSchema = definition(COLLECTIONS.staff).validator.$jsonSchema;
+  assert.deepEqual(staffSchema.properties.deletedAt.bsonType, ['date', 'null']);
+  assert.deepEqual(staffSchema.properties.deletedBy.bsonType, ['objectId', 'null']);
 });
 
 test('defines expiry indexes for seat holds and authentication tokens', () => {
   assert.equal(index(COLLECTIONS.seatHolds, 'ttl_seat_holds_expires_at').expireAfterSeconds, 0);
   assert.equal(index(COLLECTIONS.authTokens, 'ttl_auth_tokens_expires_at').expireAfterSeconds, 0);
+  assert.ok(definition(COLLECTIONS.authTokens).validator.$jsonSchema.properties.type.enum.includes('PasswordResetOtp'));
 });
 
 test('rejects double precision values for money fields', () => {

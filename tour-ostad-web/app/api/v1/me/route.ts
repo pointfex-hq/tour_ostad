@@ -6,8 +6,18 @@ import { getDatabase } from '@/lib/db/get-database';
 import { COLLECTIONS } from '@/lib/db/collection-names';
 import { parseJsonBody } from '@/lib/server/validate';
 
-const profile = z.object({ name: z.string().trim().min(1).max(120).optional(),
-  mobile: z.string().regex(/^(?:\+?88)?01[3-9]\d{8}$/).optional(), preferredLanguage: z.enum(['en', 'bn']).optional() })
+const profile = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  mobile: z.string().trim().regex(/^(?:\+?88)?01[3-9]\d{8}$/).optional(),
+  preferredLanguage: z.enum(['en', 'bn']).optional(),
+  profession: z.string().trim().max(120).optional(),
+  officeLocation: z.string().trim().max(160).optional(),
+  bio: z.string().trim().max(1200).optional(),
+  avatarUrl: z.string().max(800_000).refine(
+    value => value === '' || /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value),
+    'Profile photo must be a supported image.',
+  ).optional(),
+})
   .strict().refine(data => Object.keys(data).length > 0);
 
 const handle = withApi(async (request, requestId) => {
@@ -15,7 +25,17 @@ const handle = withApi(async (request, requestId) => {
   const db = await getDatabase();
   const users = db.collection(COLLECTIONS.users);
   const filter = { _id: new ObjectId(actor.id), status: 'Active' };
-  const projection = { name: 1, email: 1, mobile: 1, preferredLanguage: 1 };
+  const projection = {
+    name: 1,
+    email: 1,
+    mobile: 1,
+    preferredLanguage: 1,
+    profession: 1,
+    officeLocation: 1,
+    bio: 1,
+    avatarUrl: 1,
+    passwordChangedAt: 1,
+  };
   let user;
   if (request.method === 'PATCH') {
     const input = await parseJsonBody(request, profile);

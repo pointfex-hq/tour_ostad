@@ -5,8 +5,8 @@ import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AdminShell, AdminTable } from '@/components/admin-shell';
 import { LivePackageManager } from '@/components/live-package-manager';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
 import { StyledDropdown } from '@/components/styled-dropdown';
-import { CheckpointManager } from '@/components/checkpoint-manager';
 import { useLanguage } from '@/components/language-provider';
 import {
   compressImageFile,
@@ -65,6 +65,11 @@ function createEmptyPackage(): AdminTourPackage {
             window: 'Evening',
             activity: 'Check into stay and sunset welcome walk.',
           },
+          {
+            time: '21:00',
+            window: 'Night',
+            activity: 'Dinner and rest at the accommodation.',
+          },
         ],
       },
       {
@@ -84,6 +89,11 @@ function createEmptyPackage(): AdminTourPackage {
             window: 'Evening',
             activity: 'Safe arrival at drop-off point.',
           },
+          {
+            time: '21:00',
+            window: 'Night',
+            activity: 'Settle in for the night after the return journey.',
+          },
         ],
       },
     ],
@@ -91,7 +101,7 @@ function createEmptyPackage(): AdminTourPackage {
 }
 
 export default function AdminToursPage() {
-  return process.env.NEXT_PUBLIC_USE_MOCK_API === 'false' ? (
+  return !USE_MOCK_API ? (
     <LivePackageManager />
   ) : (
     <DemoAdminToursPage />
@@ -112,7 +122,47 @@ function DemoAdminToursPage() {
 
   useEffect(() => {
     setTours(readStore(STORE_KEYS.tours, DEFAULT_ADMIN_TOURS));
+    if (new URLSearchParams(window.location.search).get('create') === '1') {
+      const fresh = createEmptyPackage();
+      setEditingId(null);
+      setDraft(fresh);
+      setInclusionsText(fresh.inclusions.join('\n'));
+      setExclusionsText(fresh.exclusions.join('\n'));
+      setShowForm(true);
+      window.history.replaceState(
+        window.history.state,
+        '',
+        window.location.pathname,
+      );
+    }
   }, []);
+
+  useEffect(() => {
+    if (!showForm) return;
+    const previousOverflow = document.body.style.overflow;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closePackageForm();
+      }
+    };
+
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+      previousFocus?.focus();
+    };
+  }, [showForm]);
+
+  function closePackageForm() {
+    setShowForm(false);
+    setEditingId(null);
+  }
 
   function openNewPackage() {
     const fresh = createEmptyPackage();
@@ -131,7 +181,6 @@ function DemoAdminToursPage() {
     setExclusionsText(pkg.exclusions.join('\n'));
     setShowForm(true);
     setToast('');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function handlePhotoUpload(event: ChangeEvent<HTMLInputElement>) {
@@ -190,6 +239,11 @@ function DemoAdminToursPage() {
             time: '08:30',
             window: 'Morning',
             activity: 'Breakfast and morning departure.',
+          },
+          {
+            time: '21:00',
+            window: 'Night',
+            activity: 'Dinner and rest at the accommodation.',
           },
         ],
       };
@@ -403,7 +457,7 @@ function DemoAdminToursPage() {
         <button
           type="button"
           className="admin-hero-cta"
-          onClick={() => (showForm ? setShowForm(false) : openNewPackage())}
+          onClick={() => (showForm ? closePackageForm() : openNewPackage())}
         >
           {showForm ? t('× Close builder') : t('+ Add package / tour')}
         </button>
@@ -461,7 +515,7 @@ function DemoAdminToursPage() {
         <button
           type="button"
           className="primary-button"
-          onClick={() => (showForm ? setShowForm(false) : openNewPackage())}
+          onClick={() => (showForm ? closePackageForm() : openNewPackage())}
         >
           {showForm ? t('Close package builder') : t('+ Add package / tour')}
         </button>
@@ -473,471 +527,504 @@ function DemoAdminToursPage() {
         </p>
       )}
 
-      {/* Full Package & Itinerary Studio Form */}
       {showForm && (
-        <form
-          className="tour-studio-form admin-form"
-          onSubmit={handleSavePackage}
+        <div
+          className="admin-modal-backdrop tour-studio-modal-backdrop"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              closePackageForm();
+            }
+          }}
         >
-          <div className="admin-card-head">
-            <div>
-              <div className="admin-card-eyebrow">
-                {editingId ? 'Edit tour package' : 'New tour package'}
-              </div>
-              <h2>
-                {editingId
-                  ? `Editing: ${draft.title}`
-                  : 'Create tour package, photos & day-by-day itinerary'}
-              </h2>
-              <p>
-                Changes saved here automatically update the tour catalog and
-                Staff Panel itinerary run-sheet.
-              </p>
-            </div>
-          </div>
-
-          {/* Step 1: Core Details & Pricing */}
-          <div className="tour-studio-section">
-            <div className="tour-studio-step">
-              <span>01</span>
-              <h3>Package details, dates &amp; pricing</h3>
-            </div>
-
-            <div className="admin-form-grid">
-              <label className="admin-field">
-                <span>Package title</span>
-                <input
-                  required
-                  value={draft.title}
-                  placeholder="e.g. Bandarban Cloud Lines"
-                  onChange={(e) =>
-                    setDraft((p) => ({ ...p, title: e.target.value }))
-                  }
-                />
-              </label>
-
-              <label className="admin-field">
-                <span>Destination</span>
-                <input
-                  required
-                  value={draft.destination}
-                  placeholder="e.g. Bandarban"
-                  onChange={(e) =>
-                    setDraft((p) => ({ ...p, destination: e.target.value }))
-                  }
-                />
-              </label>
-
-              <label className="admin-field">
-                <span>Highlight badge / tag</span>
-                <input
-                  value={draft.tag}
-                  placeholder="e.g. Most loved, Beach days, Fresh pick"
-                  onChange={(e) =>
-                    setDraft((p) => ({ ...p, tag: e.target.value }))
-                  }
-                />
-              </label>
-
-              <div className="admin-field admin-dropdown-field">
-                <span>Difficulty / pace</span>
-                <StyledDropdown
-                  label="Difficulty"
-                  value={draft.difficulty}
-                  options={['easy', 'moderate', 'challenging']}
-                  onChange={(val) =>
-                    setDraft((p) => ({
-                      ...p,
-                      difficulty: val as AdminTourPackage['difficulty'],
-                    }))
-                  }
-                />
-              </div>
-
-              <label className="admin-field">
-                <span>Adult price (BDT)</span>
-                <input
-                  type="number"
-                  min="0"
-                  required
-                  value={draft.adultPrice}
-                  onChange={(e) =>
-                    setDraft((p) => ({
-                      ...p,
-                      adultPrice: Number(e.target.value),
-                      startingPrice: Number(e.target.value),
-                    }))
-                  }
-                />
-              </label>
-
-              <label className="admin-field">
-                <span>Child price (BDT)</span>
-                <input
-                  type="number"
-                  min="0"
-                  value={draft.childPrice}
-                  onChange={(e) =>
-                    setDraft((p) => ({
-                      ...p,
-                      childPrice: Number(e.target.value),
-                    }))
-                  }
-                />
-              </label>
-
-              <label className="admin-field">
-                <span>Departure date</span>
-                <input
-                  type="date"
-                  required
-                  value={draft.departureDate}
-                  onChange={(e) =>
-                    setDraft((p) => ({ ...p, departureDate: e.target.value }))
-                  }
-                />
-              </label>
-
-              <label className="admin-field">
-                <span>Return date</span>
-                <input
-                  type="date"
-                  required
-                  value={draft.endDate}
-                  onChange={(e) =>
-                    setDraft((p) => ({ ...p, endDate: e.target.value }))
-                  }
-                />
-              </label>
-
-              <label className="admin-field">
-                <span>Meeting point</span>
-                <input
-                  required
-                  value={draft.meetingPoint}
-                  placeholder="e.g. Dhanmondi, Dhaka"
-                  onChange={(e) =>
-                    setDraft((p) => ({ ...p, meetingPoint: e.target.value }))
-                  }
-                />
-              </label>
-
-              <label className="admin-field">
-                <span>Seat capacity</span>
-                <input
-                  type="number"
-                  min="1"
-                  required
-                  value={draft.capacity}
-                  onChange={(e) => {
-                    const cap = Math.max(1, Number(e.target.value));
-                    setDraft((p) => ({
-                      ...p,
-                      capacity: cap,
-                      seatsLeft: editingId ? Math.min(p.seatsLeft, cap) : cap,
-                    }));
-                  }}
-                />
-              </label>
-
-              <div className="admin-field admin-dropdown-field">
-                <span>Publish status</span>
-                <StyledDropdown
-                  label="Publish status"
-                  value={draft.status}
-                  options={['Published', 'Draft', 'Archived']}
-                  onChange={(val) =>
-                    setDraft((p) => ({
-                      ...p,
-                      status: val as AdminTourPackage['status'],
-                    }))
-                  }
-                />
-              </div>
-
-              <label className="admin-field">
-                <span>Open seats remaining</span>
-                <input
-                  type="number"
-                  min="0"
-                  max={draft.capacity}
-                  value={draft.seatsLeft}
-                  onChange={(e) =>
-                    setDraft((p) => ({
-                      ...p,
-                      seatsLeft: Number(e.target.value),
-                    }))
-                  }
-                />
-              </label>
-
-              <label className="admin-field is-full">
-                <span>Tour description</span>
-                <textarea
-                  rows={3}
-                  required
-                  value={draft.description}
-                  placeholder="Describe the journey atmosphere, landscapes, and highlights..."
-                  onChange={(e) =>
-                    setDraft((p) => ({ ...p, description: e.target.value }))
-                  }
-                />
-              </label>
-
-              <label className="admin-field">
-                <span>Included in package (one per line)</span>
-                <textarea
-                  rows={4}
-                  value={inclusionsText}
-                  placeholder="Transport from Dhaka&#10;Accommodation&#10;Breakfast and dinner"
-                  onChange={(e) => setInclusionsText(e.target.value)}
-                />
-              </label>
-
-              <label className="admin-field">
-                <span>Not included / exclusions (one per line)</span>
-                <textarea
-                  rows={4}
-                  value={exclusionsText}
-                  placeholder="Personal shopping&#10;Travel insurance"
-                  onChange={(e) => setExclusionsText(e.target.value)}
-                />
-              </label>
-            </div>
-          </div>
-
-          {/* Step 2: Direct Multi-Photo Uploader */}
-          <div className="tour-studio-section">
-            <div className="tour-studio-section-head">
-              <div className="tour-studio-step">
-                <span>02</span>
-                <h3>Tour photos &amp; gallery (direct file upload)</h3>
-              </div>
-              <span className="admin-badge is-teal">
-                {draft.galleryImages.length} photo
-                {draft.galleryImages.length === 1 ? '' : 's'} attached
-              </span>
-            </div>
-
-            <label className="admin-upload-zone">
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handlePhotoUpload}
-              />
-              <strong>
-                {uploading
-                  ? 'Processing uploaded photos...'
-                  : '+ Click or drop multiple tour photos here'}
-              </strong>
-              <small>
-                Supports JPG, PNG, WebP, GIF, or AVIF — choose multiple files at
-                once, then pick your cover photo below.
-              </small>
-            </label>
-
-            {draft.galleryImages.length > 0 && (
-              <div className="tour-gallery-grid">
-                {draft.galleryImages.map((src, idx) => {
-                  const isCover = src === draft.coverImage;
-                  return (
-                    <div
-                      key={`${idx}-${src.slice(0, 28)}`}
-                      className={`tour-photo-tile${isCover ? ' is-cover' : ''}`}
-                    >
-                      <img src={src} alt={`Tour photo ${idx + 1}`} />
-                      {isCover && (
-                        <span className="tour-photo-cover-tag">Cover</span>
-                      )}
-                      <div className="tour-photo-actions">
-                        <button
-                          type="button"
-                          onClick={() => setCoverPhoto(src)}
-                        >
-                          {isCover ? '✓ Cover' : 'Set cover'}
-                        </button>
-                        <button
-                          type="button"
-                          className="is-remove"
-                          onClick={() => removePhoto(idx)}
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Step 3: Full Day-by-Day Itinerary Builder */}
-          <div className="tour-studio-section">
-            <div className="tour-studio-section-head">
-              <div className="tour-studio-step">
-                <span>03</span>
-                <h3>Day-by-day itinerary &amp; staff run-sheet</h3>
+          <div
+            className="admin-modal is-wide tour-studio-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tour-studio-modal-title"
+          >
+            <div className="admin-modal-header">
+              <div>
+                <span className="admin-hero-badge">
+                  {editingId ? 'Edit tour package' : 'New tour package'}
+                </span>
+                <h3 id="tour-studio-modal-title">
+                  {editingId
+                    ? `Editing: ${draft.title}`
+                    : 'Create tour package, photos & day-by-day itinerary'}
+                </h3>
+                <p>
+                  Changes saved here automatically update the tour catalog and
+                  Staff Panel itinerary run-sheet.
+                </p>
               </div>
               <button
                 type="button"
-                className="soft-button"
-                onClick={addItineraryDay}
+                className="admin-modal-close"
+                aria-label="Close tour package form"
+                onClick={closePackageForm}
               >
-                + Add day
+                ×
               </button>
             </div>
 
-            <div className="itinerary-builder-list">
-              {draft.itinerary.map((day, dayIdx) => (
-                <div className="itinerary-day-editor" key={`${day.day}-${dayIdx}`}>
-                  <div className="itinerary-day-editor-head">
-                    <span className="itinerary-day-badge">{day.day}</span>
-                    {draft.itinerary.length > 1 && (
-                      <button
-                        type="button"
-                        className="admin-row-btn is-danger"
-                        onClick={() => removeItineraryDay(dayIdx)}
-                      >
-                        Delete {day.day}
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="admin-form-grid">
-                    <label className="admin-field">
-                      <span>Day headline</span>
-                      <input
-                        required
-                        value={day.title}
-                        placeholder="e.g. Arrive softly"
-                        onChange={(e) =>
-                          updateItineraryDay(dayIdx, { title: e.target.value })
-                        }
-                      />
-                    </label>
-                    <label className="admin-field">
-                      <span>Day pace / theme</span>
-                      <input
-                        value={day.pace}
-                        placeholder="e.g. Departure & hill climb"
-                        onChange={(e) =>
-                          updateItineraryDay(dayIdx, { pace: e.target.value })
-                        }
-                      />
-                    </label>
-                    <label className="admin-field is-full">
-                      <span>Guest-facing summary</span>
-                      <input
-                        required
-                        value={day.body}
-                        placeholder="Short description shown on tour page and staff brief"
-                        onChange={(e) =>
-                          updateItineraryDay(dayIdx, { body: e.target.value })
-                        }
-                      />
-                    </label>
-                    <label className="admin-field is-full">
-                      <span>Staff coordination note (shown in Staff Panel)</span>
-                      <input
-                        value={day.staffNote}
-                        placeholder="e.g. Confirm army escort slot 45 mins prior"
-                        onChange={(e) =>
-                          updateItineraryDay(dayIdx, {
-                            staffNote: e.target.value,
-                          })
-                        }
-                      />
-                    </label>
-                  </div>
-
-                  {/* Timed Run-Sheet Slots */}
-                  <div className="itinerary-slots-box">
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <strong style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-                        TIMED SCHEDULE SLOTS
-                      </strong>
-                      <button
-                        type="button"
-                        className="admin-row-btn"
-                        onClick={() => addSlot(dayIdx)}
-                      >
-                        + Add time slot
-                      </button>
-                    </div>
-                    {day.slots.map((slot, slotIdx) => (
-                      <div className="itinerary-slot-editor" key={slotIdx}>
-                        <input
-                          value={slot.time}
-                          placeholder="07:00"
-                          aria-label="Slot time"
-                          onChange={(e) =>
-                            updateSlot(dayIdx, slotIdx, 'time', e.target.value)
-                          }
-                        />
-                        <input
-                          value={slot.window}
-                          placeholder="Morning"
-                          aria-label="Time window"
-                          onChange={(e) =>
-                            updateSlot(
-                              dayIdx,
-                              slotIdx,
-                              'window',
-                              e.target.value,
-                            )
-                          }
-                        />
-                        <input
-                          value={slot.activity}
-                          placeholder="What happens at this time..."
-                          aria-label="Slot activity"
-                          onChange={(e) =>
-                            updateSlot(
-                              dayIdx,
-                              slotIdx,
-                              'activity',
-                              e.target.value,
-                            )
-                          }
-                        />
-                        <button
-                          type="button"
-                          className="admin-row-btn is-danger"
-                          onClick={() => removeSlot(dayIdx, slotIdx)}
-                        >
-                          ×
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button type="submit" className="primary-button">
-              {editingId ? 'Save package changes' : 'Publish tour package'}
-            </button>
-            <button
-              type="button"
-              className="soft-button"
-              onClick={() => {
-                setShowForm(false);
-                setEditingId(null);
-              }}
+            <form
+              className="tour-studio-form admin-form tour-studio-modal-form"
+              onSubmit={handleSavePackage}
             >
-              Cancel
-            </button>
+
+              {/* Step 1: Core Details & Pricing */}
+              <div className="tour-studio-section">
+                <div className="tour-studio-step">
+                  <span>01</span>
+                  <h3>Package details, dates &amp; pricing</h3>
+                </div>
+
+                <div className="admin-form-grid">
+                  <label className="admin-field">
+                    <span>Package title</span>
+                    <input
+                      required
+                      autoFocus
+                      value={draft.title}
+                      placeholder="e.g. Bandarban Cloud Lines"
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, title: e.target.value }))
+                      }
+                    />
+                  </label>
+
+                  <label className="admin-field">
+                    <span>Destination</span>
+                    <input
+                      required
+                      value={draft.destination}
+                      placeholder="e.g. Bandarban"
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, destination: e.target.value }))
+                      }
+                    />
+                  </label>
+
+                  <label className="admin-field">
+                    <span>Highlight badge / tag</span>
+                    <input
+                      value={draft.tag}
+                      placeholder="e.g. Most loved, Beach days, Fresh pick"
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, tag: e.target.value }))
+                      }
+                    />
+                  </label>
+
+                  <div className="admin-field admin-dropdown-field">
+                    <span>Difficulty / pace</span>
+                    <StyledDropdown
+                      label="Difficulty"
+                      value={draft.difficulty}
+                      options={['easy', 'moderate', 'challenging']}
+                      onChange={(val) =>
+                        setDraft((p) => ({
+                          ...p,
+                          difficulty: val as AdminTourPackage['difficulty'],
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <label className="admin-field">
+                    <span>Adult price (BDT)</span>
+                    <input
+                      type="number"
+                      min="0"
+                      required
+                      value={draft.adultPrice}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          adultPrice: Number(e.target.value),
+                          startingPrice: Number(e.target.value),
+                        }))
+                      }
+                    />
+                  </label>
+
+                  <label className="admin-field">
+                    <span>Child price (BDT)</span>
+                    <input
+                      type="number"
+                      min="0"
+                      value={draft.childPrice}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          childPrice: Number(e.target.value),
+                        }))
+                      }
+                    />
+                  </label>
+
+                  <label className="admin-field">
+                    <span>Departure date</span>
+                    <input
+                      type="date"
+                      required
+                      value={draft.departureDate}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, departureDate: e.target.value }))
+                      }
+                    />
+                  </label>
+
+                  <label className="admin-field">
+                    <span>Return date</span>
+                    <input
+                      type="date"
+                      required
+                      value={draft.endDate}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, endDate: e.target.value }))
+                      }
+                    />
+                  </label>
+
+                  <label className="admin-field">
+                    <span>Meeting point</span>
+                    <input
+                      required
+                      value={draft.meetingPoint}
+                      placeholder="e.g. Dhanmondi, Dhaka"
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, meetingPoint: e.target.value }))
+                      }
+                    />
+                  </label>
+
+                  <label className="admin-field">
+                    <span>Seat capacity</span>
+                    <input
+                      type="number"
+                      min="1"
+                      required
+                      value={draft.capacity}
+                      onChange={(e) => {
+                        const cap = Math.max(1, Number(e.target.value));
+                        setDraft((p) => ({
+                          ...p,
+                          capacity: cap,
+                          seatsLeft: editingId ? Math.min(p.seatsLeft, cap) : cap,
+                        }));
+                      }}
+                    />
+                  </label>
+
+                  <div className="admin-field admin-dropdown-field">
+                    <span>Publish status</span>
+                    <StyledDropdown
+                      label="Publish status"
+                      value={draft.status}
+                      options={['Published', 'Draft', 'Archived']}
+                      onChange={(val) =>
+                        setDraft((p) => ({
+                          ...p,
+                          status: val as AdminTourPackage['status'],
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <label className="admin-field">
+                    <span>Open seats remaining</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max={draft.capacity}
+                      value={draft.seatsLeft}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          seatsLeft: Number(e.target.value),
+                        }))
+                      }
+                    />
+                  </label>
+
+                  <label className="admin-field is-full">
+                    <span>Tour description</span>
+                    <textarea
+                      rows={3}
+                      required
+                      value={draft.description}
+                      placeholder="Describe the journey atmosphere, landscapes, and highlights..."
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, description: e.target.value }))
+                      }
+                    />
+                  </label>
+
+                  <label className="admin-field">
+                    <span>Included in package (one per line)</span>
+                    <textarea
+                      rows={4}
+                      value={inclusionsText}
+                      placeholder="Transport from Dhaka&#10;Accommodation&#10;Breakfast and dinner"
+                      onChange={(e) => setInclusionsText(e.target.value)}
+                    />
+                  </label>
+
+                  <label className="admin-field">
+                    <span>Not included / exclusions (one per line)</span>
+                    <textarea
+                      rows={4}
+                      value={exclusionsText}
+                      placeholder="Personal shopping&#10;Travel insurance"
+                      onChange={(e) => setExclusionsText(e.target.value)}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Step 2: Direct Multi-Photo Uploader */}
+              <div className="tour-studio-section">
+                <div className="tour-studio-section-head">
+                  <div className="tour-studio-step">
+                    <span>02</span>
+                    <h3>Tour photos &amp; gallery (direct file upload)</h3>
+                  </div>
+                  <span className="admin-badge is-teal">
+                    {draft.galleryImages.length} photo
+                    {draft.galleryImages.length === 1 ? '' : 's'} attached
+                  </span>
+                </div>
+
+                <label className="admin-upload-zone">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handlePhotoUpload}
+                  />
+                  <strong>
+                    {uploading
+                      ? 'Processing uploaded photos...'
+                      : '+ Click or drop multiple tour photos here'}
+                  </strong>
+                  <small>
+                    Supports JPG, PNG, WebP, GIF, or AVIF — choose multiple files at
+                    once, then pick your cover photo below.
+                  </small>
+                </label>
+
+                {draft.galleryImages.length > 0 && (
+                  <div className="tour-gallery-grid">
+                    {draft.galleryImages.map((src, idx) => {
+                      const isCover = src === draft.coverImage;
+                      return (
+                        <div
+                          key={`${idx}-${src.slice(0, 28)}`}
+                          className={`tour-photo-tile${isCover ? ' is-cover' : ''}`}
+                        >
+                          <img src={src} alt={`Tour photo ${idx + 1}`} />
+                          {isCover && (
+                            <span className="tour-photo-cover-tag">Cover</span>
+                          )}
+                          <div className="tour-photo-actions">
+                            <button
+                              type="button"
+                              onClick={() => setCoverPhoto(src)}
+                            >
+                              {isCover ? '✓ Cover' : 'Set cover'}
+                            </button>
+                            <button
+                              type="button"
+                              className="is-remove"
+                              onClick={() => removePhoto(idx)}
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Step 3: Full Day-by-Day Itinerary Builder */}
+              <div className="tour-studio-section">
+                <div className="tour-studio-section-head">
+                  <div className="tour-studio-step">
+                    <span>03</span>
+                    <h3>Day-by-day itinerary &amp; staff run-sheet</h3>
+                  </div>
+                  <button
+                    type="button"
+                    className="soft-button"
+                    onClick={addItineraryDay}
+                  >
+                    + Add day
+                  </button>
+                </div>
+
+                <div className="itinerary-builder-list">
+                  {draft.itinerary.map((day, dayIdx) => (
+                    <div className="itinerary-day-editor" key={`${day.day}-${dayIdx}`}>
+                      <div className="itinerary-day-editor-head">
+                        <span className="itinerary-day-badge">{day.day}</span>
+                        {draft.itinerary.length > 1 && (
+                          <button
+                            type="button"
+                            className="admin-row-btn is-danger"
+                            onClick={() => removeItineraryDay(dayIdx)}
+                          >
+                            Delete {day.day}
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="admin-form-grid">
+                        <label className="admin-field">
+                          <span>Day headline</span>
+                          <input
+                            required
+                            value={day.title}
+                            placeholder="e.g. Arrive softly"
+                            onChange={(e) =>
+                              updateItineraryDay(dayIdx, { title: e.target.value })
+                            }
+                          />
+                        </label>
+                        <label className="admin-field">
+                          <span>Day pace / theme</span>
+                          <input
+                            value={day.pace}
+                            placeholder="e.g. Departure & hill climb"
+                            onChange={(e) =>
+                              updateItineraryDay(dayIdx, { pace: e.target.value })
+                            }
+                          />
+                        </label>
+                        <label className="admin-field is-full">
+                          <span>Guest-facing summary</span>
+                          <input
+                            required
+                            value={day.body}
+                            placeholder="Short description shown on tour page and staff brief"
+                            onChange={(e) =>
+                              updateItineraryDay(dayIdx, { body: e.target.value })
+                            }
+                          />
+                        </label>
+                        <label className="admin-field is-full">
+                          <span>Staff coordination note (shown in Staff Panel)</span>
+                          <input
+                            value={day.staffNote}
+                            placeholder="e.g. Confirm army escort slot 45 mins prior"
+                            onChange={(e) =>
+                              updateItineraryDay(dayIdx, {
+                                staffNote: e.target.value,
+                              })
+                            }
+                          />
+                        </label>
+                      </div>
+
+                      {/* Timed Run-Sheet Slots */}
+                      <div className="itinerary-slots-box">
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <strong style={{ fontSize: 12.5, color: 'var(--muted)' }}>
+                            TIMED SCHEDULE SLOTS
+                          </strong>
+                          <button
+                            type="button"
+                            className="admin-row-btn"
+                            onClick={() => addSlot(dayIdx)}
+                          >
+                            + Add time slot
+                          </button>
+                        </div>
+                        {day.slots.map((slot, slotIdx) => (
+                          <div className="itinerary-slot-editor" key={slotIdx}>
+                            <input
+                              value={slot.time}
+                              placeholder="07:00"
+                              aria-label="Slot time"
+                              onChange={(e) =>
+                                updateSlot(dayIdx, slotIdx, 'time', e.target.value)
+                              }
+                            />
+                            <input
+                              value={slot.window}
+                              placeholder="Morning / Night"
+                              list="itinerary-time-windows"
+                              aria-label="Time window (day or night)"
+                              onChange={(e) =>
+                                updateSlot(
+                                  dayIdx,
+                                  slotIdx,
+                                  'window',
+                                  e.target.value,
+                                )
+                              }
+                            />
+                            <input
+                              value={slot.activity}
+                              placeholder="What happens at this time..."
+                              aria-label="Slot activity"
+                              onChange={(e) =>
+                                updateSlot(
+                                  dayIdx,
+                                  slotIdx,
+                                  'activity',
+                                  e.target.value,
+                                )
+                              }
+                            />
+                            <button
+                              type="button"
+                              className="admin-row-btn is-danger"
+                              onClick={() => removeSlot(dayIdx, slotIdx)}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <datalist id="itinerary-time-windows">
+                  <option value="Dawn" />
+                  <option value="Morning" />
+                  <option value="Midday" />
+                  <option value="Afternoon" />
+                  <option value="Evening" />
+                  <option value="Night" />
+                  <option value="Overnight" />
+                </datalist>
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button type="submit" className="primary-button">
+                  {editingId ? 'Save package changes' : 'Publish tour package'}
+                </button>
+                <button
+                  type="button"
+                  className="soft-button"
+                  onClick={closePackageForm}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
           </div>
-        </form>
+        </div>
       )}
 
       {/* Published Packages Table */}
@@ -1061,21 +1148,6 @@ function DemoAdminToursPage() {
         </AdminTable>
       </section>
 
-      {/* Live Staff Checkpoint Monitor */}
-      <section className="admin-card">
-        <div className="admin-card-head">
-          <div>
-            <div className="admin-card-eyebrow">{t('Field sync')}</div>
-            <h2>{t('Live tour checkpoint monitor')}</h2>
-            <p>
-              {t(
-                'Real-time journey progress reported from the Staff Panel across active tours.',
-              )}
-            </p>
-          </div>
-        </div>
-        <CheckpointManager mode="admin" />
-      </section>
     </AdminShell>
   );
 }

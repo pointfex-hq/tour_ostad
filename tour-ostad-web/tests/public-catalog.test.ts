@@ -25,6 +25,16 @@ test('normalizes canonical and existing frontend catalog filters', () => {
   });
   assert.equal(catalogQuerySchema.safeParse({ minPrice: '9000', maxPrice: '1000' }).success, false);
   assert.equal(catalogQuerySchema.safeParse({ departureFrom: '2027-02-30' }).success, false);
+
+  const customDuration = normalizeCatalogQuery(
+    catalogQuerySchema.parse({
+      duration: 'Custom duration',
+      durationMin: '5',
+      durationMax: '7',
+    }),
+  );
+  assert.equal(customDuration.durationMin, 5);
+  assert.equal(customDuration.durationMax, 7);
 });
 
 test('always constrains catalog aggregation to published packages', () => {

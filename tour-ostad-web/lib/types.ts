@@ -31,7 +31,12 @@ export type Tour = {
   startingPrice: Money;
   coverImage: Media;
   departures: Departure[];
-  itinerary: { day: string; title: string; body: string }[];
+  itinerary: {
+    day: string;
+    title: string;
+    body: string;
+    slots?: { time: string; window: string; activity: string }[];
+  }[];
   inclusions: string[];
   exclusions: string[];
 };

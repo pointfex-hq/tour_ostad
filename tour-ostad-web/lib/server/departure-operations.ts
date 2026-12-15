@@ -205,15 +205,35 @@ const checkpointList: Handler = async (_request, ctx) => {
 export const staffCheckpoints = scoped('assigned', checkpointList);
 export const adminCheckpoints = scoped('admin', checkpointList);
 
-export const createCheckpoint = scoped('assigned', async (request, ctx) => {
-  const input = await ctx.read(z.object({ title: z.string().trim().min(1).max(160),
-    location: z.string().trim().min(1).max(160), scheduledTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) }).strict());
+const checkpointCreateSchema = z.object({
+  title: z.string().trim().min(1).max(160),
+  location: z.string().trim().min(1).max(160),
+  scheduledTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+}).strict();
+
+const checkpointAdminUpdateSchema = z.object({
+  id,
+  title: z.string().trim().min(1).max(160).optional(),
+  location: z.string().trim().min(1).max(160).optional(),
+  scheduledTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  status: status.optional(),
+}).strict().refine(
+  input => input.title !== undefined || input.location !== undefined ||
+    input.scheduledTime !== undefined || input.status !== undefined,
+  { message: 'Provide at least one checkpoint field to update.' },
+);
+
+const checkpointCreateHandler: Handler = async (_request, ctx) => {
+  const input = await ctx.read(checkpointCreateSchema);
   const row = { _id: new ObjectId(), ...input, departureId: ctx.departure._id, packageId: ctx.departure.packageId,
     status: 'upcoming', updatedBy: new ObjectId(ctx.actor.id), updatedAt: new Date() };
   await ctx.db.collection('departureCheckpoints').insertOne(row, { session: ctx.session });
   await audit(ctx, 'checkpoint.created', { id: row._id.toHexString(), status: row.status });
   return checkpointView(row);
-});
+};
+
+export const createCheckpoint = scoped('assigned', checkpointCreateHandler);
+export const createAdminCheckpoint = scoped('admin', checkpointCreateHandler);
 
 export const updateCheckpoint = scoped('assigned', async (request, ctx) => {
   const input = await ctx.read(z.object({ id, status }).strict());
@@ -223,5 +243,21 @@ export const updateCheckpoint = scoped('assigned', async (request, ctx) => {
   { session: ctx.session, returnDocument: 'after' });
   if (!row) throw new ApiError('NOT_FOUND', 'Checkpoint not found on this departure.');
   await audit(ctx, 'checkpoint.updated', input);
+  return checkpointView(row);
+});
+
+export const updateAdminCheckpoint = scoped('admin', async (request, ctx) => {
+  const input = await ctx.read(checkpointAdminUpdateSchema);
+  const { id: checkpointId, ...changes } = input;
+  const row = await ctx.db.collection('departureCheckpoints').findOneAndUpdate({
+    _id: new ObjectId(checkpointId), departureId: ctx.departure._id,
+  }, {
+    $set: { ...changes, updatedBy: new ObjectId(ctx.actor.id), updatedAt: new Date() },
+  }, { session: ctx.session, returnDocument: 'after' });
+  if (!row) throw new ApiError('NOT_FOUND', 'Checkpoint not found on this departure.');
+  await audit(ctx, 'checkpoint.admin.updated', {
+    id: checkpointId,
+    fields: Object.keys(changes),
+  });
   return checkpointView(row);
 });
