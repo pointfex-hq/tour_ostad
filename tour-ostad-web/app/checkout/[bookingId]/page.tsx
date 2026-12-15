@@ -7,6 +7,7 @@ import { demoBooking } from '@/lib/mock-data';
 import type { Booking } from '@/lib/types';
 import { api } from '@/lib/api-client';
 import { useLanguage } from '@/components/language-provider';
+import { pushAdminNotification } from '@/lib/admin-store';
 
 function formatRange(start: string, end: string, language: 'en' | 'bn') {
   const locale = language === 'bn' ? 'bn-BD' : 'en-US';
@@ -101,6 +102,16 @@ export default function CheckoutPage() {
     try {
       const result = await api.initPayment(booking.id, 'Full');
       setTranId(result.tranId);
+      pushAdminNotification({
+        category: 'Payments',
+        severity: 'success',
+        icon: '৳',
+        title: `SSLCommerz payment initiated — #${booking.reference}`,
+        body: `Customer started SSLCommerz checkout for ${booking.tour.title} (${totalTravellers} travellers, ৳ ${computedTotal.toLocaleString()}). TXN: ${result.tranId}.`,
+        actor: 'SSLCommerz Checkout',
+        actionLabel: 'Review payment →',
+        actionHref: '/admin/bookings',
+      });
     } catch {
       setError('Could not start SSLCommerz checkout. Please try again.');
     } finally {

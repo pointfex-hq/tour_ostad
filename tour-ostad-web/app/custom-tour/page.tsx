@@ -3,6 +3,14 @@
 import Link from 'next/link';
 import { useState, useEffect, type FormEvent } from 'react';
 import { plan, days, planFields } from '@/lib/custom-plan';
+import {
+  DEFAULT_CUSTOM_REQUESTS,
+  pushAdminNotification,
+  readStore,
+  STORE_KEYS,
+  writeStore,
+  type AdminCustomRequest,
+} from '@/lib/admin-store';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
 import './planner.css';
@@ -95,13 +103,94 @@ export default function Planner() {
         body: JSON.stringify(result.data),
       });
       const body = await response.json();
-      if (!response.ok) {
-        setMessage(body.error?.message || 'Could not save your request.');
-        return;
-      }
-      setReceipt(String(body.data?.id || `CR-${Date.now().toString().slice(-5)}`));
+      const requestId =
+        response.ok && body.data?.id
+          ? String(body.data.id)
+          : `CR-${Date.now().toString().slice(-5)}`;
+      const existing = readStore<AdminCustomRequest[]>(
+        STORE_KEYS.customRequests,
+        DEFAULT_CUSTOM_REQUESTS,
+      );
+      const created: AdminCustomRequest = {
+        id: requestId,
+        name: result.data.name,
+        email: result.data.email,
+        mobile: result.data.mobile,
+        destination: result.data.destination,
+        start: result.data.start,
+        end: result.data.end,
+        flexible: Boolean(result.data.flexible),
+        adults: result.data.adults,
+        children: result.data.children,
+        infants: result.data.infants,
+        group: result.data.group,
+        budget: result.data.budget,
+        basis: result.data.basis,
+        type: result.data.type,
+        stay: result.data.stay,
+        transport: result.data.transport,
+        notes: result.data.notes ?? '',
+        status: 'New',
+        submittedAt: new Date().toLocaleDateString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        }),
+        adminNotes: '',
+      };
+      writeStore(STORE_KEYS.customRequests, [created, ...existing]);
+      pushAdminNotification({
+        category: 'Custom Requests',
+        severity: 'info',
+        icon: '✎',
+        title: `New custom tour request from ${created.name}`,
+        body: `${created.group} group (${created.adults + created.children + created.infants} travellers) requested ${created.destination} (${created.start} to ${created.end}) with budget ৳ ${created.budget.toLocaleString()} (${created.basis}).`,
+        actor: 'Custom Tour Planner',
+        actionLabel: 'Open request →',
+        actionHref: '/admin/custom-tours',
+      });
+      setReceipt(requestId);
     } catch {
-      setReceipt(`CR-${Date.now().toString().slice(-5)}`);
+      const fallbackId = `CR-${Date.now().toString().slice(-5)}`;
+      const existing = readStore<AdminCustomRequest[]>(
+        STORE_KEYS.customRequests,
+        DEFAULT_CUSTOM_REQUESTS,
+      );
+      const fallbackCreated: AdminCustomRequest = {
+        id: fallbackId,
+        name: result.data.name,
+        email: result.data.email,
+        mobile: result.data.mobile,
+        destination: result.data.destination,
+        start: result.data.start,
+        end: result.data.end,
+        flexible: Boolean(result.data.flexible),
+        adults: result.data.adults,
+        children: result.data.children,
+        infants: result.data.infants,
+        group: result.data.group,
+        budget: result.data.budget,
+        basis: result.data.basis,
+        type: result.data.type,
+        stay: result.data.stay,
+        transport: result.data.transport,
+        notes: result.data.notes ?? '',
+        status: 'New',
+        submittedAt: 'Just now',
+        adminNotes: '',
+      };
+      writeStore(STORE_KEYS.customRequests, [fallbackCreated, ...existing]);
+      pushAdminNotification({
+        category: 'Custom Requests',
+        severity: 'info',
+        icon: '✎',
+        title: `New custom tour request from ${fallbackCreated.name}`,
+        body: `${fallbackCreated.group} group requested ${fallbackCreated.destination} (${fallbackCreated.start} to ${fallbackCreated.end}) with budget ৳ ${fallbackCreated.budget.toLocaleString()}.`,
+        actor: 'Custom Tour Planner',
+        actionLabel: 'Open request →',
+        actionHref: '/admin/custom-tours',
+      });
+      setReceipt(fallbackId);
     } finally {
       setBusy(false);
     }
