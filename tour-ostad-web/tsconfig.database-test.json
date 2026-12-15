@@ -21,6 +21,7 @@
     "lib/notifications/**/*.ts",
     "lib/cms/**/*.ts",
     "lib/customers/**/*.ts",
+    "lib/dashboard/**/*.ts",
     "lib/server/api-envelope.ts",
     "lib/server/openapi.ts",
     "tests/database-contract.test.ts",
@@ -41,6 +42,7 @@
     "tests/notification-log-retry.test.ts",
     "tests/notification-triggers.test.ts",
     "tests/cms-api.test.ts",
-    "tests/customer-management.test.ts"
+    "tests/customer-management.test.ts",
+    "tests/dashboard-stats.test.ts"
   ]
 }
