@@ -1,7 +1,10 @@
 'use client';
-import { useState } from 'react';
+
+import { KeyboardEvent, useState } from 'react';
 import type { Tour } from '@/lib/types';
+import { useLanguage } from '@/components/language-provider';
 import './trip-gallery.css';
+
 const views: Record<string, [number, string, string, string, string]> = {
   'pkg-sajek': [
     0,
@@ -25,30 +28,86 @@ const views: Record<string, [number, string, string, string, string]> = {
     'by/3.0',
   ],
 };
+
 export function TripGallery({ tour }: { tour: Tour }) {
+  const { t, localizeDigits } = useLanguage();
   const [index, setIndex] = useState(0);
   const view = views[tour.id];
   const images = [tour.coverImage];
-  if (view)
+  if (view) {
     images.push({ url: '/assets/trip-' + view[0] + '.jpg', alt: view[1] });
+  }
+
+  const total = images.length;
+  const hasMultiple = total > 1;
+
+  function showPrev() {
+    setIndex((current) => (current - 1 + total) % total);
+  }
+
+  function showNext() {
+    setIndex((current) => (current + 1) % total);
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (!hasMultiple) return;
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      showNext();
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      showPrev();
+    }
+  }
+
   return (
-    <figure className="trip-photos">
-      <img src={images[index].url} alt={images[index].alt} />
-      <div>
+    <figure className="trip-photos" onKeyDown={handleKeyDown}>
+      <div className="trip-photo-stage">
+        <img src={images[index].url} alt={t(images[index].alt)} />
+        {hasMultiple && (
+          <>
+            <button
+              type="button"
+              className="gallery-nav gallery-nav-prev"
+              aria-label={t('Previous photo')}
+              onClick={showPrev}
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              className="gallery-nav gallery-nav-next"
+              aria-label={t('Next photo')}
+              onClick={showNext}
+            >
+              ›
+            </button>
+            <span className="gallery-counter" aria-live="polite">
+              {localizeDigits(index + 1)} / {localizeDigits(total)}
+            </span>
+          </>
+        )}
+      </div>
+
+      <div className="trip-thumbs" role="group" aria-label="Tour photos">
         {images.map((image, i) => (
           <button
             key={image.url}
+            type="button"
+            className="trip-thumb"
+            aria-label={`View photo ${i + 1}: ${t(image.alt)}`}
             aria-pressed={i === index}
             onClick={() => setIndex(i)}
           >
-            <img src={image.url} alt={image.alt} />
+            <img src={image.url} alt={t(image.alt)} />
           </button>
         ))}
       </div>
+
       {view && (
         <figcaption>
           <a href={'https://commons.wikimedia.org/?curid=' + view[3]}>
-            {view[1]} · {view[2]}
+            {t(view[1])} · {view[2]}
           </a>{' '}
           ·{' '}
           <a href={'https://creativecommons.org/licenses/' + view[4] + '/'}>

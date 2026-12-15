@@ -1,13 +1,11 @@
-import { TripGuide } from '@/components/trip-guide';
-import { TripGallery } from '@/components/trip-gallery';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
 import { tours } from '@/lib/mock-data';
-import { BookingFlow } from '@/components/booking-flow';
+import { TourDetailView } from './tour-detail-view';
 
 export function generateStaticParams() {
   return tours.map((tour) => ({ slug: tour.slug }));
 }
+
 export default async function TourDetailPage({
   params,
 }: {
@@ -16,56 +14,5 @@ export default async function TourDetailPage({
   const { slug } = await params;
   const tour = tours.find((item) => item.slug === slug);
   if (!tour) notFound();
-  const departure = tour.departures[0];
-  return (
-    <section className="page-shell">
-      <Link className="text-link" href="/catalog">
-        ← Back to tours
-      </Link>
-      <div className="detail-layout" style={{ marginTop: 20 }}>
-        <TripGallery key={tour.id} tour={tour} />
-        <div className="detail-copy">
-          <span className="pill">{tour.tag}</span>
-          <h1>{tour.title}</h1>
-          <p>{tour.description}</p>
-          <div className="pill-row">
-            <span className="pill">{tour.destination}</span>
-            <span className="pill">{tour.durationDays} days</span>
-            <span className="pill">{tour.difficulty}</span>
-          </div>
-          <div className="detail-card">
-            <span className="eyebrow">From</span>
-            <div className="detail-price">
-              ৳ {tour.startingPrice.amount.toLocaleString()}{' '}
-              <small>per person</small>
-            </div>
-            <p>
-              Next departure: {departure.date} · {departure.seatsLeft} seats
-              left
-            </p>
-          </div>
-          <div className="trip-links">
-            <a className="primary-button" href="#booking">
-              Book This Tour
-            </a>
-            <Link
-              className="outline-button"
-              href={
-                '/custom-tour?destination=' +
-                encodeURIComponent(tour.destination)
-              }
-            >
-              Create Custom Tour Plan
-            </Link>
-          </div>
-          <h3>Highlights</h3>
-          <p>{tour.itinerary.map((day) => day.title).join(' · ')}</p>
-        </div>
-      </div>
-      <TripGuide tour={tour} />
-      <div id="booking">
-        <BookingFlow tour={tour} />
-      </div>
-    </section>
-  );
+  return <TourDetailView tour={tour} />;
 }

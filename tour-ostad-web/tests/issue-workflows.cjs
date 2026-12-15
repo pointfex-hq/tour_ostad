@@ -41,13 +41,13 @@ async function verify() {
         'sylhet-tea-trails',
       ]) {
         await go('/tours/' + slug);
-        await page.locator('.trip-photos button').last().click();
+        await page.locator('.trip-photos .gallery-nav-next').click();
         assert.match(
-          await page.locator('.trip-photos>img').getAttribute('src'),
+          await page.locator('.trip-photo-stage > img').getAttribute('src'),
           /trip-/,
         );
         await page.waitForFunction(
-          () => document.querySelector('.trip-photos>img').naturalWidth > 0,
+          () => document.querySelector('.trip-photo-stage > img').naturalWidth > 0,
         );
         await page.locator('.trip-guide summary').last().click();
         await page.locator('.trip-links a').first().click();
@@ -117,7 +117,8 @@ async function verify() {
       .filter({ hasText: 'QA Traveller' })
       .first()
       .click();
-    await page.locator('select').first().selectOption('Contacted');
+    await page.locator('.request-panel[open] .dropdown-trigger').click();
+    await page.getByRole('option', { name: 'Contacted' }).click();
     await page.getByText('Status updated.').waitFor();
     await go('/staff/incidents');
     await field('access', process.env.STAFF_WORKSPACE_KEY);

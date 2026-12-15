@@ -1,6 +1,73 @@
 'use client';
+
 import Link from 'next/link';
 import { useState } from 'react';
-import { StyledDropdown } from '@/components/styled-dropdown';
+import { demoBooking } from '@/lib/mock-data';
+import { api } from '@/lib/api-client';
 import { useLanguage } from '@/components/language-provider';
-export default function PaymentStatusPage() { const { t } = useLanguage(); const [submitted, setSubmitted] = useState(false); const [method, setMethod] = useState('bKash'); return <section className="page-shell"><div className="account-card"><div className="eyebrow">{t('Payment status')}</div><h1>{submitted ? t('Payment submitted.') : t('Choose how to continue.')}</h1><p>{submitted ? t('Your TrxID is pending admin verification. We will notify you when the payment is reviewed.') : t('SSLCommerz is the default payment path. Manual fallback is available only when enabled by Tour Ostad.')}</p>{!submitted && <><StyledDropdown label={t('Method')} value={method} onChange={setMethod} options={['bKash', 'Nagad', 'Rocket']} /><div className="form-field"><label>{t('Sender number')}</label><input placeholder="+880" /></div><div className="form-field"><label>{t('Transaction ID')}</label><input required placeholder={t('Enter unique TrxID')} /></div><button className="primary-button full" onClick={() => setSubmitted(true)}>{t('Submit for verification')}</button></>}{submitted && <><span className="status">{t('Pending Verification')}</span><p className="hero-copy">{t('You can retry only if the payment is rejected or failed. A duplicate TrxID will be rejected.')}</p><Link className="outline-button" href="/account">{t('Back to account')}</Link></>}</div></section>; }
+
+export default function PaymentStatusPage() {
+  const { t, language } = useLanguage();
+  const [busy, setBusy] = useState(false);
+  const [tranId, setTranId] = useState('');
+  const [error, setError] = useState('');
+
+  async function startSslCommerz() {
+    setBusy(true);
+    setError('');
+    try {
+      const result = await api.initPayment(demoBooking.id, 'Full');
+      setTranId(result.tranId);
+    } catch {
+      setError('Could not start SSLCommerz checkout. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="page-shell">
+      <div className="account-card">
+        <div className="eyebrow">{t('Payment status')}</div>
+        <h1>
+          {tranId
+            ? t('SSLCommerz checkout started.')
+            : t('Complete payment with SSLCommerz.')}
+        </h1>
+        <p>
+          {tranId
+            ? language === 'bn'
+              ? `পেমেন্ট প্রচেষ্টা ${tranId} প্রস্তুত। SSLCommerz Hosted Checkout-এ আপনার লেনদেন সম্পন্ন করুন।`
+              : `Payment attempt ${tranId} is ready. Complete your transaction on SSLCommerz Hosted Checkout.`
+            : t(
+                'All Tour Ostad payments are processed securely through SSLCommerz Hosted Checkout.',
+              )}
+        </p>
+        {!tranId && (
+          <button
+            type="button"
+            className="primary-button full"
+            onClick={startSslCommerz}
+            disabled={busy}
+          >
+            {busy ? t('Starting secure checkout...') : t('Pay with SSLCommerz')}
+          </button>
+        )}
+        {error && <p className="form-error">{t(error)}</p>}
+        {tranId && (
+          <>
+            <span className="status">{t('SSLCommerz Pending')}</span>
+            <p className="hero-copy">
+              {t(
+                'Card, mobile banking, and net banking details are entered only on SSLCommerz Hosted Checkout.',
+              )}
+            </p>
+            <Link className="outline-button" href="/account">
+              {t('Back to account')}
+            </Link>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
