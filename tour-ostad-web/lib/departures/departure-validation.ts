@@ -12,6 +12,14 @@ export const departureStatuses = [
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Use a valid MongoDB ObjectId.');
 const calendarDate = /^\d{4}-\d{2}-\d{2}$/;
 const zonedDateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
+function bangladeshToday() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
 const isoDate = z
   .string()
   .trim()
@@ -43,7 +51,17 @@ export const departureCreateSchema = z
     ...departureFields,
     prices: departurePricesSchema,
   })
-  .strict();
+  .strict()
+  .superRefine((value, context) => {
+    const today = bangladeshToday();
+    if (value.startDate.slice(0, 10) < today) {
+      context.addIssue({
+        code: 'custom',
+        path: ['startDate'],
+        message: 'Choose today or a future departure date.',
+      });
+    }
+  });
 
 export const departureUpdateSchema = z
   .object({
@@ -61,6 +79,15 @@ export const departureUpdateSchema = z
   .strict()
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Provide at least one departure field.',
+  })
+  .superRefine((value, context) => {
+    if (value.startDate && value.startDate.slice(0, 10) < bangladeshToday()) {
+      context.addIssue({
+        code: 'custom',
+        path: ['startDate'],
+        message: 'Choose today or a future departure date.',
+      });
+    }
   });
 
 export const departureListQuerySchema = z.object({

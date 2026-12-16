@@ -16,6 +16,24 @@ import { stages } from '../../custom-plan';
 
 export const contentCollections: CollectionDefinition[] = [
   defineCollection(
+    COLLECTIONS.contactInquiries,
+    {
+      name: requiredString,
+      email: requiredString,
+      topic: enumString(['A tour question', 'Booking support', 'Custom tour']),
+      mobile: optionalString,
+      message: requiredString,
+      status: enumString(['New', 'InProgress', 'Resolved']),
+      adminNotes: optionalString,
+      ...auditFields,
+    },
+    ['name', 'email', 'topic', 'message', 'status', 'createdAt', 'updatedAt'],
+    [
+      { key: { status: 1, createdAt: -1 }, name: 'ix_contact_inquiries_status_created' },
+      { key: { email: 1, createdAt: -1 }, name: 'ix_contact_inquiries_email_created' },
+    ],
+  ),
+  defineCollection(
     COLLECTIONS.customTours,
     {
       name: requiredString,
@@ -189,6 +207,33 @@ export const contentCollections: CollectionDefinition[] = [
     [{ key: { role: 1 }, name: 'uq_workspace_key_settings_role', unique: true }],
   ),
   defineCollection(
+    COLLECTIONS.companySettings,
+    {
+      key: enumString(['primary']),
+      companyName: requiredString,
+      supportEmail: requiredString,
+      supportPhone: requiredString,
+      holdDurationMinutes: { bsonType: ['int', 'long'], minimum: 5, maximum: 60 },
+      currency: enumString(['BDT']),
+      timezone: enumString(['Asia/Dhaka']),
+      updatedBy: objectIdField,
+      ...auditFields,
+    },
+    [
+      'key',
+      'companyName',
+      'supportEmail',
+      'supportPhone',
+      'holdDurationMinutes',
+      'currency',
+      'timezone',
+      'updatedBy',
+      'createdAt',
+      'updatedAt',
+    ],
+    [{ key: { key: 1 }, name: 'uq_company_settings_key', unique: true }],
+  ),
+  defineCollection(
     COLLECTIONS.cmsContent,
     {
       slug: requiredString,
@@ -264,6 +309,9 @@ export const contentCollections: CollectionDefinition[] = [
       height: { bsonType: ['int', 'long', 'null'], minimum: 1 },
       alt: optionalString,
       attribution: optionalString,
+      photographerUrl: optionalString,
+      sourceUrl: optionalString,
+      imageUrl: optionalString,
       status: enumString(['Pending', 'Approved', 'Rejected', 'Deleted']),
       ...auditFields,
     },

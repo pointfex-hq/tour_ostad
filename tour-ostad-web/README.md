@@ -29,6 +29,7 @@ Open `http://localhost:3000`.
 - `lib/mock-data.ts` - local review data.
 - `lib/api-client.ts` - one integration boundary for backend calls.
 - `lib/notifications/` - durable email queue, Gmail SMTP adapter, and encrypted sender settings.
+- `docs/API_Documentation.md` - API usage, response conventions, and connection checks.
 - `docs/Frontend_Backend_Integration.md` - route-to-API connection map.
 - `DEPLOY.md` - database, secret, SMTP, and worker setup.
 - `Sifat_Implementation_Checklist.md` - task status and remaining work.

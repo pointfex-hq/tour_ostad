@@ -15,9 +15,14 @@ import {
 export const operationsCollections: CollectionDefinition[] = [
   defineCollection(COLLECTIONS.departureCheckpoints, {
     departureId: objectIdField, packageId: objectIdField, title: requiredString, location: requiredString,
-    scheduledTime: requiredString, status: enumString(['upcoming', 'in_progress', 'done']), updatedBy: objectIdField, updatedAt: dateField,
+    scheduledTime: requiredString, dayNumber: { bsonType: ['int', 'long'], minimum: 1 },
+    description: optionalString, status: enumString(['upcoming', 'in_progress', 'done']),
+    updatedBy: objectIdField, updatedAt: dateField,
   }, ['departureId', 'packageId', 'title', 'location', 'scheduledTime', 'status', 'updatedBy', 'updatedAt'],
-  [{ key: { departureId: 1, scheduledTime: 1 }, name: 'ix_checkpoints_departure_time' }]),
+  [
+    { key: { departureId: 1, scheduledTime: 1 }, name: 'ix_checkpoints_departure_time' },
+    { key: { departureId: 1, dayNumber: 1, scheduledTime: 1 }, name: 'ix_checkpoints_departure_day_time' },
+  ]),
   defineCollection(COLLECTIONS.attendanceSnapshots, {
     departureId: objectIdField, checkpointId: objectIdField, payload: requiredString, recordedBy: objectIdField,
     entries: arrayOf({ bsonType: 'object', required: ['participantId', 'status'], properties: {

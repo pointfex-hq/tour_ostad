@@ -1,18 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Long, ObjectId } from 'mongodb';
-import { createPackage, updatePackage } from '../lib/packages/package-repository';
+import { createPackage, restorePackage, updatePackage } from '../lib/packages/package-repository';
 import { packagePublishBlockers } from '../lib/packages/package-publish';
-import { packageCreateSchema, packageUpdateSchema } from '../lib/packages/package-validation';
+import {
+  packageCreateSchema,
+  packageCreationSchema,
+  packageUpdateSchema,
+} from '../lib/packages/package-validation';
 import { requireAdminActor } from '../lib/server/admin-actor';
 import { issueAccessToken } from '../lib/server/access-token';
 import { resetEnvCache } from '../lib/server/env';
+import { buildOpenApiSpec } from '../lib/server/openapi';
 import type { Db } from 'mongodb';
 
 const validInput = {
   slug: 'bandarban-cloud-lines',
   title: 'Bandarban Cloud Lines',
   titleBn: 'বান্দরবান ক্লাউড লাইনস',
+  tag: 'Cloud escape',
   description: 'A carefully planned three-day hill journey through Bandarban.',
   descriptionBn: null,
   destination: 'Bandarban',
@@ -31,6 +37,67 @@ test('validates package creation and rejects unsafe fields', () => {
   assert.equal(packageCreateSchema.safeParse({ ...validInput, slug: 'Not A Slug' }).success, false);
   assert.equal(packageCreateSchema.safeParse({ ...validInput, startingPrice: 10.5 }).success, false);
   assert.equal(packageUpdateSchema.safeParse({}).success, false);
+  assert.equal(
+    packageCreateSchema.safeParse({
+      ...validInput,
+      description: Array.from({ length: 501 }, () => 'word').join(' '),
+    }).success,
+    false,
+  );
+  assert.equal(
+    packageCreateSchema.safeParse({
+      ...validInput,
+      description: Array.from({ length: 500 }, () => 'word').join(' '),
+    }).success,
+    true,
+  );
+});
+
+test('requires a complete itinerary and dates matching the package duration', () => {
+  const request = {
+    ...validInput,
+    departure: {
+      startDate: '2099-01-01',
+      endDate: '2099-01-03',
+      meetingPoint: 'Dhanmondi, Dhaka',
+      capacity: 20,
+      prices: { adult: 9500, child: 6500, infant: 0 },
+    },
+    itinerary: Array.from({ length: 3 }, (_, index) => ({
+      title: `Day ${index + 1} plan`,
+      body: 'Meet the guide and explore the destination together.',
+      location: 'Bandarban',
+    })),
+  };
+  assert.equal(packageCreationSchema.safeParse(request).success, true);
+  assert.equal(
+    packageCreationSchema.safeParse({ ...request, itinerary: request.itinerary.slice(0, 2) }).success,
+    false,
+  );
+  assert.equal(
+    packageCreationSchema.safeParse({
+      ...request,
+      departure: { ...request.departure, endDate: '2099-01-02' },
+    }).success,
+    false,
+  );
+  assert.equal(
+    packageCreationSchema.safeParse({
+      ...validInput,
+      durationDays: 1,
+      departure: {
+        ...request.departure,
+        startDate: '2099-01-01',
+        endDate: '2099-01-01',
+      },
+      itinerary: [{
+        title: 'Day 1 plan',
+        body: 'Meet the guide and explore the destination together.',
+        location: 'Bandarban',
+      }],
+    }).success,
+    true,
+  );
 });
 
 test('reports every missing publish requirement', () => {
@@ -104,6 +171,7 @@ test('creates a draft package using exact BSON numeric values', async () => {
 
   assert.equal(created.status, 'Draft');
   assert.equal(created.startingPrice.amount, 9500);
+  assert.equal(created.tag, 'Cloud escape');
   const saved = stored as unknown as {
     startingPrice: { amount: unknown };
     durationDays: unknown;
@@ -127,4 +195,59 @@ test('does not allow an archived package to be edited', async () => {
     ),
     /Archived packages cannot be edited/,
   );
+});
+
+test('restores archived packages to unpublished Draft and publishes the restore API contract', async () => {
+  const id = new ObjectId('000000000000000000001998');
+  const now = new Date('2026-12-16T12:00:00.000Z');
+  const stored = {
+    _id: id,
+    slug: 'archived-tour',
+    title: 'Archived Tour',
+    titleBn: null,
+    tag: 'Easy escape',
+    description: 'A complete tour description with enough detail.',
+    descriptionBn: null,
+    destination: 'Bandarban',
+    durationDays: Long.fromNumber(2),
+    difficulty: 'easy',
+    confirmationMode: 'AdminApproval',
+    status: 'Archived',
+    startingPrice: { amount: Long.fromNumber(2500), currency: 'BDT' },
+    inclusions: [],
+    exclusions: [],
+    terms: null,
+    cancellationPolicy: null,
+    faq: [],
+    coverMediaId: null,
+    galleryMediaIds: [],
+    publishedAt: new Date('2026-10-01T00:00:00.000Z'),
+    archivedAt: new Date('2026-12-01T00:00:00.000Z'),
+    createdAt: now,
+    updatedAt: now,
+  };
+  const collection = {
+    updateOne: async (filter: { _id: ObjectId; status: string }, update: { $set: Record<string, unknown> }) => {
+      if (!stored._id.equals(filter._id) || stored.status !== filter.status) return { matchedCount: 0 };
+      Object.assign(stored, update.$set);
+      return { matchedCount: 1 };
+    },
+    findOne: async () => stored,
+  };
+  const restored = await restorePackage(
+    { collection: () => collection } as never,
+    id.toHexString(),
+    now,
+  );
+  assert.equal(restored.status, 'Draft');
+  assert.equal(restored.archivedAt, null);
+  assert.equal(restored.publishedAt, null);
+  assert.equal(stored.status, 'Draft');
+  await assert.rejects(
+    restorePackage({ collection: () => collection } as never, id.toHexString(), now),
+    /Only archived packages can be restored/,
+  );
+
+  const paths = buildOpenApiSpec().paths as Record<string, { post?: { operationId?: string } }>;
+  assert.equal(paths['/admin/packages/{packageId}/restore']?.post?.operationId, 'restoreArchivedPackage');
 });

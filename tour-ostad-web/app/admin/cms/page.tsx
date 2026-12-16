@@ -4,24 +4,41 @@ import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AdminShell } from '@/components/admin-shell';
 import { useLanguage } from '@/components/language-provider';
+import { apiFetch, type ApiError } from '@/lib/api-client';
 import {
-  compressImageFile,
   DEFAULT_CMS,
+  decodeWebsiteCmsBody,
+  encodeWebsiteCmsBody,
   readStore,
-  STORE_KEYS,
-  writeStore,
   type WebsiteCmsContent,
+  type WebsiteCmsImageMediaIds,
+  type WebsiteCmsPhotoKey,
 } from '@/lib/admin-store';
 
 type PhotoSlot = {
-  key:
-    | 'heroBackgroundPhoto'
-    | 'heroMainPhoto'
-    | 'floatingCardOnePhoto'
-    | 'floatingCardTwoPhoto';
+  key: WebsiteCmsPhotoKey;
   label: string;
   hint: string;
 };
+
+type CmsContentResponse = {
+  body: string;
+  updatedAt: string;
+  version: number;
+};
+
+type UploadedHeroPhoto = {
+  id: string;
+  url: string;
+};
+
+type Feedback = {
+  type: 'success' | 'error' | 'info';
+  message: string;
+};
+
+const HERO_CMS_SLUG = 'homepage-hero';
+const LEGACY_CMS_STORE_KEY = 'tour-ostad-cms-v1';
 
 const PHOTO_SLOTS: PhotoSlot[] = [
   {
@@ -31,8 +48,8 @@ const PHOTO_SLOTS: PhotoSlot[] = [
   },
   {
     key: 'heroMainPhoto',
-    label: 'Front photo #1 — Main hero showcase',
-    hint: 'Primary arched photo displayed prominently on the right side of the hero.',
+    label: 'Alternate hero slideshow background',
+    hint: 'Second full-width background image in the homepage hero slideshow.',
   },
   {
     key: 'floatingCardOnePhoto',
@@ -46,25 +63,124 @@ const PHOTO_SLOTS: PhotoSlot[] = [
   },
 ];
 
+function isApiError(error: unknown): error is ApiError {
+  if (!error || typeof error !== 'object' || !('error' in error)) return false;
+  const payload = error.error;
+  return (
+    !!payload &&
+    typeof payload === 'object' &&
+    'code' in payload &&
+    typeof payload.code === 'string' &&
+    'message' in payload &&
+    typeof payload.message === 'string'
+  );
+}
+
+function getErrorMessage(error: unknown): string {
+  if (isApiError(error)) return error.error.message;
+  if (error instanceof Error) return error.message;
+  return 'An unexpected error occurred. Please try again.';
+}
+
+function getErrorCode(error: unknown): string | null {
+  return isApiError(error) ? error.error.code : null;
+}
+
+function dataUrlToFile(dataUrl: string, fileName: string): File {
+  const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!match) throw new Error('A previous browser image could not be uploaded.');
+  const binary = window.atob(match[2]);
+  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  return new File([bytes], fileName, { type: match[1] });
+}
+
+async function uploadHeroPhoto(file: File, slot: PhotoSlot): Promise<UploadedHeroPhoto> {
+  const formData = new FormData();
+  formData.set('file', file, file.name);
+  formData.set('alt', slot.label);
+  return apiFetch<UploadedHeroPhoto>('/admin/media', {
+    method: 'POST',
+    body: formData,
+    forceLive: true,
+    refreshSessionOnUnauthorized: true,
+  });
+}
+
 export default function AdminCmsPage() {
   const { t } = useLanguage();
   const [cms, setCms] = useState<WebsiteCmsContent>(DEFAULT_CMS);
+  const [imageMediaIds, setImageMediaIds] = useState<WebsiteCmsImageMediaIds>({});
   const [busySlot, setBusySlot] = useState<string | null>(null);
-  const [toast, setToast] = useState('');
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [hasDatabaseRecord, setHasDatabaseRecord] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
-    setCms({
-      ...DEFAULT_CMS,
-      ...readStore<Partial<WebsiteCmsContent>>(STORE_KEYS.cms, DEFAULT_CMS),
-    });
-  }, []);
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError('');
+    setFeedback(null);
+
+    apiFetch<CmsContentResponse>(
+      `/admin/cms/${HERO_CMS_SLUG}?lang=en`,
+      {
+        forceLive: true,
+        refreshSessionOnUnauthorized: true,
+        signal: controller.signal,
+      },
+    )
+      .then((record) => {
+        const saved = decodeWebsiteCmsBody(record.body);
+        setCms({
+          ...saved.content,
+          updatedAt: new Date(record.updatedAt).toLocaleString(),
+        });
+        setImageMediaIds(saved.imageMediaIds);
+        setHasDatabaseRecord(true);
+        setFeedback({
+          type: 'success',
+          message: `Homepage hero loaded from the database (version ${record.version}).`,
+        });
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        if (getErrorCode(error) === 'NOT_FOUND') {
+          const legacyContent = readStore<Partial<WebsiteCmsContent> | null>(
+            LEGACY_CMS_STORE_KEY,
+            null,
+          );
+          const hasLegacyContent = !!legacyContent && Object.keys(legacyContent).length > 0;
+          setCms({ ...DEFAULT_CMS, ...legacyContent });
+          setImageMediaIds({});
+          setHasDatabaseRecord(false);
+          setFeedback({
+            type: 'info',
+            message: hasLegacyContent
+              ? 'Your previous browser preview was imported. Save & publish to migrate it to MongoDB; future loads will use the database.'
+              : 'No homepage hero record exists yet. Defaults are loaded; save to create and publish it in MongoDB.',
+          });
+          return;
+        }
+        const message = `Could not load homepage content: ${getErrorMessage(error)}`;
+        setLoadError(message);
+        setFeedback({ type: 'error', message });
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [loadAttempt]);
 
   function updateField<K extends keyof WebsiteCmsContent>(
     key: K,
     value: WebsiteCmsContent[K],
   ) {
     setCms((prev) => ({ ...prev, [key]: value }));
-    setToast('');
+    setFeedback(null);
   }
 
   async function handlePhotoChange(
@@ -73,50 +189,136 @@ export default function AdminCmsPage() {
   ) {
     const file = event.target.files?.[0];
     if (!file) return;
+    const slot = PHOTO_SLOTS.find((item) => item.key === slotKey);
+    if (!slot) {
+      setFeedback({ type: 'error', message: 'The selected hero image slot is unavailable.' });
+      return;
+    }
+
     setBusySlot(slotKey);
+    setFeedback(null);
     try {
-      const dataUrl = await compressImageFile(file, 1300, 0.8);
-      setCms((prev) => {
-        const next = {
-          ...prev,
-          [slotKey]: dataUrl,
-          updatedAt: new Date().toLocaleString(),
-        };
-        writeStore(STORE_KEYS.cms, next);
-        return next;
+      const uploaded = await uploadHeroPhoto(file, slot);
+      setCms((prev) => ({ ...prev, [slotKey]: uploaded.url }));
+      setImageMediaIds((prev) => ({ ...prev, [slotKey]: uploaded.id }));
+      setFeedback({
+        type: 'info',
+        message: 'Photo uploaded to Cloudinary. Save & publish to update the homepage.',
       });
-      setToast('Photo saved in this browser only; it has not been synced to MongoDB.');
-    } catch {
-      setToast('Could not read the selected image file.');
+    } catch (error) {
+      setFeedback({
+        type: 'error',
+        message: `Photo upload failed: ${getErrorMessage(error)}`,
+      });
     } finally {
       setBusySlot(null);
       event.target.value = '';
     }
   }
 
-  function handlePublish(event: FormEvent) {
+  async function persistCmsContent(
+    content: WebsiteCmsContent,
+    currentMediaIds: WebsiteCmsImageMediaIds,
+  ) {
+    setSaving(true);
+    setFeedback({ type: 'info', message: 'Saving homepage content to the database…' });
+    try {
+      let nextContent = { ...content };
+      let nextMediaIds = { ...currentMediaIds };
+      for (const slot of PHOTO_SLOTS) {
+        const photo = nextContent[slot.key];
+        if (!photo.startsWith('data:')) continue;
+        setBusySlot(slot.key);
+        setFeedback({
+          type: 'info',
+          message: `Uploading a previous browser-saved ${slot.label.toLowerCase()} to Cloudinary…`,
+        });
+        const uploaded = await uploadHeroPhoto(
+          dataUrlToFile(photo, `${slot.key}.jpg`),
+          slot,
+        );
+        nextContent = { ...nextContent, [slot.key]: uploaded.url };
+        nextMediaIds = { ...nextMediaIds, [slot.key]: uploaded.id };
+        setCms(nextContent);
+        setImageMediaIds(nextMediaIds);
+      }
+
+      const timestampedContent = {
+        ...nextContent,
+        updatedAt: new Date().toISOString(),
+      };
+      const body = encodeWebsiteCmsBody(timestampedContent, nextMediaIds);
+      if (body.length > 50_000) {
+        throw new Error('Hero content is too large to save. Shorten the text and try again.');
+      }
+
+      const cmsFields = {
+        title: 'Homepage hero',
+        body,
+        status: 'Published',
+        mediaIds: [...new Set(Object.values(nextMediaIds))],
+      };
+      const saved = hasDatabaseRecord
+        ? await apiFetch<CmsContentResponse>(
+            `/admin/cms/${HERO_CMS_SLUG}?lang=en`,
+            {
+              method: 'PATCH',
+              body: JSON.stringify(cmsFields),
+              forceLive: true,
+              refreshSessionOnUnauthorized: true,
+            },
+          )
+        : await apiFetch<CmsContentResponse>('/admin/cms', {
+            method: 'POST',
+            body: JSON.stringify({
+              slug: HERO_CMS_SLUG,
+              contentType: 'Home',
+              language: 'en',
+              ...cmsFields,
+              displayOrder: 0,
+            }),
+            forceLive: true,
+            refreshSessionOnUnauthorized: true,
+          });
+
+      const savedContent = decodeWebsiteCmsBody(saved.body);
+      setCms({
+        ...savedContent.content,
+        updatedAt: new Date(saved.updatedAt).toLocaleString(),
+      });
+      setImageMediaIds(savedContent.imageMediaIds);
+      setHasDatabaseRecord(true);
+      setFeedback({
+        type: 'success',
+        message: `Homepage hero saved and published to the database (version ${saved.version}).`,
+      });
+    } catch (error) {
+      setFeedback({
+        type: 'error',
+        message: `Could not save homepage content: ${getErrorMessage(error)}`,
+      });
+    } finally {
+      setBusySlot(null);
+      setSaving(false);
+    }
+  }
+
+  async function handlePublish(event: FormEvent) {
     event.preventDefault();
-    const next: WebsiteCmsContent = {
-      ...DEFAULT_CMS,
-      ...cms,
-      updatedAt: new Date().toLocaleString(),
-    };
-    setCms(next);
-    writeStore(STORE_KEYS.cms, next);
-    setToast('Homepage preview saved in this browser only; it is not published across devices.');
+    await persistCmsContent(cms, imageMediaIds);
   }
 
   function handleResetDefaults() {
     setCms(DEFAULT_CMS);
-    writeStore(STORE_KEYS.cms, DEFAULT_CMS);
-    setToast('Browser-local homepage preview restored to Tour Ostad defaults.');
+    setImageMediaIds({});
+    void persistCmsContent(DEFAULT_CMS, {});
   }
 
   return (
     <AdminShell
-      eyebrow="Browser-local Homepage Preview Editor"
-      title="Content & CMS studio"
-      subtitle="Edit the homepage preview in this browser. This editor is not connected to the MongoDB CMS yet, so changes do not sync across devices."
+      eyebrow="Database-backed Homepage Hero Editor"
+      title="Homepage hero editor"
+      subtitle="Edit and publish homepage text, links, and photos for all visitors."
       heroAction={
         <Link href="/" className="admin-hero-cta">
           {t('Preview live homepage ↗')}
@@ -124,12 +326,25 @@ export default function AdminCmsPage() {
       }
     >
       <p className="admin-section-note" role="note">
-        {t('This editor currently saves to browser storage only. The changes are not database-backed or published for other visitors.')}
+        {t('Hero content is stored in MongoDB. Uploaded photos use Cloudinary; click Save & publish to make your changes live.')}
       </p>
-      {toast && (
-        <p className="admin-toast" role="status">
-          ✓ {toast}
+      {loading && <p role="status">{t('Loading homepage content from the database…')}</p>}
+      {feedback && (
+        <p
+          className={`admin-toast${feedback.type === 'error' ? ' is-error' : ''}`}
+          role={feedback.type === 'error' ? 'alert' : 'status'}
+        >
+          {feedback.type === 'success' ? '✓ ' : ''}{feedback.message}
         </p>
+      )}
+      {loadError && (
+        <button
+          type="button"
+          className="soft-button"
+          onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+        >
+          {t('Retry loading')}
+        </button>
       )}
 
       <form onSubmit={handlePublish} style={{ display: 'grid', gap: 20 }}>
@@ -142,13 +357,18 @@ export default function AdminCmsPage() {
               <p>{cms.updatedAt}</p>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="submit" className="primary-button">
-                {t('Save browser preview')}
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={loading || saving || !!loadError || !!busySlot}
+              >
+                {saving ? t('Saving…') : t('Save & publish')}
               </button>
               <button
                 type="button"
                 className="soft-button"
                 onClick={handleResetDefaults}
+                disabled={loading || saving || !!loadError || !!busySlot}
               >
                 {t('Reset defaults')}
               </button>
@@ -188,15 +408,17 @@ export default function AdminCmsPage() {
                 <span className="admin-badge">
                   ↗ {cms.heroRatingScore} {cms.heroRatingText}
                 </span>
+                <span className="admin-badge is-sky">
+                  {cms.heroStampLine1} · {cms.heroStampLine2} · {cms.heroStampLine3}
+                </span>
+                <span className="admin-badge is-sky">
+                  {cms.heroArtTop} {cms.heroArtBottom}
+                </span>
               </div>
             </div>
 
             <div className="cms-live-preview-cards">
               {[
-                {
-                  src: cms.heroMainPhoto,
-                  cap: `${cms.heroArtTop} ${cms.heroArtBottom}`,
-                },
                 {
                   src: cms.floatingCardOnePhoto,
                   cap: `${cms.floatingCardOneTop} ${cms.floatingCardOneBottom}`,
@@ -242,14 +464,13 @@ export default function AdminCmsPage() {
           </div>
         </section>
 
-        {/* Card 1: Direct Hero Background & 3 Front Photos Uploader */}
-        <section className="admin-card">
+        <section className="admin-card" id="hero-editor">
           <div className="admin-card-head">
             <div>
               <div className="admin-card-eyebrow">
                 {t('01 · Visual assets')}
               </div>
-              <h2>{t('Hero background & 3 front showcase photos')}</h2>
+              <h2>{t('Hero slideshow & showcase photos')}</h2>
             </div>
           </div>
 
@@ -291,13 +512,14 @@ export default function AdminCmsPage() {
                 <label className="admin-upload-zone" style={{ padding: 12 }}>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp,image/avif"
+                    disabled={loading || saving || !!loadError || !!busySlot}
                     onChange={(e) => handlePhotoChange(slot.key, e)}
                   />
                   <strong>
                     {busySlot === slot.key
-                      ? 'Uploading photo...'
-                      : '↑ Upload replacement photo (JPG/PNG/WebP)'}
+                      ? 'Uploading to Cloudinary…'
+                      : '↑ Upload replacement photo (JPEG, PNG, WebP, or AVIF; max 5 MB)'}
                   </strong>
                 </label>
               </div>
@@ -306,7 +528,7 @@ export default function AdminCmsPage() {
         </section>
 
         {/* Card 2: Hero Captions, Headlines & Floating Card Text */}
-        <section className="admin-card">
+        <section className="admin-card" id="hero-copy">
           <div className="admin-card-head">
             <div>
               <div className="admin-card-eyebrow">
@@ -321,6 +543,7 @@ export default function AdminCmsPage() {
               <span>Eyebrow tagline</span>
               <input
                 value={cms.heroEyebrow}
+                placeholder="e.g. Small-group trips, thoughtfully planned"
                 onChange={(e) => updateField('heroEyebrow', e.target.value)}
               />
             </label>
@@ -329,6 +552,7 @@ export default function AdminCmsPage() {
               <span>Headline start</span>
               <input
                 value={cms.heroHeadlineStart}
+                placeholder="e.g. Ready to"
                 onChange={(e) =>
                   updateField('heroHeadlineStart', e.target.value)
                 }
@@ -339,6 +563,7 @@ export default function AdminCmsPage() {
               <span>Highlighted accent word</span>
               <input
                 value={cms.heroHeadlineHighlight}
+                placeholder="e.g. explore"
                 onChange={(e) =>
                   updateField('heroHeadlineHighlight', e.target.value)
                 }
@@ -349,6 +574,7 @@ export default function AdminCmsPage() {
               <span>Headline ending</span>
               <input
                 value={cms.heroHeadlineEnd}
+                placeholder="e.g. Bangladesh?"
                 onChange={(e) => updateField('heroHeadlineEnd', e.target.value)}
               />
             </label>
@@ -357,6 +583,7 @@ export default function AdminCmsPage() {
               <span>Trust rating score</span>
               <input
                 value={cms.heroRatingScore}
+                placeholder="e.g. 4.9/5"
                 onChange={(e) => updateField('heroRatingScore', e.target.value)}
               />
             </label>
@@ -366,6 +593,7 @@ export default function AdminCmsPage() {
               <textarea
                 rows={2}
                 value={cms.heroSubtitle}
+                placeholder="Describe the tours and experiences guests can discover."
                 onChange={(e) => updateField('heroSubtitle', e.target.value)}
               />
             </label>
@@ -374,25 +602,83 @@ export default function AdminCmsPage() {
               <span>Primary CTA button label</span>
               <input
                 value={cms.heroPrimaryCta}
+                placeholder="e.g. Explore tours"
                 onChange={(e) => updateField('heroPrimaryCta', e.target.value)}
               />
+            </label>
+
+            <label className="admin-field">
+              <span>Primary CTA destination</span>
+              <select
+                value={cms.heroPrimaryCtaUrl}
+                onChange={(e) => updateField('heroPrimaryCtaUrl', e.target.value)}
+              >
+                <option value="/catalog">Tour catalog</option>
+                <option value="/custom-tour">Custom tour request</option>
+                <option value="/about">About Tour Ostad</option>
+                <option value="/contact">Contact</option>
+              </select>
             </label>
 
             <label className="admin-field">
               <span>Secondary CTA button label</span>
               <input
                 value={cms.heroSecondaryCta}
+                placeholder="e.g. Plan your trip"
                 onChange={(e) =>
                   updateField('heroSecondaryCta', e.target.value)
                 }
               />
             </label>
 
+            <label className="admin-field">
+              <span>Secondary CTA destination</span>
+              <select
+                value={cms.heroSecondaryCtaUrl}
+                onChange={(e) =>
+                  updateField('heroSecondaryCtaUrl', e.target.value)
+                }
+              >
+                <option value="/catalog">Tour catalog</option>
+                <option value="/custom-tour">Custom tour request</option>
+                <option value="/about">About Tour Ostad</option>
+                <option value="/contact">Contact</option>
+              </select>
+            </label>
+
             <label className="admin-field is-full">
               <span>Trust rating note</span>
               <input
                 value={cms.heroRatingText}
+                placeholder="e.g. Loved by 1,200+ travelers"
                 onChange={(e) => updateField('heroRatingText', e.target.value)}
+              />
+            </label>
+
+            <label className="admin-field">
+              <span>Hero stamp — Line 1</span>
+              <input
+                value={cms.heroStampLine1}
+                placeholder="e.g. GOOD"
+                onChange={(e) => updateField('heroStampLine1', e.target.value)}
+              />
+            </label>
+
+            <label className="admin-field">
+              <span>Hero stamp — Line 2</span>
+              <input
+                value={cms.heroStampLine2}
+                placeholder="e.g. TRIPS"
+                onChange={(e) => updateField('heroStampLine2', e.target.value)}
+              />
+            </label>
+
+            <label className="admin-field">
+              <span>Hero stamp — Line 3</span>
+              <input
+                value={cms.heroStampLine3}
+                placeholder="e.g. ONLY"
+                onChange={(e) => updateField('heroStampLine3', e.target.value)}
               />
             </label>
 
@@ -400,6 +686,7 @@ export default function AdminCmsPage() {
               <span>Hero art banner (Top word)</span>
               <input
                 value={cms.heroArtTop}
+                placeholder="e.g. Find your"
                 onChange={(e) => updateField('heroArtTop', e.target.value)}
               />
             </label>
@@ -408,6 +695,7 @@ export default function AdminCmsPage() {
               <span>Hero art banner (Bottom word)</span>
               <input
                 value={cms.heroArtBottom}
+                placeholder="e.g. next story"
                 onChange={(e) => updateField('heroArtBottom', e.target.value)}
               />
             </label>
@@ -416,6 +704,7 @@ export default function AdminCmsPage() {
               <span>Floating card #1 — Line 1</span>
               <input
                 value={cms.floatingCardOneTop}
+                placeholder="e.g. 4.9/5 average rating"
                 onChange={(e) =>
                   updateField('floatingCardOneTop', e.target.value)
                 }
@@ -426,6 +715,7 @@ export default function AdminCmsPage() {
               <span>Floating card #1 — Line 2</span>
               <input
                 value={cms.floatingCardOneBottom}
+                placeholder="e.g. From 1,200+ guest reviews"
                 onChange={(e) =>
                   updateField('floatingCardOneBottom', e.target.value)
                 }
@@ -436,6 +726,7 @@ export default function AdminCmsPage() {
               <span>Floating card #2 — Line 1</span>
               <input
                 value={cms.floatingCardTwoTop}
+                placeholder="e.g. Small groups"
                 onChange={(e) =>
                   updateField('floatingCardTwoTop', e.target.value)
                 }
@@ -446,6 +737,7 @@ export default function AdminCmsPage() {
               <span>Floating card #2 — Line 2</span>
               <input
                 value={cms.floatingCardTwoBottom}
+                placeholder="e.g. Local guides, real stories"
                 onChange={(e) =>
                   updateField('floatingCardTwoBottom', e.target.value)
                 }
@@ -470,6 +762,7 @@ export default function AdminCmsPage() {
               <span>Story eyebrow</span>
               <input
                 value={cms.storyEyebrow}
+                placeholder="e.g. Our story"
                 onChange={(e) => updateField('storyEyebrow', e.target.value)}
               />
             </label>
@@ -477,6 +770,7 @@ export default function AdminCmsPage() {
               <span>Story headline</span>
               <input
                 value={cms.storyHeadline}
+                placeholder="e.g. Travel a little deeper"
                 onChange={(e) => updateField('storyHeadline', e.target.value)}
               />
             </label>
@@ -485,19 +779,25 @@ export default function AdminCmsPage() {
               <textarea
                 rows={3}
                 value={cms.storyCopy}
+                placeholder="Share what makes your tours and local experiences special."
                 onChange={(e) => updateField('storyCopy', e.target.value)}
               />
             </label>
           </div>
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button type="submit" className="primary-button">
-              {t('Save all local changes')}
+            <button
+              type="submit"
+              className="primary-button"
+              disabled={loading || saving || !!loadError || !!busySlot}
+            >
+              {saving ? t('Saving…') : t('Save all changes')}
             </button>
             <button
               type="button"
               className="soft-button"
               onClick={handleResetDefaults}
+              disabled={loading || saving || !!loadError || !!busySlot}
             >
               {t('Restore default hero & copy')}
             </button>

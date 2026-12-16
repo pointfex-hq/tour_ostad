@@ -156,7 +156,7 @@
 
 .checkpoint-manager .checkpoint-item {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-columns: 40px minmax(0, 1fr) 220px;
   gap: 16px;
   align-items: center;
   min-height: 0;
@@ -225,6 +225,14 @@
   overflow-wrap: anywhere;
 }
 
+.checkpoint-description {
+  margin: 0;
+  color: #536866;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 .checkpoint-meta-row {
   display: flex;
   align-items: center;
@@ -252,10 +260,11 @@
 /* Unified right-hand status + action button cluster */
 .checkpoint-actions {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: flex-end;
   gap: 10px;
   flex-shrink: 0;
+  width: 100%;
 }
 
 .checkpoint-actions .checkpoint-status-select {
@@ -327,7 +336,8 @@
 }
 
 .checkpoint-util-btn {
-  min-height: 40px;
+  min-width: 46px;
+  min-height: 46px;
   padding: 0 12px;
   border-radius: 10px;
   border: 1px solid var(--line);
@@ -491,8 +501,8 @@
 
 .checkpoint-add-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.15fr) minmax(0, 0.95fr);
-  gap: 14px;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(180px, 0.85fr);
+  gap: 16px;
   align-items: start;
 }
 
@@ -505,6 +515,7 @@
 
 .checkpoint-input-field > span:first-child {
   font-size: 12px;
+  line-height: 1.25;
   font-weight: 700;
   color: var(--muted);
   text-transform: uppercase;
@@ -586,9 +597,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-top: 18px;
-  min-height: 46px;
+  margin: 0;
+  min-height: 44px;
   padding: 11px 22px;
+}
+
+.checkpoint-add-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
 }
 
 @media (max-width: 960px) {
@@ -639,6 +656,10 @@
   }
 
   .checkpoint-manager .checkpoint-add-btn {
+    width: 100%;
+  }
+
+  .checkpoint-manager .checkpoint-add-actions {
     width: 100%;
   }
 }

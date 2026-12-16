@@ -56,7 +56,10 @@ export const POST = withApi(async (request, correlation) => {
         $or: [{ emailNormalized: input.email }, { mobileNormalized: mobile }],
       }, { projection: { name: 1, emailNormalized: 1, mobileNormalized: 1, passwordHash: 1, status: 1 }, session: ctx.session }).toArray();
       if (matchingUsers.length > 1) {
-        throw new ApiError('CONFLICT', 'The email and mobile number belong to different accounts. Check the existing account details.');
+        throw new ApiError(
+          'CONFLICT',
+          'The email and mobile are registered to different accounts. Enter the exact email and mobile from one account, or use details not registered to any account.',
+        );
       }
 
       let userId: ObjectId;
@@ -64,7 +67,10 @@ export const POST = withApi(async (request, correlation) => {
         const user = matchingUsers[0]!;
         existingAccount = true;
         if (user.emailNormalized !== input.email || user.mobileNormalized !== mobile) {
-          throw new ApiError('CONFLICT', 'Use the email and mobile number already registered to the same account.');
+          throw new ApiError(
+            'CONFLICT',
+            'An account already uses this email or mobile, even if it is not listed as staff. To add that person, enter the exact email and mobile registered on the same account. To invite someone new, use an email and mobile not already registered.',
+          );
         }
         if (user.status === 'Blocked') {
           throw new ApiError('CONFLICT', 'This account is blocked. Unblock it before adding staff access.');

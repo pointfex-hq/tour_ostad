@@ -1,9 +1,10 @@
 import { Long, MongoServerError, ObjectId, type ClientSession, type Db, type Document } from 'mongodb';
 import { COLLECTIONS } from '../db/collection-names';
 import { ApiError } from '../server/api-envelope';
+import { resolveHoldDurationMinutes } from '../settings/company-settings-shared';
 import type { SeatHoldInput } from './seat-hold-validation';
 
-const HOLD_MS = 15 * 60 * 1000;
+const COMPANY_SETTINGS_KEY = 'primary';
 
 function exact(value: unknown): number {
   if (value instanceof Long) return value.toNumber();
@@ -17,6 +18,10 @@ export function seatCount(participants: SeatHoldInput['participants']): number {
 
 export function calculateSubtotal(participants: SeatHoldInput['participants'], prices: Record<string, number>): number {
   return participants.adult * prices.adult + participants.child * prices.child + participants.infant * prices.infant;
+}
+
+export function seatHoldExpiresAt(now: Date, durationMinutes: number): Date {
+  return new Date(now.getTime() + durationMinutes * 60 * 1000);
 }
 
 async function existingResponse(db: Db, key: string, now: Date, session: ClientSession) {
@@ -63,6 +68,16 @@ export async function createSeatHold(db: Db, input: SeatHoldInput, idempotencyKe
       const replay = await existingResponse(db, idempotencyKey, now, session);
       if (replay) { result = replay; return; }
       const departureId = new ObjectId(input.departureId);
+      const companySettings = await db.collection(COLLECTIONS.companySettings).findOne(
+        { key: COMPANY_SETTINGS_KEY },
+        { projection: { holdDurationMinutes: 1 }, session },
+      );
+      let holdDurationMinutes: number;
+      try {
+        holdDurationMinutes = resolveHoldDurationMinutes(companySettings?.holdDurationMinutes);
+      } catch {
+        throw new ApiError('SERVICE_ERROR', 'The configured seat hold duration is invalid.');
+      }
       const departure = await db.collection(COLLECTIONS.departures).findOne({ _id: departureId }, { session });
       if (!departure || !['Published', 'Scheduled'].includes(departure.status as string)) {
         throw new ApiError('NOT_FOUND', 'Bookable departure not found.');
@@ -83,7 +98,7 @@ export async function createSeatHold(db: Db, input: SeatHoldInput, idempotencyKe
       const subtotal = calculateSubtotal(input.participants, prices);
       const money = (amount: number) => ({ amount: Long.fromNumber(amount), currency: 'BDT' });
       const bookingId = new ObjectId();
-      const expiresAt = new Date(now.getTime() + HOLD_MS);
+      const expiresAt = seatHoldExpiresAt(now, holdDurationMinutes);
       const booking: Document = {
         _id: bookingId,
         reference: `TO-${now.getUTCFullYear()}-${bookingId.toHexString().slice(-8).toUpperCase()}`,

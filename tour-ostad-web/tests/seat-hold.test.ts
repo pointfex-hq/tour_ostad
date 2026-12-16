@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bookingCollections } from '../lib/db/definitions/booking';
-import { calculateSubtotal, seatCount } from '../lib/bookings/seat-hold-repository';
+import {
+  calculateSubtotal,
+  seatCount,
+  seatHoldExpiresAt,
+} from '../lib/bookings/seat-hold-repository';
 import { seatHoldSchema } from '../lib/bookings/seat-hold-validation';
 
 const participants = { adult: 2, child: 1, infant: 0 };
@@ -15,6 +19,14 @@ test('validates hold participants and contact without trusting client prices', (
 test('calculates seat count and subtotal from server price tiers', () => {
   assert.equal(seatCount(participants), 3);
   assert.equal(calculateSubtotal(participants, { adult: 8900, child: 6900, infant: 0 }), 24700);
+});
+
+test('calculates hold expiry from the configured duration', () => {
+  const now = new Date('2026-12-01T10:00:00.000Z');
+  assert.equal(
+    seatHoldExpiresAt(now, 25).toISOString(),
+    '2026-12-01T10:25:00.000Z',
+  );
 });
 
 test('defines a sparse unique idempotency index for backward-compatible holds', () => {

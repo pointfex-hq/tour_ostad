@@ -4,7 +4,8 @@
 
 | Frontend route | UI responsibility | Backend call(s) |
 |---|---|---|
-| `/` | Hero, search, featured tours, story sections | `GET /api/v1/home` |
+| `/` | Hero, search, featured tours, story sections | `GET /api/v1/cms/public/homepage-hero?lang=en`, `GET /api/v1/packages?pageSize=3&lang=...` |
+| Public footer (all public routes) | Company name and support contact links | `GET /api/v1/company/contact` |
 | `/catalog` | Search, filters, sorting, cards, pagination | `GET /api/v1/packages` |
 | `/tours/[slug]` | Package detail, itinerary, departures, booking handoff | `GET /api/v1/packages/:slug`, `GET /api/v1/departures/:id/availability` |
 | `/auth/login` | Login and lockout errors | `POST /api/v1/auth/login` |
@@ -12,7 +13,8 @@
 | `/auth/verify` | Verify email token | `POST /api/v1/auth/verify-email` |
 | `/auth/reset-password` | Request and verify an email OTP, then reset the password | `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/verify-password-reset-otp`, `POST /api/v1/auth/reset-password` |
 | `/account` | Profile, notification summary, booking summary | `GET/PATCH /api/v1/me`, `GET /api/v1/bookings`, `GET /api/v1/notifications` |
-| `/admin/profile` | Administrator identity, avatar, and password | `GET/PATCH /api/v1/me`, `POST /api/v1/me/change-password` |
+| `/account/settings` | Traveller profile, travel preferences, password | Profile/password APIs exist; remaining traveller preferences still use browser storage |
+| `/admin/profile` | Administrator identity, avatar, and password | `GET/PATCH /api/v1/me` (Admin profile changes require the current password), `POST /api/v1/me/change-password` |
 | `/bookings` | Full customer booking history | `GET /api/v1/bookings` |
 | `/guest-lookup` | Guest booking lookup form | `POST /api/v1/bookings/guest-lookup` |
 | `/checkout/[bookingId]` | Hold summary, payment choice, retry | `POST /api/v1/bookings/holds`, `POST /api/v1/payments/init` |
@@ -22,18 +24,20 @@
 | `/admin/tours` | Package/departure list and management | `GET/POST /api/v1/admin/packages`, `/api/v1/admin/departures` |
 | `/admin/participants` | Participant manifest, arrival status, booking cancellation, CSV export | `GET/PATCH /api/v1/admin/participants`, `POST /api/v1/admin/bookings/:id/cancel` |
 | `/admin/custom-tours` | Customer custom-tour requests, status, internal notes | `GET/PATCH /api/v1/admin/custom-tours` |
+| `/admin/contact-inquiries` | Contact inbox, status, internal notes | `GET/PATCH /api/v1/admin/contact-inquiries` |
 | `/admin/notifications` | Database-backed notification delivery log and retry | `GET /api/v1/admin/notifications`, `POST /api/v1/admin/notifications/:id/retry` |
-| `/admin/cms` | Homepage visual editor | Currently browser-only; not yet connected to the public CMS API |
+| `/admin/cms` | Homepage visual editor | `GET/POST /api/v1/admin/cms`, `PATCH /api/v1/admin/cms/:slug`, public reads through `/api/v1/cms/public/:slug` |
 | `/admin/staff` | Staff list, assignments, and invitations | `GET/POST /api/v1/admin/staff`, `PATCH /api/v1/admin/staff/:id` |
 | `/admin/reports` | Verified receipts, processed refunds, bookings, upcoming seat utilization, CSV export | `GET /api/v1/admin/dashboard?months=...` |
-| `/admin/settings` | SSLCommerz, email, and workspace credentials are server-backed; company defaults remain browser-only | `/api/v1/admin/settings/{sslcommerz,email,workspace-keys}` |
-| `/admin/history` | Tour archive and debrief history | Currently browser-only; debrief/rating data has no persisted collection |
+| `/admin/settings` | SSLCommerz, email, workspace credentials, and company defaults; each settings save requires the current Admin password | `/api/v1/admin/settings/{sslcommerz,email,workspace-keys,company}` |
+| `/admin/history` | Tour archive derived from completed/cancelled departures and verified records | `GET /api/v1/admin/history` |
 | `/staff` | Assigned tour, manifest, checkpoints, incidents | `GET/POST /api/v1/staff/*`, `/api/v1/departures/:id/*`, `/api/v1/incidents` |
-| `/staff/manifest` | Guest arrival tracking | `GET/PATCH /api/v1/staff/manifests/:departureId` |
+| `/staff/manifest` | Guest arrival tracking | `GET/PATCH /api/v1/departures/:departureId/manifest` |
 | `/staff/checkpoints` | Departure checkpoint updates | `GET/PATCH /api/v1/departures/:id/checkpoints` |
 | `/staff/incidents` | Staff incident report form | `POST /api/v1/incidents` |
-| `/contact` | Inquiry form and confirmation | `POST /api/v1/inquiries` |
-| `/faq`, `/terms`, `/about` | CMS/static content | `GET /api/v1/cms/public/:slug` |
+| `/contact` | Validated contact form and confirmation | `POST /api/v1/contact`; saves to MongoDB and is managed from `/admin/contact-inquiries` |
+| `/custom-tour` | Custom itinerary request form | `POST /api/v1/custom-tours`; live errors do not create local success records |
+| `/faq`, `/terms`, `/about` | CMS/static content and traveller stories | `GET /api/v1/cms/public/:slug`, `GET /api/v1/traveller-stories` |
 
 ### Password reset
 
@@ -41,15 +45,20 @@ The reset page requests a six-digit code with `POST /api/v1/auth/forgot-password
 
 ## Client boundary
 
-All frontend API requests must pass through `lib/api-client.ts`. It is responsible for:
+Use `lib/api-client.ts` for shared typed frontend API calls. It is responsible for:
 
 - Prefixing `/api/v1`.
 - Sending session credentials.
-- Adding JSON headers and CSRF data for mutations.
-- Adding `Idempotency-Key` to booking/payment/refund mutations.
+- Setting JSON headers for JSON requests and preserving multipart boundaries for uploads.
+- Adding `Idempotency-Key` when a caller supplies one for a state-changing request.
 - Parsing the shared error envelope.
-- Returning typed domain data.
-- Invalidating/refetching affected data after mutations.
+- Unwrapping `data` from successful responses.
+
+Some feature-specific requests use `fetch` directly: public traveller stories,
+admin dashboard requests that use a Bearer access key, and the legacy
+workspace-key incident form in mock mode. These calls still use `/api/v1` and
+must follow the same server-side authorization and response contracts. Screens
+are responsible for refreshing their own data after mutations.
 
 ## Server-authoritative rules
 
@@ -74,7 +83,7 @@ Shared response envelope:
 ```json
 {
   "data": {},
-  "meta": { "requestId": "req_123" }
+  "meta": { "correlationId": "req_123" }
 }
 ```
 
@@ -83,8 +92,8 @@ Shared error envelope:
 ```json
 {
   "error": {
-    "code": "INSUFFICIENT_SEATS",
-    "message": "Only 2 seats remain.",
+    "code": "VALIDATION_ERROR",
+    "message": "The request is invalid.",
     "fields": {},
     "correlationId": "req_123"
   }
@@ -100,13 +109,14 @@ Shared error envelope:
 - Catalog filter field names remain `type`, `duration`, and `sort`; the new presentation layer does not change the backend query contract.
 - Bengali typography uses `Noto Sans Bengali` with explicit weight/color rules so headings, controls, and body copy have parity with English. Live browser/device verification is still required after the backend branch is merged.
 - Admin and staff navigation has routes for all dashboard items, but route presence does not imply database persistence. See the persistence status below; mock data is enabled only with `NEXT_PUBLIC_USE_MOCK_API=true` in non-production.
-- The admin Tours screen now exposes a package/departure creation form with title, destination, duration, starting/adult/child pricing, departure date, capacity, cover image URL/upload, gallery image upload, and description fields. Wire the submit payload to `POST /api/v1/admin/packages` and media to the approved Cloudinary upload flow.
-- Staff checkpoint updates now persist in the browser demo store and are read by the admin Tour Status Monitor. Replace the demo store with `GET/PATCH /api/v1/departures/:departureId/checkpoints` for staff and `GET /api/v1/admin/departures/:departureId/checkpoints` for admin monitoring. Checkpoint records should include `id`, `title`, `location`, `scheduledTime`, `status`, and `updatedAt`.
+- The live admin Tours form collects package, pricing, departure, day-by-day itinerary, and image details. `POST /api/v1/admin/media` signs image uploads server-side and saves approved metadata to MongoDB; `POST /api/v1/admin/packages` saves the package, departure, and itinerary together.
+- Admin Tours API requests retry once after refreshing an expired access session. If the refresh session is also expired or revoked, sign in again before continuing.
+- Staff checkpoint updates use the departure checkpoint APIs in live mode and the browser demo store only when mock mode is enabled. The admin Tour Status Monitor reads the matching departure's records from the admin checkpoint API.
 - Checkpoint cards now use fixed status/action sizing and responsive spacing; the staff Add Checkpoint action is intentionally separated below the scheduled-time field to prevent overlap. Chrome hover/click verification remains pending because browser access is unavailable in the current environment.
 
 ## Latest backend add-ons — package management and tour monitoring
 
-These additions are part of the current frontend baseline. The screens are intentionally safe to review before the backend is connected: they display the target endpoint and do not claim that a write succeeded.
+These additions are part of the current frontend baseline and use the MongoDB-backed API in live mode.
 
 ### Admin package/tour creation
 
@@ -114,35 +124,52 @@ The form at `/admin/tours` collects the following fields:
 
 | Field | Type | Required | Backend expectation |
 |---|---|---:|---|
-| `title` | string | yes | Public package title |
-| `destination` | string | yes | Searchable destination/region |
-| `durationDays` | integer | yes | Positive number of days |
-| `startingPrice` | decimal | yes | Display/starting BDT price |
-| `adultPrice` | decimal | yes | Server-authoritative adult price |
-| `childPrice` | decimal | yes | Server-authoritative child price |
-| `departureDate` | ISO date | yes | Initial departure date or draft date |
-| `capacity` | integer | yes | Positive seat capacity |
-| `coverImageUrl` | URL | no | Approved media URL |
-| `galleryImages` | array of media | no | Approved gallery URLs after upload |
-| `description` | string | no | Localized/CMS-ready description |
+| `title`, `slug`, `destination`, `meetingPoint` | strings | yes | Required lengths and unique lowercase URL slug |
+| `description` | string | yes | 20–30,000 characters and at most 500 words |
+| `tag` | string | no | Optional guest-facing badge; falls back to a label based on difficulty |
+| `difficulty` | enum | yes | `easy`, `moderate`, or `challenging` |
+| `durationDays` | integer | yes | 1–90; displayed nights are `durationDays - 1` |
+| `departureDate`, `endDate` | ISO dates | yes | Start must not be in the past; inclusive date span must equal trip days |
+| `capacity` | integer | yes | 1–10,000 seats |
+| `startingPrice`, `adultPrice`, `childPrice`, `infantPrice` | BDT integers | yes | Non-negative safe integers |
+| `inclusions`, `exclusions` | one item per line | no | Up to 100 entries of at most 240 characters each |
+| `itinerary` | one event object per day | yes | Each day has a title, 10–30,000-character event description (maximum 500 words), optional location, and optional timed schedule |
+| `itinerary[].slots` | time, day-part, activity | no | Up to 24 slots per day; 24-hour time; activity limited to 500 words |
+| `coverMediaId`, `galleryMediaIds` | approved media IDs | optional | Uploaded images must belong to the admin and be public Cloudinary images |
 
-Target mutation: `POST /api/v1/admin/packages`. The backend must validate prices, capacity, date, image ownership/type, and the caller's admin role. If a package and its first departure are separate resources, return both identifiers so the frontend can refresh the tours/departures list. Image files should go through the approved Cloudinary signed-upload flow; the frontend must never receive or store Cloudinary secrets.
+Image files are uploaded as `multipart/form-data` to `POST /api/v1/admin/media`. The server validates JPEG/PNG/WebP/AVIF, a 5 MB limit, and 3–160 characters of alt text; it signs the Cloudinary request and stores approved media metadata in MongoDB. Configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` server-side. If Cloudinary is missing or the upload fails, the form reports the error and does not substitute a stock photo; configure Cloudinary and retry.
+
+The form submits `POST /api/v1/admin/packages`; package, initial departure, price tiers, and itinerary days (including timed schedule slots) are committed in the same MongoDB transaction. The server repeats validation and checks media ownership, image approval, date ordering, and the admin role. After saving, the admin can publish the draft; the UI publishes its departure first, then the package, so only published packages enter the public catalog.
 
 Suggested request shape:
 
 ```json
 {
   "title": "Sajek Valley Escape",
+  "slug": "sajek-valley-escape",
   "destination": "Sajek Valley",
+  "meetingPoint": "Dhanmondi, Dhaka",
+  "difficulty": "easy",
+  "tag": "Cloud escape",
   "durationDays": 3,
   "startingPrice": 8500,
-  "adultPrice": 8500,
-  "childPrice": 6500,
-  "departureDate": "2026-12-20",
-  "capacity": 20,
-  "coverImageUrl": "https://res.cloudinary.com/.../cover.webp",
-  "galleryImages": ["https://res.cloudinary.com/.../gallery-1.webp"],
-  "description": "A three-day hill escape."
+  "description": "A three-day hill escape with guided walks and local meals.",
+  "inclusions": ["Transport from Dhaka", "Accommodation", "Breakfast and dinner"],
+  "exclusions": ["Personal shopping", "Travel insurance"],
+  "coverMediaId": null,
+  "galleryMediaIds": [],
+  "itinerary": [
+    { "title": "Arrival and orientation", "body": "Meet your guide and review the trip plan.", "location": "Sajek", "slots": [{ "time": "08:30", "window": "Morning", "activity": "Breakfast and a guided walk." }] },
+    { "title": "Hill trails", "body": "Visit local viewpoints and walk with a local guide.", "location": "Sajek" },
+    { "title": "Breakfast and return", "body": "Have breakfast, then travel back to Dhaka.", "location": "Sajek" }
+  ],
+  "departure": {
+    "startDate": "2027-01-10",
+    "endDate": "2027-01-12",
+    "meetingPoint": "Dhanmondi, Dhaka",
+    "capacity": 20,
+    "prices": { "adult": 8500, "child": 6500, "infant": 0 }
+  }
 }
 ```
 
@@ -184,4 +211,4 @@ The current demo uses the browser key `tour-ostad-checkpoints` only to let the s
 
 The authenticated admin profile (name, mobile, profession, office location, bio, avatar, and password-change timestamp) is stored on the MongoDB user record through `/api/v1/me`. The login email is read-only here because changing it requires a verified email-change flow. Two-factor sign-in is not enabled; the profile page does not present a non-functional toggle.
 
-Admin overview, bookings, participants, custom-tour requests, notification delivery logs, reports, profile, package/departure management, staff, checkpoints, and protected payment/email/workspace settings now use MongoDB-backed APIs in live mode. This is not a claim that the entire Admin console or app is database-synchronized: the homepage CMS editor and tour history/debrief remain browser-only, company defaults in settings remain local, and customer/account/public screens still need a separate integration pass. Demo mode intentionally uses browser storage when `NEXT_PUBLIC_USE_MOCK_API=true` outside production. Do not claim cross-device synchronization for any of the remaining local-only business data.
+Admin overview, bookings, participants, custom-tour requests, contact inquiries, notification delivery logs, reports, profile, package/departure management, staff, checkpoints, protected payment/email/workspace settings, company defaults, and tour history use MongoDB-backed APIs in live mode. Public footer company name and support contacts are read from `GET /api/v1/company/contact`, which exposes only those public fields and bypasses response caching. The contact inbox is available at `/admin/contact-inquiries`; live custom-tour submissions require server confirmation. Hero images use the authenticated Cloudinary media endpoint. Traveller account preferences, staff device/workspace preferences, and some demo-only data remain browser-local and are not cross-device synchronized. Demo mode intentionally uses browser storage when `NEXT_PUBLIC_USE_MOCK_API=true` outside production.

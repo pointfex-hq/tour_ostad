@@ -3,6 +3,7 @@ import { getDatabase } from '../db/get-database';
 import { COLLECTIONS } from '../db/collection-names';
 import { ApiError } from './api-envelope';
 import { verifyAccessToken } from './access-token';
+import { passwordMatches } from './accounts';
 
 export type AdminActor = { id: string; role: 'admin' };
 
@@ -27,4 +28,15 @@ export async function requireAdminActor(request: Request, database = getDatabase
   const actor = await sessionActor(request, database);
   if (!actor.roles.includes('Admin')) throw new ApiError('FORBIDDEN', 'Administrator access is required.');
   return { id: actor.id, role: 'admin' };
+}
+
+export async function requireCurrentAdminPassword(db: Db, actorId: string, value: string): Promise<string> {
+  const user = await db.collection(COLLECTIONS.users).findOne(
+    { _id: new ObjectId(actorId), status: 'Active' },
+    { projection: { passwordHash: 1 } },
+  );
+  if (typeof user?.passwordHash !== 'string' || !await passwordMatches(value, user.passwordHash)) {
+    throw new ApiError('FORBIDDEN', 'Incorrect current password.');
+  }
+  return user.passwordHash;
 }

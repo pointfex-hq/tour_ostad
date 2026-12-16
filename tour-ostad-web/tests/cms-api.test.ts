@@ -94,6 +94,23 @@ const baseContent = {
   endsAt: null,
 };
 
+test('published homepage hero content is available through the public CMS read', async () => {
+  const fake = createFakeDb();
+  const body = JSON.stringify({ content: { heroEyebrow: 'A new journey starts here' } });
+  await createCmsContent(fake.db as never, {
+    ...baseContent,
+    slug: 'homepage-hero',
+    contentType: 'Home',
+    title: 'Homepage hero',
+    body,
+    status: 'Published',
+  });
+
+  const published = await getPublicCmsContent(fake.db as never, 'homepage-hero', 'en');
+  assert.equal(published.contentType, 'Home');
+  assert.equal(published.body, body);
+});
+
 test('draft content is not public and publishing retains the prior version', async () => {
   const fake = createFakeDb();
   const created = await createCmsContent(fake.db as never, baseContent, new Date('2026-12-14T08:00:00Z'));

@@ -476,7 +476,6 @@ GET    /api/v1/admin/media
 POST   /api/v1/uploads/sign
 POST   /api/v1/admin/media
 DELETE /api/v1/admin/media/:mediaId
-GET    /api/v1/media/unsplash
 ~~~
 
 Package publish validation requires a title, description, price tier, itinerary, and approved departure. Packages with bookings are archive-only.
@@ -611,7 +610,6 @@ SSLCZ_IS_SANDBOX
 CLOUDINARY_CLOUD_NAME
 CLOUDINARY_API_KEY
 CLOUDINARY_API_SECRET
-UNSPLASH_ACCESS_KEY
 NOTIFY_EMAIL_*
 NOTIFY_SMS_*
 NOTIFY_WHATSAPP_*

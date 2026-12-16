@@ -12,6 +12,8 @@ type Checkpoint = {
   title: string;
   location: string;
   scheduledTime: string;
+  dayNumber?: number;
+  description?: string;
   updatedAt: string;
   status: Status;
 };
@@ -233,12 +235,12 @@ function CheckpointFeed({
                 <div className="checkpoint-edit-grid">
                   <label className="form-field checkpoint-input-field">
                     <span>Checkpoint name</span>
-                    <input value={editValues.title} maxLength={160} required
+                    <input value={editValues.title} maxLength={160} required placeholder="e.g. Hotel check-in"
                       onChange={(event) => setEditValues((current) => ({ ...current, title: event.target.value }))} />
                   </label>
                   <label className="form-field checkpoint-input-field">
                     <span>Location</span>
-                    <input value={editValues.location} maxLength={160} required
+                    <input value={editValues.location} maxLength={160} required placeholder="e.g. Ruilui Para"
                       onChange={(event) => setEditValues((current) => ({ ...current, location: event.target.value }))} />
                   </label>
                   <label className="form-field checkpoint-input-field">
@@ -272,7 +274,13 @@ function CheckpointFeed({
               </div>
               <div className="checkpoint-main">
                 <h3>{item.title}</h3>
+                {item.description && (
+                  <p className="checkpoint-description">{item.description}</p>
+                )}
                 <div className="checkpoint-meta-row">
+                  {item.dayNumber !== undefined && (
+                    <span className="checkpoint-meta-chip">Day {item.dayNumber}</span>
+                  )}
                   <span className="checkpoint-meta-chip">↗ {item.location}</span>
                   <span className="checkpoint-meta-chip">◷ {item.scheduledTime}</span>
                 </div>
@@ -308,11 +316,11 @@ function CheckpointFeed({
         <div className="checkpoint-add-grid">
           <label className="form-field checkpoint-input-field">
             <span>Checkpoint name</span>
-            <input value={title} maxLength={160} required onChange={(event) => setTitle(event.target.value)} />
+            <input value={title} maxLength={160} required placeholder="e.g. Hotel check-in" onChange={(event) => setTitle(event.target.value)} />
           </label>
           <label className="form-field checkpoint-input-field">
             <span>Location</span>
-            <input value={location} maxLength={160} required onChange={(event) => setLocation(event.target.value)} />
+            <input value={location} maxLength={160} required placeholder="e.g. Ruilui Para" onChange={(event) => setLocation(event.target.value)} />
           </label>
           <label className="form-field checkpoint-input-field">
             <span>Scheduled time</span>
@@ -322,7 +330,11 @@ function CheckpointFeed({
             </span>
           </label>
         </div>
-        <button className="primary-button checkpoint-add-btn" type="submit" disabled={busy}>Add checkpoint</button>
+        <div className="checkpoint-add-actions">
+          <button className="primary-button checkpoint-add-btn" type="submit" disabled={busy}>
+            Add checkpoint
+          </button>
+        </div>
       </form>
     </section>
   );

@@ -6,15 +6,54 @@ export type ApiError = { error: { code: string; message: string; fields?: Record
 export type ApiOptions = RequestInit & {
   idempotencyKey?: string;
   forceLive?: boolean;
+  refreshSessionOnUnauthorized?: boolean;
 };
 
+let sessionRefreshPromise: Promise<boolean> | null = null;
+let sessionRefreshGeneration = 0;
+
+function refreshSession(): Promise<boolean> {
+  if (!sessionRefreshPromise) {
+    sessionRefreshPromise = fetch('/api/v1/auth/refresh', {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+    })
+      .then((response) => {
+        if (response.ok) sessionRefreshGeneration += 1;
+        return response.ok;
+      })
+      .finally(() => {
+        sessionRefreshPromise = null;
+      });
+  }
+  return sessionRefreshPromise;
+}
+
 export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promise<T> {
-  const { forceLive = false, idempotencyKey, ...requestOptions } = options;
+  const {
+    forceLive = false,
+    idempotencyKey,
+    refreshSessionOnUnauthorized = false,
+    ...requestOptions
+  } = options;
   if (USE_MOCK_API && !forceLive) return mockRequest<T>(path, options);
   const headers = new Headers(requestOptions.headers);
-  headers.set('Content-Type', 'application/json');
+  if (typeof FormData !== 'undefined' && requestOptions.body instanceof FormData) {
+    headers.delete('Content-Type');
+  } else {
+    headers.set('Content-Type', 'application/json');
+  }
   if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey);
-  const response = await fetch(`/api/v1${path}`, { ...requestOptions, headers, credentials: 'include' });
+  const generation = sessionRefreshGeneration;
+  const fetchRequest = () =>
+    fetch(`/api/v1${path}`, { ...requestOptions, headers, credentials: 'include' });
+  let response = await fetchRequest();
+  if (refreshSessionOnUnauthorized && response.status === 401 && !requestOptions.signal?.aborted) {
+    const refreshed =
+      generation !== sessionRefreshGeneration || (await refreshSession());
+    if (refreshed) response = await fetchRequest();
+  }
   const responseText = await response.text();
   if (!responseText) {
     throw {

@@ -25,7 +25,8 @@ export function TourDetailView({ tour }: { tour: Tour }) {
           <div className="pill-row">
             <span className="pill">{t(tour.destination)}</span>
             <span className="pill">
-              {localizeDigits(tour.durationDays)} {t('days')}
+              {localizeDigits(tour.durationDays)} {t('days')} /{' '}
+              {localizeDigits(Math.max(0, tour.durationDays - 1))} {t('nights')}
             </span>
             <span className="pill">{t(tour.difficulty)}</span>
           </div>
@@ -35,15 +36,21 @@ export function TourDetailView({ tour }: { tour: Tour }) {
               ৳ {formatNumber(tour.startingPrice.amount)}{' '}
               <small>{t('per person')}</small>
             </div>
-            <p>
-              {t('Next departure:')} {localizeDigits(departure.date)} ·{' '}
-              {localizeDigits(departure.seatsLeft)} {t('seats left')}
-            </p>
+            {departure ? (
+              <p>
+                {t('Next departure:')} {localizeDigits(departure.date)} ·{' '}
+                {localizeDigits(departure.seatsLeft)} {t('seats left')}
+              </p>
+            ) : (
+              <p>{t('No upcoming departures')}</p>
+            )}
           </div>
           <div className="trip-links">
-            <a className="primary-button" href="#booking">
-              {t('Book This Tour')}
-            </a>
+            {departure && (
+              <a className="primary-button" href="#booking">
+                {t('Book This Tour')}
+              </a>
+            )}
             <Link
               className="outline-button"
               href={
@@ -59,9 +66,11 @@ export function TourDetailView({ tour }: { tour: Tour }) {
         </div>
       </div>
       <TripGuide tour={tour} />
-      <div id="booking">
-        <BookingFlow tour={tour} />
-      </div>
+      {departure && (
+        <div id="booking">
+          <BookingFlow tour={tour} />
+        </div>
+      )}
     </section>
   );
 }

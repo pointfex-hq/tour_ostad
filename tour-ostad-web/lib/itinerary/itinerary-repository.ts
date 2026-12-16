@@ -16,9 +16,69 @@ export type ItineraryDayDto = {
   bodyBn: string | null;
   location: string | null;
   mediaIds: string[];
+  slots: Array<{ time: string; window: string; activity: string }>;
   createdAt: string;
   updatedAt: string;
 };
+
+export async function insertInitialItinerary(
+  db: Db,
+  packageId: ObjectId,
+  days: Array<Omit<ItineraryDayCreateInput, 'dayNumber'>>,
+  now: Date,
+  session: ClientSession,
+): Promise<void> {
+  if (!days.length) return;
+  await db.collection(COLLECTIONS.itineraryDays).insertMany(
+    days.map((day, index) => ({
+      packageId,
+      dayNumber: Long.fromNumber(index + 1),
+      title: day.title,
+      titleBn: day.titleBn ?? null,
+      body: day.body,
+      bodyBn: day.bodyBn ?? null,
+      location: day.location ?? null,
+      mediaIds: day.mediaIds.map((id) => new ObjectId(id)),
+      slots: day.slots,
+      createdAt: now,
+      updatedAt: now,
+    })),
+    { session },
+  );
+}
+
+export async function insertItineraryCheckpoints(
+  db: Db,
+  input: {
+    packageId: ObjectId;
+    departureId: ObjectId;
+    actorId: ObjectId;
+    meetingPoint: string;
+    days: Array<Omit<ItineraryDayCreateInput, 'dayNumber'>>;
+    now: Date;
+    session: ClientSession;
+  },
+): Promise<void> {
+  const checkpoints = input.days.flatMap((day, index) =>
+    day.slots.map((slot) => ({
+      packageId: input.packageId,
+      departureId: input.departureId,
+      dayNumber: Long.fromNumber(index + 1),
+      title: slot.window,
+      description: slot.activity,
+      location: day.location?.trim() || input.meetingPoint,
+      scheduledTime: slot.time,
+      status: 'upcoming',
+      updatedBy: input.actorId,
+      updatedAt: input.now,
+    })),
+  );
+  if (checkpoints.length) {
+    await db.collection(COLLECTIONS.departureCheckpoints).insertMany(checkpoints, {
+      session: input.session,
+    });
+  }
+}
 
 type EditablePackage = { id: ObjectId; durationDays: number };
 
@@ -44,6 +104,11 @@ function toDto(document: Document): ItineraryDayDto {
     bodyBn: (document.bodyBn as string | null) ?? null,
     location: (document.location as string | null) ?? null,
     mediaIds: ((document.mediaIds as ObjectId[]) ?? []).map((id) => id.toHexString()),
+    slots: ((document.slots as Document[]) ?? []).map((slot) => ({
+      time: slot.time as string,
+      window: slot.window as string,
+      activity: slot.activity as string,
+    })),
     createdAt: (document.createdAt as Date).toISOString(),
     updatedAt: (document.updatedAt as Date).toISOString(),
   };
@@ -77,6 +142,7 @@ function itineraryUpdate(input: ItineraryDayUpdateInput, now: Date): Document {
   if (input.mediaIds !== undefined) {
     update.mediaIds = input.mediaIds.map((id) => new ObjectId(id));
   }
+  if (input.slots !== undefined) update.slots = input.slots;
   return update;
 }
 
@@ -136,6 +202,7 @@ export async function createItineraryDay(
     bodyBn: input.bodyBn ?? null,
     location: input.location ?? null,
     mediaIds: input.mediaIds.map((id) => new ObjectId(id)),
+    slots: input.slots,
     createdAt: now,
     updatedAt: now,
   };

@@ -55,6 +55,51 @@ test('protects identity, booking, payment, and catalog uniqueness', () => {
   assert.equal(index(COLLECTIONS.emailSettings, 'uq_email_settings_key').unique, true);
   assert.equal(index(COLLECTIONS.paymentGatewaySettings, 'uq_payment_gateway_settings_key').unique, true);
   assert.equal(index(COLLECTIONS.workspaceKeySettings, 'uq_workspace_key_settings_role').unique, true);
+  assert.equal(index(COLLECTIONS.companySettings, 'uq_company_settings_key').unique, true);
+});
+
+test('stores company defaults and constrains supported currency, timezone, and hold duration', () => {
+  const schema = definition(COLLECTIONS.companySettings).validator.$jsonSchema;
+  assert.deepEqual(schema.properties.currency.enum, ['BDT']);
+  assert.deepEqual(schema.properties.timezone.enum, ['Asia/Dhaka']);
+  assert.equal(schema.properties.holdDurationMinutes.minimum, 5);
+  assert.equal(schema.properties.holdDurationMinutes.maximum, 60);
+});
+
+test('allows optional package tags and itinerary schedule slots for existing records', () => {
+  const packageSchema = definition(COLLECTIONS.packages).validator.$jsonSchema;
+  const itinerarySchema = definition(COLLECTIONS.itineraryDays).validator.$jsonSchema;
+
+  assert.deepEqual(packageSchema.properties.tag.bsonType, ['string', 'null']);
+  assert.equal(packageSchema.required.includes('tag'), false);
+  assert.equal(itinerarySchema.required.includes('slots'), false);
+  assert.equal(itinerarySchema.properties.slots.maxItems, 24);
+  assert.deepEqual(
+    itinerarySchema.properties.slots.items.required,
+    ['time', 'window', 'activity'],
+  );
+});
+
+test('supports itinerary-derived checkpoint days and activity details', () => {
+  const checkpointSchema = definition(COLLECTIONS.departureCheckpoints).validator.$jsonSchema;
+  assert.equal(checkpointSchema.required.includes('dayNumber'), false);
+  assert.equal(checkpointSchema.required.includes('description'), false);
+  assert.deepEqual(checkpointSchema.properties.dayNumber.bsonType, ['int', 'long']);
+  assert.deepEqual(checkpointSchema.properties.description.bsonType, ['string', 'null']);
+  assert.deepEqual(index(COLLECTIONS.departureCheckpoints, 'ix_checkpoints_departure_day_time').key, {
+    departureId: 1,
+    dayNumber: 1,
+    scheduledTime: 1,
+  });
+});
+
+test('preserves metadata needed to render previously saved Unsplash images', () => {
+  const mediaSchema = definition(COLLECTIONS.mediaAssets).validator.$jsonSchema;
+  assert.deepEqual(mediaSchema.properties.provider.enum, ['Cloudinary', 'Unsplash']);
+  for (const field of ['imageUrl', 'photographerUrl', 'sourceUrl']) {
+    assert.equal(mediaSchema.required.includes(field), false);
+    assert.deepEqual(mediaSchema.properties[field].bsonType, ['string', 'null']);
+  }
 });
 
 test('validates custom tour requests and indexes the admin work queue', () => {

@@ -169,8 +169,19 @@ const bn: Dictionary = {
   'seats left': 'টি আসন বাকি',
   'Save': 'সংরক্ষণ করুন',
   'days': 'দিন',
+  'nights': 'রাত',
   'easy': 'সহজ',
   'moderate': 'মাঝারি',
+  'No upcoming departures': 'শিগগিরই কোনো যাত্রার তারিখ নেই',
+  'Location': 'অবস্থান',
+  'Loading tours…': 'ট্যুর লোড হচ্ছে…',
+  'Loading tour…': 'ট্যুর লোড হচ্ছে…',
+  'Tour not found': 'ট্যুরটি পাওয়া যায়নি',
+  'This tour may no longer be available.':
+    'এই ট্যুরটি হয়তো আর উপলভ্য নেই।',
+  'Browse tours': 'ট্যুর দেখুন',
+  'Could not load this tour': 'ট্যুরটি লোড করা যায়নি',
+  'Back to tours': 'ট্যুরে ফিরে যান',
 
   // Tour Detail & Gallery
   '← Back to tours': '← সব ট্যুরে ফিরুন',
@@ -547,6 +558,9 @@ const bn: Dictionary = {
   'Find my booking': 'বুকিং খুঁজুন',
   'My bookings': 'আমার বুকিং',
   'Dhaka, Bangladesh': 'ঢাকা, বাংলাদেশ',
+  'Loading company contact details…': 'কোম্পানির যোগাযোগের তথ্য লোড হচ্ছে…',
+  'Support contact details are unavailable.':
+    'সহায়তার যোগাযোগের তথ্য পাওয়া যাচ্ছে না।',
   'Go a little further. Come back with a story.':
     'আরেকটু দূরে চলুন। গল্প নিয়ে ফিরুন।',
   'New routes, soft launches, and travel notes. No noise.':

@@ -925,6 +925,13 @@
   color: var(--muted);
 }
 
+.admin-workspace .admin-field:has(:required) > span:first-child::after,
+.admin-workspace label:has(:required) > span:first-child::after {
+  content: ' *';
+  color: #b42336;
+  font-weight: 900;
+}
+
 .admin-field > input,
 .admin-field > textarea,
 .admin-field > select {
@@ -956,6 +963,24 @@
   border-color: #57c9b9;
   box-shadow: 0 0 0 4px rgba(8, 184, 157, 0.1);
   background: #ffffff;
+}
+
+.admin-field > input[aria-invalid='true'],
+.admin-field > textarea[aria-invalid='true'],
+.admin-field > select[aria-invalid='true'] {
+  border-color: #d14343;
+}
+
+.admin-workspace input::placeholder,
+.admin-workspace textarea::placeholder {
+  color: #748a85;
+  opacity: 1;
+}
+
+.admin-field-error {
+  color: #b42336;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 /* StyledDropdown inside Admin */
@@ -1603,7 +1628,7 @@
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   min-width: 0;
 }

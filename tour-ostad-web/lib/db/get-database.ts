@@ -28,10 +28,21 @@ export async function getDatabase(): Promise<Db> {
       serverSelectionTimeoutMS: 5_000,
       connectTimeoutMS: 5_000,
     });
+    const connection = client.connect().catch(async (error: unknown) => {
+      if (globalMongo.__tourOstadMongo?.client === client) {
+        delete globalMongo.__tourOstadMongo;
+      }
+      try {
+        await client.close();
+      } catch (closeError) {
+        console.error('Failed to close MongoDB client after a connection failure.', closeError);
+      }
+      throw error;
+    });
     globalMongo.__tourOstadMongo = {
       uri: env.mongodbUri,
       client,
-      connection: client.connect(),
+      connection,
     };
   }
 

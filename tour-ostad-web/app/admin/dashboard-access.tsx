@@ -19,6 +19,7 @@ export function DashboardAccess({ children }: { children: React.ReactNode }) {
             label="Admin access key"
             name="key"
             required
+            placeholder="Enter your admin access key"
           />
           <button className="outline-button">Connect</button>
         </form>

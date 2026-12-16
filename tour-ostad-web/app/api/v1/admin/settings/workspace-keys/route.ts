@@ -8,6 +8,7 @@ import {
   getWorkspaceKeyStatuses,
   saveWorkspaceKey,
 } from '@/lib/server/workspace-keys';
+import { requireCurrentAdminPassword } from '@/lib/server/admin-actor';
 import { recordAudit } from '@/lib/server/audit';
 import { parseJsonBody } from '@/lib/server/validate';
 
@@ -15,6 +16,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const updateSchema = z.object({
+  currentPassword: z.string().max(128),
   adminKey: z.string().trim().min(24).max(256).optional(),
   staffKey: z.string().trim().min(24).max(256).optional(),
 }).refine((input) => input.adminKey !== undefined || input.staffKey !== undefined, {
@@ -36,6 +38,7 @@ export async function PUT(request: Request) {
     'admin-workspace-keys-write',
     async ({ db, actor, correlation }) => {
       const input = await parseJsonBody(request, updateSchema);
+      await requireCurrentAdminPassword(db, actor.id, input.currentPassword);
       const updatedRoles: string[] = [];
 
       if (input.adminKey !== undefined) {

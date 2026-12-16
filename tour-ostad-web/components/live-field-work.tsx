@@ -71,9 +71,9 @@ function Incident({ departure }: { departure: string }) {
     } catch (err) { setStatus(message(err)); }
     finally { setBusy(false); }
   }
-  return <form onSubmit={submit}><label>Category<input name="category" required /></label>
-    <label>Severity<select name="severity"><option>Normal</option><option>High</option><option>Critical</option></select></label>
-    <label>Description<textarea name="description" minLength={3} required /></label>
-    <label>Approved private image ID (optional)<input name="mediaId" /></label>
+  return <form onSubmit={submit}><label><span>Category</span><input name="category" required placeholder="e.g. Vehicle issue" /></label>
+    <label><span>Severity</span><select name="severity"><option>Normal</option><option>High</option><option>Critical</option></select></label>
+    <label><span>Description</span><textarea name="description" minLength={3} required placeholder="Describe what happened and where." /></label>
+    <label><span>Approved private image ID (optional)</span><input name="mediaId" placeholder="Enter an approved image ID, if available" /></label>
     <button disabled={busy}>Submit report</button><p role="status">{status}</p></form>;
 }

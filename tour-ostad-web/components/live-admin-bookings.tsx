@@ -168,7 +168,7 @@ export function LiveAdminBookings() {
             </div></div>
             <div className="admin-modal-section"><div className="admin-modal-section-title">{t('Customer contact')}</div><div className="admin-info-grid"><div><span>{t('Mobile')}</span><strong><a href={`tel:${active.mobile}`}>{active.mobile}</a></strong></div><div><span>{t('Email')}</span><strong><a href={`mailto:${active.email}`}>{active.email}</a></strong></div><div><span>{t('Room assignment')}</span><strong>{active.roomAssignment}</strong></div></div></div>
             {active.notes && <div className="admin-modal-section is-amber"><div className="admin-modal-section-title">{t('Latest status note')}</div><p>{active.notes}</p></div>}
-            {action && action !== 'approve' && <label className="admin-field"><span>{action === 'reject' ? t('Rejection reason') : t('Cancellation reason')}</span><textarea rows={3} value={reason} onChange={(event) => setReason(event.target.value)} minLength={5} maxLength={500} required /></label>}
+            {action && action !== 'approve' && <label className="admin-field"><span>{action === 'reject' ? t('Rejection reason') : t('Cancellation reason')}</span><textarea rows={3} value={reason} onChange={(event) => setReason(event.target.value)} minLength={5} maxLength={500} required placeholder={t('Explain the reason for this booking decision.')} /></label>}
             {error && <p className="admin-toast is-error" role="alert">{error}</p>}
           </div>
           <div className="admin-modal-footer">

@@ -1,10 +1,4 @@
-import { notFound } from 'next/navigation';
-import { tours } from '@/lib/mock-data';
-import { TourDetailView } from './tour-detail-view';
-
-export function generateStaticParams() {
-  return tours.map((tour) => ({ slug: tour.slug }));
-}
+import { TourDetailLoader } from './tour-detail-loader';
 
 export default async function TourDetailPage({
   params,
@@ -12,7 +6,5 @@ export default async function TourDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const tour = tours.find((item) => item.slug === slug);
-  if (!tour) notFound();
-  return <TourDetailView tour={tour} />;
+  return <TourDetailLoader slug={slug} />;
 }

@@ -218,6 +218,39 @@ export const adminBn: Record<string, string> = {
   'Checked in ✓ (Undo)': 'চেক-ইন সম্পন্ন ✓ (বাতিল)',
   'Mark checked in': 'চেক-ইন চিহ্নিত করুন',
 
+  // Admin Contact Inquiries (/admin/contact-inquiries)
+  'Customer messages': 'গ্রাহকের বার্তা',
+  'Contact inquiries': 'যোগাযোগের বার্তা',
+  'Review messages submitted through the public contact form and track follow-up in MongoDB.':
+    'পাবলিক যোগাযোগ ফর্মে পাঠানো বার্তা দেখুন এবং ফলো-আপের অবস্থা সংরক্ষণ করুন।',
+  'Recent inquiries': 'সাম্প্রতিক বার্তা',
+  'Loading contact inquiries…': 'যোগাযোগের বার্তা লোড হচ্ছে…',
+  'No contact inquiries yet': 'এখনও কোনো যোগাযোগের বার্তা নেই',
+  'Submissions from the public contact page are saved here. Open the form to send a test inquiry and confirm the inbox connection.':
+    'পাবলিক যোগাযোগ ফর্মে পাঠানো বার্তাগুলো এখানে সংরক্ষিত হয়। ইনবক্স সংযোগ যাচাই করতে ফর্ম খুলে একটি পরীক্ষামূলক বার্তা পাঠান।',
+  'Open public contact form': 'পাবলিক যোগাযোগ ফর্ম খুলুন',
+  'Search inquiries': 'বার্তা খুঁজুন',
+  'Search by name, email, topic, or message': 'নাম, ইমেইল, বিষয় বা বার্তা দিয়ে খুঁজুন',
+  'Filter by status': 'অবস্থা অনুযায়ী ফিল্টার',
+  'All inquiries': 'সব বার্তা',
+  'In progress': 'চলমান',
+  'Resolved': 'সমাধান হয়েছে',
+  'shown': 'দেখানো হচ্ছে',
+  'Refresh inquiries': 'বার্তা রিফ্রেশ করুন',
+  'Save or discard changes before refreshing.': 'রিফ্রেশের আগে পরিবর্তন সংরক্ষণ বা বাতিল করুন।',
+  'No inquiries match your search or filters.': 'আপনার অনুসন্ধান বা ফিল্টারের সঙ্গে কোনো বার্তা মেলেনি।',
+  'Reply by email': 'ইমেইলে উত্তর দিন',
+  'Re: contact inquiry': 'উত্তর: যোগাযোগের বার্তা',
+  'Follow-up status': 'ফলো-আপের অবস্থা',
+  'Internal notes': 'অভ্যন্তরীণ নোট',
+  'Add an internal follow-up note': 'ফলো-আপের জন্য অভ্যন্তরীণ নোট লিখুন',
+  'Unsaved changes': 'অসংরক্ষিত পরিবর্তন',
+  'Discard changes': 'পরিবর্তন বাতিল করুন',
+  'Save follow-up': 'ফলো-আপ সংরক্ষণ করুন',
+  'Saved': 'সংরক্ষিত',
+  'Inquiry updated successfully.': 'বার্তার তথ্য সফলভাবে হালনাগাদ হয়েছে।',
+  'Retry': 'আবার চেষ্টা করুন',
+
   // Admin Custom Requests (/admin/custom-tours)
   'Tailor-Made Trip Inquiries': 'ব্যক্তিগতকৃত ট্যুর অনুরোধ',
   'All customer-submitted custom itinerary requests listed serially — zero access key required. Track stages, review group specs, and record quote notes.':
@@ -331,10 +364,54 @@ export const adminBn: Record<string, string> = {
   // Admin Settings (/admin/settings)
   'Payment Gateway & Platform Defaults': 'পেমেন্ট গেটওয়ে ও প্ল্যাটফর্ম নীতি',
   'Workspace settings': 'ওয়ার্কস্পেস সেটিংস',
+  'Account settings': 'অ্যাকাউন্ট সেটিংস',
+  'Choose a settings area to configure.': 'কনফিগার করার জন্য একটি সেটিংস বিভাগ বেছে নিন।',
+  'Configure the payment gateway and merchant credentials.':
+    'পেমেন্ট গেটওয়ে ও মার্চেন্টের তথ্য কনফিগার করুন।',
+  'Manage company contact details and workspace defaults.':
+    'কোম্পানির যোগাযোগের তথ্য ও ওয়ার্কস্পেস ডিফল্ট পরিচালনা করুন।',
+  'Configure booking, payment, account, and team emails.':
+    'বুকিং, পেমেন্ট, অ্যাকাউন্ট ও টিমের ইমেইল কনফিগার করুন।',
+  'Create or rotate legacy workspace API access keys.':
+    'পুরোনো ওয়ার্কস্পেস API অ্যাক্সেস কী তৈরি বা পরিবর্তন করুন।',
+  'Database-backed Homepage Hero Editor': 'ডেটাবেস-সংযুক্ত হোমপেজ হিরো এডিটর',
+  'Homepage hero editor': 'হোমপেজ হিরো এডিটর',
+  'Edit and publish homepage text, links, and photos for all visitors.':
+    'সব দর্শকের জন্য হোমপেজের লেখা, লিংক ও ছবি সম্পাদনা করে প্রকাশ করুন।',
+  'Hero content is stored in MongoDB. Uploaded photos use Cloudinary; click Save & publish to make your changes live.':
+    'হিরোর কনটেন্ট MongoDB-তে থাকে। ছবি Cloudinary-তে আপলোড হয়; পরিবর্তন লাইভ করতে Save & publish চাপুন।',
+  'Loading homepage content from the database…': 'ডেটাবেস থেকে হোমপেজের কনটেন্ট লোড হচ্ছে…',
+  'Retry loading': 'আবার লোড করুন',
+  'Save & publish': 'সংরক্ষণ ও প্রকাশ',
+  'Save all changes': 'সব পরিবর্তন সংরক্ষণ করুন',
+  'Open settings': 'সেটিংস খুলুন',
+  'Edit homepage hero': 'হোমপেজের হিরো সম্পাদনা করুন',
+  'Settings sections': 'সেটিংস বিভাগ',
+  'Hero slideshow & showcase photos': 'হিরো স্লাইডশো ও শোকেসের ছবি',
   'Configure SSLCommerz as the exclusive checkout payment gateway along with booking seat-hold and company defaults.':
     'একমাত্র চেকআউট গেটওয়ে হিসেবে SSLCommerz এবং কোম্পানির বুকিং নীতি নির্ধারণ করুন।',
+  'Configure SSLCommerz as the exclusive checkout payment gateway.':
+    'একমাত্র চেকআউট গেটওয়ে হিসেবে SSLCommerz কনফিগার করুন।',
   '01 · Payment gateway': '০১ · পেমেন্ট গেটওয়ে',
   'SSLCommerz checkout configuration': 'SSLCommerz চেকআউট কনফিগারেশন',
+  'Save payment settings': 'পেমেন্ট সেটিংস সংরক্ষণ করুন',
+  'Current admin password': 'বর্তমান অ্যাডমিন পাসওয়ার্ড',
+  'Enter your current admin password before saving settings.':
+    'সেটিংস সংরক্ষণের আগে আপনার বর্তমান অ্যাডমিন পাসওয়ার্ড লিখুন।',
+  'Enter your current admin password before resetting settings.':
+    'সেটিংস রিসেট করার আগে আপনার বর্তমান অ্যাডমিন পাসওয়ার্ড লিখুন।',
+  'Demo mode cannot verify Admin passwords, so company settings are read-only.':
+    'ডেমো মোডে অ্যাডমিন পাসওয়ার্ড যাচাই করা যায় না, তাই কোম্পানি সেটিংস শুধু পড়া যাবে।',
+  'Loading payment settings…': 'পেমেন্ট সেটিংস লোড হচ্ছে…',
+  'Enter your Gmail app password': 'আপনার Gmail অ্যাপ পাসওয়ার্ড লিখুন',
+  'SSLCommerz settings saved to the database.':
+    'SSLCommerz সেটিংস ডেটাবেসে সংরক্ষিত হয়েছে।',
+  'Company defaults are saved in this browser only.':
+    'কোম্পানির ডিফল্ট শুধু এই ব্রাউজারে সংরক্ষিত হয়েছে।',
+  'Restored browser-only company defaults.':
+    'শুধু ব্রাউজারে সংরক্ষিত কোম্পানির ডিফল্ট পুনরুদ্ধার হয়েছে।',
+  'Could not save company defaults in this browser.':
+    'এই ব্রাউজারে কোম্পানির ডিফল্ট সংরক্ষণ করা যায়নি।',
   '✓ SSLCommerz Only': '✓ শুধুমাত্র SSLCommerz',
   'Enable SSLCommerz online checkout': 'SSLCommerz অনলাইন চেকআউট চালু রাখুন',
   'SSLCommerz environment': 'SSLCommerz পরিবেশ',
@@ -347,6 +424,8 @@ export const adminBn: Record<string, string> = {
     'SSLCommerz পেমেন্টের পর ইমেইলে ডিজিটাল রসিদ পাঠান',
   'Enable SSLCommerz card EMI option': 'SSLCommerz কার্ড EMI সুবিধা চালু করুন',
   '02 · Company & booking policy': '০২ · কোম্পানি ও বুকিং নীতি',
+  '03 · Email delivery': '০৩ · ইমেইল ডেলিভারি',
+  'Gmail notifications': 'Gmail বিজ্ঞপ্তি',
   'Email credentials are saved and used by the secure backend. A server-backed admin session, MongoDB, and EMAIL_CREDENTIAL_ENCRYPTION_KEY are required; demo-only login cannot send real email.':
     'ইমেইল তথ্য নিরাপদ ব্যাকএন্ডে সংরক্ষিত হয়। ইমেইল পাঠাতে সার্ভার অ্যাডমিন সেশন, MongoDB এবং EMAIL_CREDENTIAL_ENCRYPTION_KEY প্রয়োজন; ডেমো লগইন দিয়ে আসল ইমেইল পাঠানো যায় না।',
   'Operational defaults': 'পরিচালনাগত ডিফল্ট',

@@ -55,7 +55,8 @@ Additional auth protection routes are present in app/auth/verify, app/auth/reset
 - [x] SF-29 - Backend handoff documentation, route map, API contracts, and screenshot-ready visual baseline created.
 - [x] Admin/staff frontend surface - Admin navigation routes, tables, CMS/settings/report views, staff manifest, checkpoint, and incident workflows created with backend endpoint handoff notes.
 - [x] Staff checkpoint monitoring - Staff can add and complete journey checkpoints; admin can select a tour and monitor checkpoint progress in the Tours and departures view.
-- [x] Admin package creation surface - Admin can open the Tours creation flow and enter package, pricing, departure, capacity, cover-image, gallery-image, and description data; backend persistence is handed off through `POST /api/v1/admin/packages`.
+- [x] Admin package creation - Admin can create a MongoDB-backed package, departure, price tiers, and a complete day-by-day itinerary; server validation covers dates, numbers, and 500-word text limits.
+- [x] Admin package image upload - JPEG/PNG/WebP/AVIF uploads are server-signed with Cloudinary credentials and saved as approved MongoDB media assets.
 - [x] Admin tour status monitoring - Admin can select a human-readable tour/departure and review checkpoint totals, progress, statuses, locations, scheduled times, and latest updates.
 - [x] Checkpoint UI stabilization - Staff/admin checkpoint cards use consistent status/action sizing and the Add Checkpoint action is separated from the scheduled-time field on mobile and desktop.
 
@@ -83,8 +84,8 @@ Additional auth protection routes are present in app/auth/verify, app/auth/reset
 
 ## Latest backend handoff checklist — 09 December 2026
 
-- [ ] Replace the admin package form's demo confirmation with `POST /api/v1/admin/packages`; validate numeric prices/capacity, dates, admin authorization, and media ownership on the server.
-- [ ] Implement the approved Cloudinary signed-upload flow for cover and gallery images; do not expose credentials in the frontend.
+- [x] Replace the admin package form's demo confirmation with `POST /api/v1/admin/packages`; validate numeric prices/capacity, dates, admin authorization, and media ownership on the server.
+- [x] Implement server-signed Cloudinary uploads for cover and gallery images; keep credentials server-only.
 - [ ] Replace `tour-ostad-checkpoints` browser persistence with authenticated checkpoint API calls.
 - [ ] Enforce staff assignment checks for checkpoint create/update and record `updatedBy` plus ISO `updatedAt`.
 - [ ] Provide admin read-only checkpoint monitoring by `departureId`, including `upcoming`, `in_progress`, and `done` statuses.

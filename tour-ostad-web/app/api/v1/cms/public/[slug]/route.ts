@@ -19,7 +19,12 @@ export async function GET(request: Request, context: RouteContext<'/api/v1/cms/p
     const { slug } = await context.params;
     const content = await getPublicCmsContent(await getDatabase(), slug, parsed.data.lang);
     const response = ok(content, { correlationId: correlation });
-    response.headers.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    response.headers.set(
+      'Cache-Control',
+      slug === 'homepage-hero'
+        ? 'public, max-age=0, must-revalidate'
+        : 'public, max-age=60, stale-while-revalidate=300',
+    );
     applyRateLimitHeaders(response, rateLimit);
     applyCors(request, response);
     return response;

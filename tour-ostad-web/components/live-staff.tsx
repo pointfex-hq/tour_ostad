@@ -219,7 +219,10 @@ export function LiveStaff() {
               <div>
                 <span className="admin-hero-badge">New staff credential</span>
                 <h3 id="staff-invite-title">Invite staff member</h3>
-                <p>Existing accounts can be linked with their registered email and mobile. New accounts receive a secure setup link.</p>
+                <p>
+                  A customer account can be linked using its exact registered email and mobile, even when it is not listed as staff.
+                  For a new person, use an email and mobile not already registered. Admin accounts cannot be added as staff.
+                </p>
               </div>
               <button type="button" className="admin-modal-close" aria-label="Close invite form" onClick={closeInvite}>×</button>
             </div>
