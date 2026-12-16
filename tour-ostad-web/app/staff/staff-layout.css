@@ -66,6 +66,18 @@
   padding: clamp(1rem, 2vw, 2rem);
 }
 
+.staff-workspace :is(label, .settings-field, .form-field, .admin-field):has(:required) > span:first-child::after {
+  content: ' *';
+  color: #b42336;
+  font-weight: 900;
+}
+
+.staff-workspace input::placeholder,
+.staff-workspace textarea::placeholder {
+  color: #748a85;
+  opacity: 1;
+}
+
 .staff-topbar {
   display: flex;
   align-items: center;

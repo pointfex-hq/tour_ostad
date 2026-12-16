@@ -1,13 +1,16 @@
 import { recordAudit } from '@/lib/server/audit';
 import { ObjectId } from 'mongodb';
 import { COLLECTIONS as C } from '@/lib/db/collection-names';
-import { departureCreateSchema } from '@/lib/departures/departure-validation';
 import { departureDocument, priceDocuments } from '@/lib/departures/departure-repository';
+import {
+  insertInitialItinerary,
+  insertItineraryCheckpoints,
+} from '@/lib/itinerary/itinerary-repository';
 import { ApiError } from '@/lib/server/api-envelope';
 import { parseJsonBody } from '@/lib/server/validate';
 import { adminPackageOptions, runAdminPackageRoute } from '@/lib/packages/admin-package-route';
 import { createPackage, listAdminPackages } from '@/lib/packages/package-repository';
-import { adminPackageListQuerySchema, packageCreateSchema } from '@/lib/packages/package-validation';
+import { adminPackageListQuerySchema, packageCreationSchema } from '@/lib/packages/package-validation';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -39,22 +42,33 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   return runAdminPackageRoute(request, 'admin-packages-create', async ({ db, actor, correlation }) => {
-    const input = await parseJsonBody(request, packageCreateSchema.extend({ departure: departureCreateSchema.optional() }).strict());
+    const input = await parseJsonBody(request, packageCreationSchema);
     const result = await db.client.withSession(session => session.withTransaction(async () => {
       const media = [...new Set([input.coverMediaId, ...input.galleryMediaIds].filter((v): v is string => Boolean(v)))];
       if (media.length) {
         const count = await db.collection(C.mediaAssets).countDocuments({ _id: { $in: media.map(v => new ObjectId(v)) },
-          status: 'Approved', ownerUserId: new ObjectId(actor.id), resourceType: 'image', provider: 'Cloudinary',
+          status: 'Approved', ownerUserId: new ObjectId(actor.id), resourceType: 'image',
+          provider: 'Cloudinary',
           visibility: 'Public' }, { session });
         if (count !== media.length) throw new ApiError('VALIDATION_ERROR', 'Use approved package images owned by your account.');
       }
       const now = new Date();
       const created = await createPackage(db, input, now, session);
+      await insertInitialItinerary(db, new ObjectId(created.id), input.itinerary, now, session);
       let departureId: string | undefined;
       if (input.departure) {
         const row = departureDocument(new ObjectId(created.id), input.departure, now);
         await db.collection(C.departures).insertOne(row, { session });
         await db.collection(C.priceTiers).insertMany(priceDocuments(row._id, input.departure.prices, now), { session });
+        await insertItineraryCheckpoints(db, {
+          packageId: new ObjectId(created.id),
+          departureId: row._id,
+          actorId: new ObjectId(actor.id),
+          meetingPoint: input.departure.meetingPoint,
+          days: input.itinerary,
+          now,
+          session,
+        });
         departureId = row._id.toHexString();
       }
       await recordAudit({ actorId: actor.id, actorType: 'staff', actorRole: actor.role, action: 'package.created',

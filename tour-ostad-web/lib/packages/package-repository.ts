@@ -1,6 +1,7 @@
 import { Decimal128, Long, MongoServerError, ObjectId, type ClientSession, type Db, type Document } from 'mongodb';
 import { COLLECTIONS } from '../db/collection-names';
 import { ApiError } from '../server/api-envelope';
+import { defaultPackageTag } from './package-label';
 import { packagePublishBlockers } from './package-publish';
 import type { PackageCreateInput, PackageUpdateInput } from './package-validation';
 
@@ -9,6 +10,7 @@ export type PackageDto = {
   slug: string;
   title: string;
   titleBn: string | null;
+  tag: string;
   description: string;
   descriptionBn: string | null;
   destination: string;
@@ -59,6 +61,7 @@ function packageDocument(input: PackageCreateInput, now: Date): Document {
     slug: input.slug,
     title: input.title,
     titleBn: input.titleBn ?? null,
+    tag: input.tag ?? defaultPackageTag(input.difficulty),
     description: input.description,
     descriptionBn: input.descriptionBn ?? null,
     destination: input.destination,
@@ -86,6 +89,7 @@ function packageUpdate(input: PackageUpdateInput, now: Date): Document {
   if (input.slug !== undefined) update.slug = input.slug;
   if (input.title !== undefined) update.title = input.title;
   if (input.titleBn !== undefined) update.titleBn = input.titleBn;
+  if (input.tag !== undefined) update.tag = input.tag;
   if (input.description !== undefined) update.description = input.description;
   if (input.descriptionBn !== undefined) update.descriptionBn = input.descriptionBn;
   if (input.destination !== undefined) update.destination = input.destination;
@@ -113,6 +117,7 @@ function toDto(document: Document): PackageDto {
     slug: document.slug as string,
     title: document.title as string,
     titleBn: (document.titleBn as string | null) ?? null,
+    tag: (document.tag as string | null) ?? defaultPackageTag(document.difficulty as PackageDto['difficulty']),
     description: document.description as string,
     descriptionBn: (document.descriptionBn as string | null) ?? null,
     destination: document.destination as string,
@@ -262,5 +267,20 @@ export async function archivePackage(db: Db, id: string, now = new Date()): Prom
     { $set: { status: 'Archived', archivedAt: now, updatedAt: now } },
   );
   if (!result.matchedCount) throw new ApiError('NOT_FOUND', 'Package not found.');
+  return getAdminPackage(db, id);
+}
+
+export async function restorePackage(db: Db, id: string, now = new Date()): Promise<PackageDto> {
+  const _id = packageId(id);
+  const collection = db.collection(COLLECTIONS.packages);
+  const result = await collection.updateOne(
+    { _id, status: 'Archived' },
+    { $set: { status: 'Draft', archivedAt: null, publishedAt: null, updatedAt: now } },
+  );
+  if (!result.matchedCount) {
+    const existing = await collection.findOne({ _id }, { projection: { _id: 1 } });
+    if (!existing) throw new ApiError('NOT_FOUND', 'Package not found.');
+    throw new ApiError('CONFLICT', 'Only archived packages can be restored.');
+  }
   return getAdminPackage(db, id);
 }

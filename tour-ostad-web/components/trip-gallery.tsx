@@ -33,8 +33,8 @@ export function TripGallery({ tour }: { tour: Tour }) {
   const { t, localizeDigits } = useLanguage();
   const [index, setIndex] = useState(0);
   const view = views[tour.id];
-  const images = [tour.coverImage];
-  if (view) {
+  const images = [tour.coverImage, ...(tour.gallery ?? [])];
+  if (view && !tour.gallery?.length) {
     images.push({ url: '/assets/trip-' + view[0] + '.jpg', alt: view[1] });
   }
 
@@ -104,7 +104,18 @@ export function TripGallery({ tour }: { tour: Tour }) {
         ))}
       </div>
 
-      {view && (
+      {images[index]?.attribution ? (
+        <figcaption>
+          Photo by{' '}
+          <a href={images[index].attribution.photographerUrl} target="_blank" rel="noreferrer">
+            {images[index].attribution.photographerName}
+          </a>{' '}
+          on{' '}
+          <a href={images[index].attribution.sourceUrl} target="_blank" rel="noreferrer">
+            Unsplash
+          </a>
+        </figcaption>
+      ) : view ? (
         <figcaption>
           <a href={'https://commons.wikimedia.org/?curid=' + view[3]}>
             {t(view[1])} · {view[2]}
@@ -114,7 +125,7 @@ export function TripGallery({ tour }: { tour: Tour }) {
             CC {view[4].toUpperCase()}
           </a>
         </figcaption>
-      )}
+      ) : null}
     </figure>
   );
 }

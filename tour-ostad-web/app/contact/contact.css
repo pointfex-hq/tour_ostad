@@ -136,6 +136,33 @@
   justify-content: center;
 }
 
+.contact-submit-btn:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.contact-feedback {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.contact-feedback.is-error {
+  color: #a3212a;
+  background: #fff1f1;
+  border-color: #f3c6c8;
+}
+
+.contact-feedback.is-success {
+  color: #146447;
+  background: #eaf8f1;
+  border-color: #bce7d2;
+}
+
 .contact-planner {
   background: #e9f6ef;
   border: 1px solid #d3ede2;

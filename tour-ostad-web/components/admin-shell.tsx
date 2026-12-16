@@ -16,6 +16,7 @@ import {
 const operationsNav = [
   ['▦', 'Overview', '/admin'],
   ['◌', 'Notifications', '/admin/notifications'],
+  ['✉', 'Contact inquiries', '/admin/contact-inquiries'],
   ['▤', 'Bookings', '/admin/bookings'],
   ['✦', 'Tours & departures', '/admin/tours'],
   ['◇', 'Checkpoint monitoring', '/admin/checkpoints'],
@@ -73,6 +74,12 @@ export function AdminShell({
 
   function isActive(href: string) {
     if (href === '/admin/tours' && pathname.startsWith('/admin/departures/')) {
+      return true;
+    }
+    if (
+      href === '/admin/settings'
+      && (pathname === href || pathname.startsWith(`${href}/`))
+    ) {
       return true;
     }
     return pathname === href;

@@ -202,3 +202,14 @@ test('OpenAPI publishes the live Admin booking and participant contracts', () =>
   assert.equal(paths['/admin/custom-tours']?.get?.operationId, 'listAdminCustomTourRequests');
   assert.equal(paths['/admin/custom-tours']?.patch?.operationId, 'updateAdminCustomTourRequest');
 });
+
+test('OpenAPI documents implemented dashboard, booking, email, and public story operations', () => {
+  const paths = buildOpenApiSpec().paths as Record<string, Document>;
+  assert.equal(paths['/admin/dashboard']?.patch?.operationId, 'updateAdminDashboardItem');
+  assert.equal(paths['/admin/bookings/{bookingId}/cancel']?.post?.operationId, 'cancelBooking');
+  assert.equal(paths['/admin/settings/email']?.get?.operationId, 'getEmailSettings');
+  assert.equal(paths['/admin/settings/email']?.put?.operationId, 'updateEmailSettings');
+  assert.equal(paths['/admin/settings/email/deliver']?.post?.operationId, 'deliverQueuedEmails');
+  assert.equal(paths['/admin/settings/email/test']?.post?.operationId, 'sendTestEmail');
+  assert.equal(paths['/traveller-stories']?.get?.operationId, 'getTravellerStories');
+});

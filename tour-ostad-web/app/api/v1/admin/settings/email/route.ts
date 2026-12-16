@@ -8,6 +8,7 @@ import {
 } from '@/lib/notifications/email-credentials';
 import { EMAIL_SETTINGS_KEY, findEmailSettings, saveEmailSettings } from '@/lib/notifications/email-settings';
 import { ApiError } from '@/lib/server/api-envelope';
+import { requireCurrentAdminPassword } from '@/lib/server/admin-actor';
 import { getEnv } from '@/lib/server/env';
 import { recordAudit } from '@/lib/server/audit';
 import { parseJsonBody } from '@/lib/server/validate';
@@ -16,6 +17,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const updateSchema = z.object({
+  currentPassword: z.string().max(128),
   senderEmail: z.string().trim().email().max(254).toLowerCase(),
   appPassword: z.string().max(256).optional(),
 });
@@ -45,6 +47,7 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   return runAdminNotificationRoute(request, 'admin-email-settings-write', async ({ db, actor, correlation }) => {
     const input = await parseJsonBody(request, updateSchema);
+    await requireCurrentAdminPassword(db, actor.id, input.currentPassword);
     const key = parseEmailCredentialEncryptionKey(getEnv().emailCredentialEncryptionKey);
     if (!key) {
       throw new ApiError('SERVICE_ERROR', 'Email credential encryption is not configured on the server.');

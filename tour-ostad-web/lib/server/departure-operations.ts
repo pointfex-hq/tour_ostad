@@ -1,4 +1,4 @@
-import { ObjectId, type ClientSession, type Db, type Document } from 'mongodb';
+import { Long, ObjectId, type ClientSession, type Db, type Document } from 'mongodb';
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { COLLECTIONS as C } from '../db/collection-names';
@@ -188,14 +188,27 @@ export const allocate = scoped('either', async (_request, ctx) => {
 });
 
 function checkpointView(row: Document) {
-  return { id: row._id.toHexString(), tourId: row.packageId.toHexString(), departureId: row.departureId.toHexString(),
-    title: row.title, location: row.location, scheduledTime: row.scheduledTime, status: row.status,
-    updatedAt: row.updatedAt.toISOString(), updatedBy: row.updatedBy.toHexString() };
+  const dayNumber = row.dayNumber instanceof Long
+    ? row.dayNumber.toNumber()
+    : typeof row.dayNumber === 'number' ? row.dayNumber : undefined;
+  return {
+    id: row._id.toHexString(),
+    tourId: row.packageId.toHexString(),
+    departureId: row.departureId.toHexString(),
+    title: row.title,
+    location: row.location,
+    scheduledTime: row.scheduledTime,
+    ...(dayNumber !== undefined && { dayNumber }),
+    ...(typeof row.description === 'string' && { description: row.description }),
+    status: row.status,
+    updatedAt: row.updatedAt.toISOString(),
+    updatedBy: row.updatedBy.toHexString(),
+  };
 }
 
 const checkpointList: Handler = async (_request, ctx) => {
   const rows = await ctx.db.collection('departureCheckpoints').find({ departureId: ctx.departure._id },
-    { session: ctx.session }).sort({ scheduledTime: 1, _id: 1 }).toArray();
+    { session: ctx.session }).sort({ dayNumber: 1, scheduledTime: 1, _id: 1 }).toArray();
   const checkpoints = rows.map(checkpointView);
   const totals = { upcoming: 0, in_progress: 0, done: 0 };
   for (const item of checkpoints) totals[status.parse(item.status)]++;

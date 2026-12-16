@@ -65,11 +65,16 @@ Configure these values in the deployment secret manager or environment settings.
 | `EMAIL_CREDENTIAL_ENCRYPTION_KEY` | 32-byte hex key for encrypting the Gmail app password stored in MongoDB. |
 | `PAYMENT_CREDENTIAL_ENCRYPTION_KEY` | Independent 32-byte hex key for encrypting the Admin-managed SSLCommerz Store Password in MongoDB. |
 | `ALLOWED_ORIGINS` | Optional comma-separated browser origins allowed by the API. |
-| `CLOUDINARY_CLOUD_NAME` | Public Cloudinary delivery name, if media delivery uses Cloudinary. |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name used for media delivery and package image uploads. |
+| `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Server-only credentials required for signed package image uploads; never expose with a `NEXT_PUBLIC_` prefix. |
 | `ADMIN_WORKSPACE_KEY`, `STAFF_WORKSPACE_KEY` | Optional legacy fallback keys. Admin-managed database keys take precedence and are stored as salted Scrypt hashes. |
 | `LOG_LEVEL`, `APP_VERSION` | Server logging level and release identifier. |
 
 Use independent values for every environment. Keep each encryption key the same across all application instances that access that environment's settings. If an encryption key is lost or changed, existing encrypted credentials cannot be decrypted; restore the original key or replace the credential in Admin settings.
+
+Direct package image uploads require all three Cloudinary variables. Set the cloud name, API key, and API secret in `.env.local` or the deployment secret manager. The server signs each upload, restricts it to the package image folder, and stores the approved asset metadata in MongoDB; the browser never receives the API secret. Images must be JPEG, PNG, WebP, or AVIF and no larger than 5 MB.
+
+If Cloudinary is unavailable or not configured, image uploads show an error and must be retried after Cloudinary is configured. The app does not use a stock-photo provider as an upload fallback.
 
 Legacy workspace access keys can be created or rotated in **Admin → Workspace settings → Workspace access keys** after signing in with a server-backed Admin account. Each key must be at least 24 characters. The raw key is shown only while entering it; MongoDB stores a salted Scrypt hash, and the API never returns the raw value. A database-managed key overrides its matching environment fallback.
 

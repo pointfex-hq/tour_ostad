@@ -405,6 +405,7 @@ function DemoAdminStaffPage() {
                       <input
                         required
                         value={newPassword}
+                        placeholder="Generate or enter a password"
                         onChange={(e) => setNewPassword(e.target.value)}
                         style={{
                           flex: 1,
@@ -432,6 +433,7 @@ function DemoAdminStaffPage() {
                       <input
                         required
                         value={newTourCode}
+                        placeholder="e.g. TOUR-BAN-001"
                         onChange={(e) => setNewTourCode(e.target.value)}
                         style={{
                           flex: 1,
@@ -630,6 +632,7 @@ function DemoAdminStaffPage() {
                     >
                       <input
                         value={managingMember.tourAccessCode}
+                        placeholder="Enter tour access code"
                         onChange={(e) =>
                           updateMember(managingMember.id, {
                             tourAccessCode: e.target.value,
@@ -687,6 +690,7 @@ function DemoAdminStaffPage() {
                       <input
                         type={showPass ? 'text' : 'password'}
                         value={managingMember.password}
+                        placeholder="Enter a new staff password"
                         onChange={(e) =>
                           updateMember(managingMember.id, {
                             password: e.target.value,
@@ -771,6 +775,7 @@ function DemoAdminStaffPage() {
                     <span>Phone number</span>
                     <input
                       value={managingMember.phone}
+                      placeholder="e.g. +880 1711-556677"
                       onChange={(e) =>
                         updateMember(managingMember.id, {
                           phone: e.target.value,

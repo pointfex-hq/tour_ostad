@@ -3,11 +3,15 @@
 import './catalog-search.css';
 import { useEffect, useState } from 'react';
 import { tours } from '@/lib/mock-data';
+import { apiFetch, type ApiError } from '@/lib/api-client';
 import { TourCard } from '@/components/tour-card';
 import { DestinationCombobox } from '@/components/destination-combobox';
 import { DurationRangeFields } from '@/components/duration-range-fields';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
+import { mockTourToCard, publicPackageToCard } from '@/lib/public-tour';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
+import type { PublicCatalogPackage, TourCardData } from '@/lib/types';
 import {
   DESTINATION_OPTIONS,
   DURATION_OPTIONS,
@@ -21,6 +25,20 @@ const TOUR_STYLES: Record<string, string> = {
   'pkg-sylhet': 'Green and wild',
 };
 
+function matchesTripStyle(tour: TourCardData, selectedType: string) {
+  if (selectedType === 'All trip styles') return true;
+  const knownStyle = TOUR_STYLES[tour.id];
+  if (knownStyle) return knownStyle === selectedType;
+
+  const destination = `${tour.destination} ${tour.title}`.toLowerCase();
+  const styleTerms: Record<string, RegExp> = {
+    Mountains: /mountain|hill|sajek|bandarban|rangamati|khagrachhari/,
+    Beach: /beach|sea|island|saint martin|cox's bazar|kuakata/,
+    'Green and wild': /tea|forest|sylhet|sundarban|waterfall|river/,
+  };
+  return styleTerms[selectedType]?.test(destination) ?? false;
+}
+
 function normalizeQuery(raw: string) {
   const trimmed = raw.trim();
   if (!trimmed || trimmed.toLowerCase() === 'anywhere') return '';
@@ -28,7 +46,12 @@ function normalizeQuery(raw: string) {
 }
 
 export default function CatalogPage() {
-  const { t, localizeDigits } = useLanguage();
+  const { t, language, localizeDigits } = useLanguage();
+  const [catalogTours, setCatalogTours] = useState<TourCardData[]>(
+    USE_MOCK_API ? tours.map(mockTourToCard) : [],
+  );
+  const [catalogLoading, setCatalogLoading] = useState(!USE_MOCK_API);
+  const [catalogError, setCatalogError] = useState('');
   const [query, setQuery] = useState('');
   const [departureDate, setDepartureDate] = useState('');
   const [type, setType] = useState('All trip styles');
@@ -36,6 +59,33 @@ export default function CatalogPage() {
   const [durationMin, setDurationMin] = useState('');
   const [durationMax, setDurationMax] = useState('');
   const [sort, setSort] = useState('Sort: Recommended');
+
+  useEffect(() => {
+    if (USE_MOCK_API) return;
+    const controller = new AbortController();
+    setCatalogLoading(true);
+    setCatalogError('');
+    apiFetch<PublicCatalogPackage[]>(
+      `/packages?pageSize=100&lang=${language}`,
+      { signal: controller.signal },
+    )
+      .then((packages) => {
+        if (!controller.signal.aborted) {
+          setCatalogTours(packages.map(publicPackageToCard));
+        }
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setCatalogError(
+            (error as ApiError).error?.message ?? 'Could not load tours. Please try again.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCatalogLoading(false);
+      });
+    return () => controller.abort();
+  }, [language]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -81,7 +131,7 @@ export default function CatalogPage() {
 
   const searchNeedle = normalizeQuery(query).toLowerCase();
 
-  const results = tours.filter((tour) => {
+  const results = catalogTours.filter((tour) => {
     const matchesDuration =
       duration === 'Any duration' ||
       (duration === '1-2 days' && tour.durationDays <= 2) ||
@@ -94,9 +144,8 @@ export default function CatalogPage() {
 
     return (
       (tour.title + ' ' + tour.destination).toLowerCase().includes(searchNeedle) &&
-      (!departureDate ||
-        tour.departures.some((departure) => departure.date === departureDate)) &&
-      (type === 'All trip styles' || TOUR_STYLES[tour.id] === type) &&
+      (!departureDate || tour.nextDeparture?.slice(0, 10) === departureDate) &&
+      matchesTripStyle(tour, type) &&
       matchesDuration
     );
   });
@@ -211,7 +260,9 @@ export default function CatalogPage() {
       </div>
 
       <div className="tour-grid">
-        {!results.length && (
+        {catalogLoading && <p role="status">{t('Loading tours…')}</p>}
+        {catalogError && <p className="form-error" role="alert">{catalogError}</p>}
+        {!catalogLoading && !catalogError && !results.length && (
           <div className="catalog-empty">
             <p>{t('No matching tours. Try another destination or trip style.')}</p>
             <button
@@ -223,7 +274,7 @@ export default function CatalogPage() {
             </button>
           </div>
         )}
-        {results.map((tour) => (
+        {!catalogLoading && !catalogError && results.map((tour) => (
           <TourCard key={tour.id} tour={tour} />
         ))}
       </div>

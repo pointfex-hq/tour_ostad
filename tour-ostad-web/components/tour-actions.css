@@ -6,6 +6,9 @@
 .tour-card .tour-chip{inset:auto auto 12px 12px}
 .tour-card .tour-footer{margin-top:auto;display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
 .tour-card .tour-image{background-size:cover;background-position:center}
+.tour-image-credit{position:absolute;left:12px;bottom:10px;z-index:3;padding:4px 7px;border-radius:7px;background:rgba(21,29,30,.72);color:#fff;font-size:10px;line-height:1.35}
+.tour-image-credit a{text-decoration:underline}
+.tour-image-credit a:hover{color:#a7f2e7}
 .tour-card .tour-body{min-width:0}
 .tour-card .tour-meta{margin-top:auto}
 .tour-card .tour-footer{display:grid;grid-template-columns:1fr;width:100%;align-content:end;padding-top:1rem}

@@ -4,12 +4,14 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { tours as defaultTours } from '@/lib/mock-data';
+import { apiFetch, type ApiError } from '@/lib/api-client';
 import { TourCard } from '@/components/tour-card';
 import { HeroSearch } from '@/components/hero-search';
 import { useLanguage } from '@/components/language-provider';
 import {
   DEFAULT_ADMIN_TOURS,
   DEFAULT_CMS,
+  decodeWebsiteCmsBody,
   readStore,
   STORE_EVENT,
   STORE_KEYS,
@@ -17,6 +19,9 @@ import {
   type WebsiteCmsContent,
 } from '@/lib/admin-store';
 import type { Tour } from '@/lib/types';
+import { mockTourToCard, publicPackageToCard } from '@/lib/public-tour';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
+import type { PublicCatalogPackage, TourCardData } from '@/lib/types';
 
 function toPublicTour(pkg: AdminTourPackage): Tour {
   return {
@@ -62,10 +67,43 @@ function toPublicTour(pkg: AdminTourPackage): Tour {
   };
 }
 
+function getApiErrorCode(error: unknown): string | null {
+  if (!error || typeof error !== 'object' || !('error' in error)) return null;
+  const payload = error.error;
+  return payload && typeof payload === 'object' && 'code' in payload &&
+    typeof payload.code === 'string'
+    ? payload.code
+    : null;
+}
+
+function getApiErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (
+    error &&
+    typeof error === 'object' &&
+    'error' in error &&
+    error.error &&
+    typeof error.error === 'object' &&
+    'message' in error.error &&
+    typeof error.error.message === 'string'
+  ) {
+    return error.error.message;
+  }
+  return 'The server returned an unexpected response.';
+}
+
+function unoptimizedCmsImage(src: string): boolean {
+  return src.startsWith('data:') || src.startsWith('https://res.cloudinary.com/');
+}
+
 export default function HomePage() {
   const { t, language, localizeDigits } = useLanguage();
   const [cms, setCms] = useState<WebsiteCmsContent>(DEFAULT_CMS);
-  const [publicTours, setPublicTours] = useState<Tour[]>(defaultTours);
+  const [publicTours, setPublicTours] = useState<TourCardData[]>(
+    USE_MOCK_API ? defaultTours.map(mockTourToCard) : [],
+  );
+  const [featuredLoading, setFeaturedLoading] = useState(!USE_MOCK_API);
+  const [featuredError, setFeaturedError] = useState('');
   const [heroSlideIndex, setHeroSlideIndex] = useState(0);
 
   const heroBackgrounds = Array.from(
@@ -85,19 +123,17 @@ export default function HomePage() {
 
   useEffect(() => {
     const sync = () => {
-      setCms({
-        ...DEFAULT_CMS,
-        ...readStore<Partial<WebsiteCmsContent>>(STORE_KEYS.cms, DEFAULT_CMS),
-      });
-      setHeroSlideIndex(0);
-      const storedTours = readStore<AdminTourPackage[]>(
-        STORE_KEYS.tours,
-        DEFAULT_ADMIN_TOURS,
-      );
-      const published = storedTours
-        .filter((item) => item.status === 'Published')
-        .map(toPublicTour);
-      if (published.length > 0) setPublicTours(published);
+      if (USE_MOCK_API) {
+        const storedTours = readStore<AdminTourPackage[]>(
+          STORE_KEYS.tours,
+          DEFAULT_ADMIN_TOURS,
+        );
+        const published = storedTours
+          .filter((item) => item.status === 'Published')
+          .map(toPublicTour)
+          .map(mockTourToCard);
+        if (published.length > 0) setPublicTours(published);
+      }
     };
     sync();
     window.addEventListener(STORE_EVENT, sync);
@@ -107,6 +143,58 @@ export default function HomePage() {
       window.removeEventListener('storage', sync);
     };
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiFetch<{ body: string; updatedAt: string }>(
+      '/cms/public/homepage-hero?lang=en',
+      { signal: controller.signal, forceLive: true, cache: 'no-store' },
+    )
+      .then((record) => {
+        if (controller.signal.aborted) return;
+        const saved = decodeWebsiteCmsBody(record.body);
+        setCms({
+          ...saved.content,
+          updatedAt: new Date(record.updatedAt).toLocaleString(),
+        });
+        setHeroSlideIndex(0);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted || getApiErrorCode(error) === 'NOT_FOUND') return;
+        console.error(
+          `Could not load homepage hero content from the database: ${getApiErrorMessage(error)}`,
+        );
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (USE_MOCK_API) return;
+    const controller = new AbortController();
+    setFeaturedLoading(true);
+    setFeaturedError('');
+    apiFetch<PublicCatalogPackage[]>(
+      `/packages?pageSize=3&lang=${language}`,
+      { signal: controller.signal },
+    )
+      .then((packages) => {
+        if (!controller.signal.aborted) {
+          setPublicTours(packages.map(publicPackageToCard));
+        }
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setFeaturedError(
+            (error as ApiError).error?.message ??
+              'Could not load featured tours. Please try again.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setFeaturedLoading(false);
+      });
+    return () => controller.abort();
+  }, [language]);
 
   const isCustomHeadline =
     cms.heroHeadlineStart !== DEFAULT_CMS.heroHeadlineStart ||
@@ -125,7 +213,7 @@ export default function HomePage() {
               fill
               loading="eager"
               fetchPriority={index === heroSlideIndex ? 'high' : 'auto'}
-              unoptimized={background.startsWith('data:')}
+              unoptimized={unoptimizedCmsImage(background)}
               sizes="100vw"
               className={`hero-backdrop-image${index === heroSlideIndex ? ' is-active' : ''}`}
             />
@@ -190,10 +278,10 @@ export default function HomePage() {
             </h1>
             <p className="hero-copy">{t(cms.heroSubtitle)}</p>
             <div className="hero-actions">
-              <Link className="primary-button" href="/catalog">
+              <Link className="primary-button" href={cms.heroPrimaryCtaUrl}>
                 {t(cms.heroPrimaryCta)}
               </Link>
-              <Link className="soft-button" href="/about">
+              <Link className="soft-button" href={cms.heroSecondaryCtaUrl}>
                 {t(cms.heroSecondaryCta)}
               </Link>
             </div>
@@ -221,7 +309,7 @@ export default function HomePage() {
                       alt=""
                       fill
                       sizes="(max-width: 1200px) 18vw, 190px"
-                      unoptimized={cms.floatingCardOnePhoto.startsWith('data:')}
+                      unoptimized={unoptimizedCmsImage(cms.floatingCardOnePhoto)}
                       className="hero-art-card-image"
                     />
                   </div>
@@ -241,7 +329,7 @@ export default function HomePage() {
                       alt=""
                       fill
                       sizes="(max-width: 1200px) 20vw, 210px"
-                      unoptimized={cms.floatingCardTwoPhoto.startsWith('data:')}
+                      unoptimized={unoptimizedCmsImage(cms.floatingCardTwoPhoto)}
                       className="hero-art-card-image"
                     />
                   </div>
@@ -266,6 +354,8 @@ export default function HomePage() {
             {t('See all tours ↗')}
           </Link>
         </div>
+        {featuredError && <p className="form-error" role="alert">{featuredError}</p>}
+        {featuredLoading && <p role="status">{t('Loading tours…')}</p>}
         <div className="tour-grid">
           {publicTours.map((tour) => (
             <TourCard key={tour.id} tour={tour} />

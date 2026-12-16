@@ -11,9 +11,26 @@ import {
   writeStore,
   type AdminCustomRequest,
 } from '@/lib/admin-store';
+import { apiFetch } from '@/lib/api-client';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
 import './planner.css';
+
+function getApiErrorMessage(error: unknown): string | undefined {
+  if (
+    typeof error === 'object'
+    && error !== null
+    && 'error' in error
+    && typeof error.error === 'object'
+    && error.error !== null
+    && 'message' in error.error
+    && typeof error.error.message === 'string'
+  ) {
+    return error.error.message;
+  }
+  return undefined;
+}
 
 export default function Planner() {
   const { t, language, formatNumber, localizeDigits } = useLanguage();
@@ -97,100 +114,50 @@ export default function Planner() {
     setBusy(true);
     setMessage('');
     try {
-      const response = await fetch('/api/v1/custom-tours', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(result.data),
-      });
-      const body = await response.json();
-      const requestId =
-        response.ok && body.data?.id
-          ? String(body.data.id)
-          : `CR-${Date.now().toString().slice(-5)}`;
-      const existing = readStore<AdminCustomRequest[]>(
-        STORE_KEYS.customRequests,
-        DEFAULT_CUSTOM_REQUESTS,
+      if (USE_MOCK_API) {
+        const requestId = `CR-${Date.now().toString().slice(-5)}`;
+        const created: AdminCustomRequest = {
+          ...result.data,
+          id: requestId,
+          notes: result.data.notes ?? '',
+          status: 'New',
+          submittedAt: 'Just now',
+          adminNotes: '',
+        };
+        const existing = readStore<AdminCustomRequest[]>(
+          STORE_KEYS.customRequests,
+          DEFAULT_CUSTOM_REQUESTS,
+        );
+        writeStore(STORE_KEYS.customRequests, [created, ...existing]);
+        pushAdminNotification({
+          category: 'Custom Requests',
+          severity: 'info',
+          icon: '✎',
+          title: `New custom tour request from ${created.name}`,
+          body: `${created.group} group requested ${created.destination} (${created.start} to ${created.end}) with budget ৳ ${created.budget.toLocaleString()}.`,
+          actor: 'Custom Tour Planner',
+          actionLabel: 'Open request →',
+          actionHref: '/admin/custom-tours',
+        });
+        setReceipt(requestId);
+      } else {
+        const created = await apiFetch<{ id: string }>('/custom-tours', {
+          method: 'POST',
+          body: JSON.stringify(result.data),
+          forceLive: true,
+        });
+        if (!created.id) throw new Error(t('The server did not confirm the request.'));
+        setReceipt(created.id);
+      }
+    } catch (error) {
+      const apiMessage = getApiErrorMessage(error);
+      setMessage(
+        typeof apiMessage === 'string'
+          ? t(apiMessage)
+          : error instanceof Error
+            ? t(error.message)
+            : t('We could not submit your request. Please try again.'),
       );
-      const created: AdminCustomRequest = {
-        id: requestId,
-        name: result.data.name,
-        email: result.data.email,
-        mobile: result.data.mobile,
-        destination: result.data.destination,
-        start: result.data.start,
-        end: result.data.end,
-        flexible: Boolean(result.data.flexible),
-        adults: result.data.adults,
-        children: result.data.children,
-        infants: result.data.infants,
-        group: result.data.group,
-        budget: result.data.budget,
-        basis: result.data.basis,
-        type: result.data.type,
-        stay: result.data.stay,
-        transport: result.data.transport,
-        notes: result.data.notes ?? '',
-        status: 'New',
-        submittedAt: new Date().toLocaleDateString('en-GB', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-        }),
-        adminNotes: '',
-      };
-      writeStore(STORE_KEYS.customRequests, [created, ...existing]);
-      pushAdminNotification({
-        category: 'Custom Requests',
-        severity: 'info',
-        icon: '✎',
-        title: `New custom tour request from ${created.name}`,
-        body: `${created.group} group (${created.adults + created.children + created.infants} travellers) requested ${created.destination} (${created.start} to ${created.end}) with budget ৳ ${created.budget.toLocaleString()} (${created.basis}).`,
-        actor: 'Custom Tour Planner',
-        actionLabel: 'Open request →',
-        actionHref: '/admin/custom-tours',
-      });
-      setReceipt(requestId);
-    } catch {
-      const fallbackId = `CR-${Date.now().toString().slice(-5)}`;
-      const existing = readStore<AdminCustomRequest[]>(
-        STORE_KEYS.customRequests,
-        DEFAULT_CUSTOM_REQUESTS,
-      );
-      const fallbackCreated: AdminCustomRequest = {
-        id: fallbackId,
-        name: result.data.name,
-        email: result.data.email,
-        mobile: result.data.mobile,
-        destination: result.data.destination,
-        start: result.data.start,
-        end: result.data.end,
-        flexible: Boolean(result.data.flexible),
-        adults: result.data.adults,
-        children: result.data.children,
-        infants: result.data.infants,
-        group: result.data.group,
-        budget: result.data.budget,
-        basis: result.data.basis,
-        type: result.data.type,
-        stay: result.data.stay,
-        transport: result.data.transport,
-        notes: result.data.notes ?? '',
-        status: 'New',
-        submittedAt: 'Just now',
-        adminNotes: '',
-      };
-      writeStore(STORE_KEYS.customRequests, [fallbackCreated, ...existing]);
-      pushAdminNotification({
-        category: 'Custom Requests',
-        severity: 'info',
-        icon: '✎',
-        title: `New custom tour request from ${fallbackCreated.name}`,
-        body: `${fallbackCreated.group} group requested ${fallbackCreated.destination} (${fallbackCreated.start} to ${fallbackCreated.end}) with budget ৳ ${fallbackCreated.budget.toLocaleString()}.`,
-        actor: 'Custom Tour Planner',
-        actionLabel: 'Open request →',
-        actionHref: '/admin/custom-tours',
-      });
-      setReceipt(fallbackId);
     } finally {
       setBusy(false);
     }

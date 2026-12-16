@@ -14,6 +14,9 @@ export type AppEnv = {
   contactKey: string | null;
   emailCredentialEncryptionKey: string | null;
   paymentCredentialEncryptionKey: string | null;
+  cloudinaryCloudName: string | null;
+  cloudinaryApiKey: string | null;
+  cloudinaryApiSecret: string | null;
   logLevel: 'debug' | 'info' | 'warn' | 'error';
 };
 
@@ -48,6 +51,9 @@ export function getEnv(): AppEnv {
       'PAYMENT_CREDENTIAL_ENCRYPTION_KEY',
       process.env.PAYMENT_CREDENTIAL_ENCRYPTION_KEY,
     ),
+    cloudinaryCloudName: optional('CLOUDINARY_CLOUD_NAME', process.env.CLOUDINARY_CLOUD_NAME),
+    cloudinaryApiKey: optional('CLOUDINARY_API_KEY', process.env.CLOUDINARY_API_KEY),
+    cloudinaryApiSecret: optional('CLOUDINARY_API_SECRET', process.env.CLOUDINARY_API_SECRET),
     logLevel: ['debug', 'info', 'warn', 'error'].includes(level)
       ? (level as AppEnv['logLevel'])
       : 'info',

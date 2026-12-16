@@ -5,8 +5,11 @@ import './site-footer.css';
 import './site-header.css';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { FormEvent, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useLanguage } from '@/components/language-provider';
+import { apiFetch } from '@/lib/api-client';
+import { DEFAULT_COMPANY_SETTINGS } from '@/lib/settings/company-settings-shared';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
 
 const nav = [
   ['Discover', '/'],
@@ -109,11 +112,59 @@ export function SiteHeader() {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+type PublicCompanyContact = {
+  companyName: string;
+  supportEmail: string;
+  supportPhone: string;
+};
+
 export function SiteFooter() {
   const { t, language, setLanguage, localizeDigits } = useLanguage();
   const [email, setEmail] = useState('');
   const [subError, setSubError] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const [companyContact, setCompanyContact] = useState<PublicCompanyContact | null>(null);
+  const [companyContactError, setCompanyContactError] = useState(false);
+
+  useEffect(() => {
+    if (USE_MOCK_API) {
+      setCompanyContact({
+        companyName: DEFAULT_COMPANY_SETTINGS.companyName,
+        supportEmail: DEFAULT_COMPANY_SETTINGS.supportEmail,
+        supportPhone: DEFAULT_COMPANY_SETTINGS.supportPhone,
+      });
+      return;
+    }
+
+    let active = true;
+    const fetchContact = () => apiFetch<PublicCompanyContact>('/company/contact', {
+      forceLive: true,
+      cache: 'no-store',
+    });
+    async function loadContact() {
+      try {
+        const contact = await fetchContact();
+        if (active) setCompanyContact(contact);
+      } catch (firstError) {
+        await new Promise((resolve) => setTimeout(resolve, 750));
+        try {
+          const contact = await fetchContact();
+          if (active) setCompanyContact(contact);
+        } catch (retryError) {
+          if (!active) return;
+          console.error('Could not load public company contact details.', {
+            firstError,
+            retryError,
+          });
+          setCompanyContactError(true);
+        }
+      }
+    }
+    void loadContact();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function handleSubscribe(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -155,7 +206,11 @@ export function SiteFooter() {
             <Link className="brand footer-brand" href="/">
               <img src="/assets/Logo.png" alt="" />{' '}
               <span>
-                Tour <b>Ostad</b>
+                {companyContact?.companyName ?? (
+                  <>
+                    Tour <b>Ostad</b>
+                  </>
+                )}
               </span>
             </Link>
             <p className="footer-tagline">
@@ -168,21 +223,34 @@ export function SiteFooter() {
                 </span>
                 {t('Dhaka, Bangladesh')}
               </span>
-              <a
-                className="footer-contact-item"
-                href="mailto:hello@tourostad.com"
-              >
-                <span className="footer-contact-icon" aria-hidden="true">
-                  ✉
+              {companyContact ? (
+                <>
+                  <a
+                    className="footer-contact-item"
+                    href={`mailto:${companyContact.supportEmail}`}
+                  >
+                    <span className="footer-contact-icon" aria-hidden="true">
+                      ✉
+                    </span>
+                    {companyContact.supportEmail}
+                  </a>
+                  <a
+                    className="footer-contact-item"
+                    href={`tel:${companyContact.supportPhone.replace(/[^\d+]/g, '')}`}
+                  >
+                    <span className="footer-contact-icon" aria-hidden="true">
+                      ☎
+                    </span>
+                    {companyContact.supportPhone}
+                  </a>
+                </>
+              ) : (
+                <span className="footer-contact-item" role={companyContactError ? 'alert' : 'status'}>
+                  {companyContactError
+                    ? t('Support contact details are unavailable.')
+                    : t('Loading company contact details…')}
                 </span>
-                hello@tourostad.com
-              </a>
-              <a className="footer-contact-item" href="tel:+8801712345678">
-                <span className="footer-contact-icon" aria-hidden="true">
-                  ☎
-                </span>
-                +880 1712-345678
-              </a>
+              )}
             </div>
             <button
               type="button"
@@ -266,7 +334,7 @@ export function SiteFooter() {
 
         <div className="footer-bottom">
           <span>
-            © {localizeDigits('2026')} Tour Ostad ·{' '}
+            © {localizeDigits('2026')} {companyContact?.companyName ?? 'Tour Ostad'} ·{' '}
             {t('Made for curious people in Bangladesh ✦')}
           </span>
           <div className="footer-trust-pills">

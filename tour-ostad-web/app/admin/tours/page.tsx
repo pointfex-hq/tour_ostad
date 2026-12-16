@@ -639,6 +639,7 @@ function DemoAdminToursPage() {
                       min="0"
                       required
                       value={draft.adultPrice}
+                      placeholder="e.g. 12000"
                       onChange={(e) =>
                         setDraft((p) => ({
                           ...p,
@@ -655,6 +656,7 @@ function DemoAdminToursPage() {
                       type="number"
                       min="0"
                       value={draft.childPrice}
+                      placeholder="e.g. 8000"
                       onChange={(e) =>
                         setDraft((p) => ({
                           ...p,
@@ -707,6 +709,7 @@ function DemoAdminToursPage() {
                       min="1"
                       required
                       value={draft.capacity}
+                      placeholder="e.g. 12"
                       onChange={(e) => {
                         const cap = Math.max(1, Number(e.target.value));
                         setDraft((p) => ({
@@ -740,6 +743,7 @@ function DemoAdminToursPage() {
                       min="0"
                       max={draft.capacity}
                       value={draft.seatsLeft}
+                      placeholder="e.g. 12"
                       onChange={(e) =>
                         setDraft((p) => ({
                           ...p,

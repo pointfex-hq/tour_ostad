@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { catalogCollections } from '../lib/db/definitions/catalog';
-import { assertCapacityAvailable, validateDepartureWindow } from '../lib/departures/departure-repository';
+import { inclusiveCalendarDays, tripEndDate } from '../lib/departures/date-range';
+import {
+  assertCapacityAvailable,
+  assertDepartureMatchesDuration,
+  validateDepartureWindow,
+} from '../lib/departures/departure-repository';
 import {
   departureCancelSchema,
   departureCreateSchema,
@@ -24,6 +29,10 @@ test('validates departure creation, prices, and protected fields', () => {
   assert.equal(parsed.prices.adult, 8900);
   assert.equal(departureCreateSchema.safeParse({ ...validDeparture, capacity: 0 }).success, false);
   assert.equal(departureCreateSchema.safeParse({ ...validDeparture, startDate: '2027-02-30' }).success, false);
+  assert.equal(
+    departureCreateSchema.safeParse({ ...validDeparture, startDate: '2000-01-01' }).success,
+    false,
+  );
   assert.equal(
     departureCreateSchema.safeParse({ ...validDeparture, prices: { ...validDeparture.prices, adult: 10.5 } }).success,
     false,
@@ -51,6 +60,42 @@ test('validates departure and booking date ordering', () => {
         bookingClosesAt: null,
       }),
     /dates are inconsistent/,
+  );
+  assert.doesNotThrow(() =>
+    validateDepartureWindow({
+      startDate: new Date('2027-01-20T00:00:00.000Z'),
+      endDate: new Date('2027-01-20T00:00:00.000Z'),
+      bookingOpensAt: null,
+      bookingClosesAt: null,
+    }),
+  );
+});
+
+test('rejects updating a departure to a past start date', () => {
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  const yesterday = new Date(`${today}T00:00:00.000Z`);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  assert.equal(
+    departureUpdateSchema.safeParse({ startDate: yesterday.toISOString().slice(0, 10) }).success,
+    false,
+  );
+});
+
+test('calculates inclusive trip dates consistently, including one-day trips', () => {
+  assert.equal(tripEndDate('2026-12-17', 1), '2026-12-17');
+  assert.equal(tripEndDate('2026-12-17', 3), '2026-12-19');
+  assert.equal(inclusiveCalendarDays('2026-12-17', '2026-12-17'), 1);
+  assert.equal(inclusiveCalendarDays('2026-12-17', '2026-12-18'), 2);
+  assert.doesNotThrow(() => assertDepartureMatchesDuration('2026-12-17', '2026-12-19', 3));
+  assert.doesNotThrow(() => assertDepartureMatchesDuration('2026-12-17', '2026-12-17', 1));
+  assert.throws(
+    () => assertDepartureMatchesDuration('2026-12-17', '2026-12-20', 3),
+    /must match the package duration/,
   );
 });
 

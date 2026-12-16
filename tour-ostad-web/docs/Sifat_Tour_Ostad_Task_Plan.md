@@ -14,7 +14,7 @@ Confirmed stack:
 - Node.js LTS
 - MongoDB
 - Cloudinary
-- Optional Unsplash imagery
+- Cloudinary package image uploads
 - SSLCommerz hosted payments for bKash, Nagad, Rocket, and cards
 - Manual TrxID payment as a configurable fallback
 

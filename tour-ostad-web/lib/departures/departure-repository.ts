@@ -2,6 +2,7 @@ import { Long, MongoServerError, ObjectId, type ClientSession, type Db, type Doc
 import { COLLECTIONS } from '../db/collection-names';
 import { ApiError } from '../server/api-envelope';
 import { deriveDepartureAvailability } from './departure-availability';
+import { inclusiveCalendarDays } from './date-range';
 import type {
   DepartureCreateInput,
   DepartureStatus,
@@ -71,7 +72,7 @@ export function validateDepartureWindow(input: {
   bookingClosesAt: Date | null;
 }): void {
   const fields: Record<string, string> = {};
-  if (input.endDate <= input.startDate) fields.endDate = 'End date must be after start date.';
+  if (input.endDate < input.startDate) fields.endDate = 'End date cannot be before start date.';
   if (input.bookingOpensAt && input.bookingOpensAt >= input.startDate) {
     fields.bookingOpensAt = 'Booking must open before departure starts.';
   }
@@ -93,6 +94,21 @@ export function assertCapacityAvailable(capacity: number, confirmedSeats: number
       'CONFLICT',
       `Capacity cannot be lower than ${occupied} occupied or actively held seats.`,
       { capacity: `Use ${occupied} or more.` },
+    );
+  }
+}
+
+export function assertDepartureMatchesDuration(
+  startDate: string,
+  endDate: string,
+  durationDays: number,
+): void {
+  const actualDays = inclusiveCalendarDays(startDate.slice(0, 10), endDate.slice(0, 10));
+  if (actualDays !== durationDays) {
+    throw new ApiError(
+      'VALIDATION_ERROR',
+      'Departure dates must match the package duration.',
+      { endDate: `Choose a return date that makes this a ${durationDays}-day trip.` },
     );
   }
 }
@@ -317,12 +333,17 @@ export async function createDeparture(
       const packageObjectId = objectId(packageId, 'Package');
       const packageDocument = await db.collection(COLLECTIONS.packages).findOne(
         { _id: packageObjectId },
-        { projection: { status: 1 }, session },
+        { projection: { status: 1, durationDays: 1 }, session },
       );
       if (!packageDocument) throw new ApiError('NOT_FOUND', 'Package not found.');
       if (packageDocument.status === 'Archived') {
         throw new ApiError('CONFLICT', 'Archived packages cannot receive new departures.');
       }
+      assertDepartureMatchesDuration(
+        input.startDate,
+        input.endDate,
+        exactInteger(packageDocument.durationDays, 'package duration'),
+      );
       const document = departureDocument(packageObjectId, input, now);
       await db.collection(COLLECTIONS.departures).insertOne(document, { session });
       const tiers = priceDocuments(document._id as ObjectId, input.prices, now);
@@ -358,6 +379,18 @@ export async function updateDeparture(
       const bookingOpensAt = input.bookingOpensAt !== undefined ? date(input.bookingOpensAt) : (current.bookingOpensAt as Date | null);
       const bookingClosesAt = input.bookingClosesAt !== undefined ? date(input.bookingClosesAt) : (current.bookingClosesAt as Date | null);
       validateDepartureWindow({ startDate, endDate, bookingOpensAt, bookingClosesAt });
+      if (input.startDate !== undefined || input.endDate !== undefined) {
+        const packageDocument = await db.collection(COLLECTIONS.packages).findOne(
+          { _id: current.packageId as ObjectId },
+          { projection: { durationDays: 1 }, session },
+        );
+        if (!packageDocument) throw new ApiError('NOT_FOUND', 'Package not found.');
+        assertDepartureMatchesDuration(
+          startDate.toISOString(),
+          endDate.toISOString(),
+          exactInteger(packageDocument.durationDays, 'package duration'),
+        );
+      }
       const heldSeats = await activeHeldSeats(db, _id, now, session);
       const confirmedSeats = exactInteger(current.confirmedSeats, 'confirmed seat count');
       const capacity = input.capacity ?? exactInteger(current.capacity, 'capacity');

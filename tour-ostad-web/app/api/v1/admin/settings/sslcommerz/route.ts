@@ -12,6 +12,7 @@ import {
   toPublicSslCommerzSettings,
 } from '@/lib/payments/sslcommerz-settings';
 import { ApiError } from '@/lib/server/api-envelope';
+import { requireCurrentAdminPassword } from '@/lib/server/admin-actor';
 import { getEnv } from '@/lib/server/env';
 import { recordAudit } from '@/lib/server/audit';
 import { parseJsonBody } from '@/lib/server/validate';
@@ -20,6 +21,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const updateSchema = z.object({
+  currentPassword: z.string().max(128),
   enabled: z.boolean(),
   mode: z.enum(['Sandbox', 'Live']),
   storeId: z.string().trim().min(1).max(100),
@@ -44,6 +46,7 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   return runAdminNotificationRoute(request, 'admin-sslcommerz-settings-write', async ({ db, actor, correlation }) => {
     const input = await parseJsonBody(request, updateSchema);
+    await requireCurrentAdminPassword(db, actor.id, input.currentPassword);
     const key = parsePaymentCredentialEncryptionKey(getEnv().paymentCredentialEncryptionKey);
     if (!key) {
       throw new ApiError(

@@ -3,6 +3,10 @@ import {
   travellerManifest,
   type TravellerRecord,
 } from '@/app/staff/manifest/roster';
+import {
+  DEFAULT_COMPANY_SETTINGS,
+  type CompanySettings,
+} from './settings/company-settings-shared';
 
 export type ScheduleSlot = {
   time: string;
@@ -115,7 +119,9 @@ export type WebsiteCmsContent = {
   heroHeadlineEnd: string;
   heroSubtitle: string;
   heroPrimaryCta: string;
+  heroPrimaryCtaUrl: string;
   heroSecondaryCta: string;
+  heroSecondaryCtaUrl: string;
   heroRatingScore: string;
   heroRatingText: string;
   heroArtTop: string;
@@ -132,6 +138,14 @@ export type WebsiteCmsContent = {
   storyCopy: string;
   updatedAt: string;
 };
+
+export type WebsiteCmsPhotoKey =
+  | 'heroBackgroundPhoto'
+  | 'heroMainPhoto'
+  | 'floatingCardOnePhoto'
+  | 'floatingCardTwoPhoto';
+
+export type WebsiteCmsImageMediaIds = Partial<Record<WebsiteCmsPhotoKey, string>>;
 
 export type AdminStaffMember = {
   id: string;
@@ -170,14 +184,7 @@ export type TourHistoryRecord = {
   settlementRef: string;
 };
 
-export type AdminSettingsData = {
-  companyName: string;
-  supportEmail: string;
-  supportPhone: string;
-  holdDurationMinutes: number;
-  currency: string;
-  timezone: string;
-};
+export type AdminSettingsData = CompanySettings;
 
 export type AdminProfileData = {
   fullName: string;
@@ -219,7 +226,6 @@ export const STORE_KEYS = {
   bookings: 'tour-ostad-admin-bookings-v1',
   participants: 'tour-ostad-admin-participants-v1',
   customRequests: 'tour-ostad-admin-custom-requests-v1',
-  cms: 'tour-ostad-cms-v1',
   staff: 'tour-ostad-admin-staff-v1',
   history: 'tour-ostad-admin-history-v1',
   settings: 'tour-ostad-admin-settings-v1',
@@ -242,7 +248,9 @@ export const DEFAULT_CMS: WebsiteCmsContent = {
   heroSubtitle:
     'Thoughtful trips across Bangladesh, made for people who want to feel a place - not just see it.',
   heroPrimaryCta: 'Find your next story',
+  heroPrimaryCtaUrl: '/catalog',
   heroSecondaryCta: 'Why Tour Ostad?',
+  heroSecondaryCtaUrl: '/about',
   heroRatingScore: '4.9/5',
   heroRatingText: 'from 1,200+ curious travellers',
   heroArtTop: 'EXPLORE',
@@ -260,6 +268,69 @@ export const DEFAULT_CMS: WebsiteCmsContent = {
     'Tour Ostad is your local friend with a very long list of places to go. We build trips that feel considered, human, and a little bit unexpected.',
   updatedAt: 'Default published version',
 };
+
+export function encodeWebsiteCmsBody(
+  content: WebsiteCmsContent,
+  imageMediaIds: WebsiteCmsImageMediaIds,
+): string {
+  return JSON.stringify({ schemaVersion: 1, content, imageMediaIds })
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e');
+}
+
+export function decodeWebsiteCmsBody(body: string): {
+  content: WebsiteCmsContent;
+  imageMediaIds: WebsiteCmsImageMediaIds;
+} {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    throw new Error('The saved homepage content is invalid JSON.');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('The saved homepage content has an invalid format.');
+  }
+
+  const root = parsed as Record<string, unknown>;
+  const source =
+    root.content && typeof root.content === 'object' && !Array.isArray(root.content)
+      ? (root.content as Record<string, unknown>)
+      : root;
+  const hasHeroContent = (Object.keys(DEFAULT_CMS) as Array<keyof WebsiteCmsContent>)
+    .some((key) => typeof source[key] === 'string');
+  if (!hasHeroContent) {
+    throw new Error('The saved homepage content does not contain hero fields.');
+  }
+
+  const content = { ...DEFAULT_CMS };
+  for (const key of Object.keys(DEFAULT_CMS) as Array<keyof WebsiteCmsContent>) {
+    if (typeof source[key] === 'string') {
+      Object.assign(content, { [key]: source[key] });
+    }
+  }
+
+  const rawMediaIds =
+    root.imageMediaIds &&
+    typeof root.imageMediaIds === 'object' &&
+    !Array.isArray(root.imageMediaIds)
+      ? (root.imageMediaIds as Record<string, unknown>)
+      : {};
+  const imageMediaIds: WebsiteCmsImageMediaIds = {};
+  for (const key of [
+    'heroBackgroundPhoto',
+    'heroMainPhoto',
+    'floatingCardOnePhoto',
+    'floatingCardTwoPhoto',
+  ] satisfies WebsiteCmsPhotoKey[]) {
+    const id = rawMediaIds[key];
+    if (typeof id === 'string' && /^[a-f\d]{24}$/i.test(id)) {
+      imageMediaIds[key] = id;
+    }
+  }
+
+  return { content, imageMediaIds };
+}
 
 const DEFAULT_ITINERARY_EXTRAS: Record<
   string,
@@ -1010,14 +1081,7 @@ export const DEFAULT_HISTORY: TourHistoryRecord[] = [
   },
 ];
 
-export const DEFAULT_SETTINGS: AdminSettingsData = {
-  companyName: 'Tour Ostad Bangladesh',
-  supportEmail: 'hello@tourostad.com',
-  supportPhone: '+880 1711-000888',
-  holdDurationMinutes: 15,
-  currency: 'BDT',
-  timezone: 'Asia/Dhaka',
-};
+export const DEFAULT_SETTINGS: AdminSettingsData = DEFAULT_COMPANY_SETTINGS;
 
 export const DEFAULT_ADMIN_PROFILE: AdminProfileData = {
   fullName: 'Sifat Mazib',

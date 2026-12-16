@@ -304,7 +304,7 @@
     minmax(0, .92fr)
     minmax(0, 1.1fr)
     124px;
-  gap: 0;
+  gap: 8px;
   padding: 10px 12px;
   border: 1px solid rgba(220, 231, 231, .82);
   border-radius: 34px;
@@ -330,20 +330,6 @@
   border-color: #83cfc2;
   background: #e9f5f2;
   box-shadow: 0 0 0 3px rgba(8, 184, 157, .1);
-}
-
-.hero-search-box > .search-field:not(.hero-search-sort)::after {
-  position: absolute;
-  top: 12px;
-  right: 0;
-  bottom: 12px;
-  width: 1px;
-  background: #dce6e6;
-  content: '';
-}
-
-.hero-search-box > .search-field.is-open::after {
-  opacity: 0;
 }
 
 .hero-search-box .search-icon {
@@ -529,7 +515,6 @@
   width: 100%;
   min-width: 116px;
   min-height: 58px;
-  margin-left: 8px;
   padding: 0 24px;
   border-radius: 999px;
   font-size: 15px;

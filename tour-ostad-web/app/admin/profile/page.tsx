@@ -98,15 +98,21 @@ export default function AdminProfilePage() {
   }
 
   async function saveAvatar(avatarUrl: string) {
+    if (!currentPassword) {
+      setProfileToastIsError(true);
+      setProfileToast('Enter your current admin password in Security & Password before changing your photo.');
+      return;
+    }
     setProfileBusy(true);
     setProfileToast('');
     try {
       await apiFetch<AccountProfile>('/me', {
         method: 'PATCH',
-        body: JSON.stringify({ avatarUrl }),
+        body: JSON.stringify({ avatarUrl, currentPassword }),
         forceLive: true,
       });
       setProfile((current) => ({ ...current, avatarUrl }));
+      setCurrentPassword('');
       setProfileToastIsError(false);
       setProfileToast(avatarUrl ? 'Profile photo saved to your account.' : 'Profile photo removed.');
       window.dispatchEvent(new Event(ACCOUNT_PROFILE_UPDATED_EVENT));
@@ -121,6 +127,12 @@ export default function AdminProfilePage() {
   async function handleAvatarUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    if (!currentPassword) {
+      setProfileToastIsError(true);
+      setProfileToast('Enter your current admin password in Security & Password before changing your photo.');
+      event.target.value = '';
+      return;
+    }
     try {
       const avatarUrl = await compressImageFile(file, 480, 0.75);
       await saveAvatar(avatarUrl);
@@ -134,12 +146,18 @@ export default function AdminProfilePage() {
 
   async function handleSaveProfile(event: FormEvent) {
     event.preventDefault();
+    if (!currentPassword) {
+      setProfileToastIsError(true);
+      setProfileToast('Enter your current admin password in Security & Password before saving profile details.');
+      return;
+    }
     setProfileBusy(true);
     setProfileToast('');
     try {
       const account = await apiFetch<AccountProfile>('/me', {
         method: 'PATCH',
         body: JSON.stringify({
+          currentPassword,
           name: profile.fullName,
           mobile: profile.phone.replace(/[\s()-]/g, ''),
           profession: profile.profession,
@@ -149,6 +167,7 @@ export default function AdminProfilePage() {
         forceLive: true,
       });
       setProfile(mapProfile(account));
+      setCurrentPassword('');
       setProfileToastIsError(false);
       setProfileToast('Admin profile details saved to your account.');
       window.dispatchEvent(new Event(ACCOUNT_PROFILE_UPDATED_EVENT));
@@ -370,6 +389,7 @@ export default function AdminProfilePage() {
             <textarea
               rows={3}
               value={profile.bio}
+              placeholder="Share a short professional bio or signature."
               onChange={(e) => updateField('bio', e.target.value)}
             />
           </label>
@@ -380,6 +400,9 @@ export default function AdminProfilePage() {
             {t(profileBusy ? 'Saving…' : 'Save profile details')}
           </button>
         </div>
+        <small style={{ display: 'block', marginTop: 8, color: 'var(--muted)' }}>
+          {t('Profile detail and photo changes require your current password. Enter it in Security & Password below.')}
+        </small>
 
         {profileToast && (
           <p className={`admin-toast${profileToastIsError ? ' is-error' : ''}`} role={profileToastIsError ? 'alert' : 'status'}>
@@ -419,6 +442,7 @@ export default function AdminProfilePage() {
               placeholder={t('Enter your current password')}
               onChange={(e) => setCurrentPassword(e.target.value)}
             />
+            <small>{t('This password confirms profile changes and password updates.')}</small>
           </label>
 
           <label className="admin-field">
@@ -460,18 +484,6 @@ export default function AdminProfilePage() {
             </span>
           </div>
         )}
-
-        <label className="admin-switch-row">
-          <div>
-            <strong>
-              {t('Require two-factor verification on new devices')}
-            </strong>
-            <small>
-              {t('Two-factor sign-in is not connected yet. This option is unavailable until OTP verification is enforced during login.')}
-            </small>
-          </div>
-          <span className="admin-badge is-amber">{t('Not available')}</span>
-        </label>
 
         <div>
           <button type="submit" className="primary-button" disabled={securityBusy}>

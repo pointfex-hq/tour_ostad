@@ -109,11 +109,14 @@ function category(item: string) {
 }
 
 function formatDayDate(
-  startDate: string,
+  startDate: string | undefined,
   offsetDays: number,
   language: 'en' | 'bn',
 ) {
-  const date = new Date(Date.parse(startDate) + offsetDays * 86400000);
+  if (!startDate) return null;
+  const timestamp = Date.parse(startDate);
+  if (!Number.isFinite(timestamp)) return null;
+  const date = new Date(timestamp + offsetDays * 86400000);
   const iso = date.toISOString().slice(0, 10);
   const pretty = date.toLocaleDateString(
     language === 'bn' ? 'bn-BD' : 'en-US',
@@ -200,7 +203,7 @@ export function TripGuide({ tour }: { tour: Tour }) {
   const activeDay =
     activePopupIndex !== null ? tour.itinerary[activePopupIndex] : null;
   const activeDayDate =
-    activePopupIndex !== null
+    activePopupIndex !== null && trip
       ? formatDayDate(trip.date, activePopupIndex, language)
       : null;
   const activeSpotlight =
@@ -215,23 +218,27 @@ export function TripGuide({ tour }: { tour: Tour }) {
         <div className="eyebrow">{t('Trip overview')}</div>
         <h2>{t('About this tour')}</h2>
         <p>{t(notes[tour.id] || tour.description)}</p>
-        <div className="trip-facts">
-          <span>
-            {t('Meet at')} <b>{t(trip.meetingPoint)}</b>
-          </span>
-          <span>
-            {t('Group size')}{' '}
-            <b>
-              {t('Up to')} {localizeDigits(trip.capacity)}
-            </b>
-          </span>
-          <span>
-            {t('Travel dates')}{' '}
-            <b>
-              {localizeDigits(trip.date)} – {localizeDigits(trip.endDate)}
-            </b>
-          </span>
-        </div>
+        {trip ? (
+          <div className="trip-facts">
+            <span>
+              {t('Meet at')} <b>{t(trip.meetingPoint)}</b>
+            </span>
+            <span>
+              {t('Group size')}{' '}
+              <b>
+                {t('Up to')} {localizeDigits(trip.capacity)}
+              </b>
+            </span>
+            <span>
+              {t('Travel dates')}{' '}
+              <b>
+                {localizeDigits(trip.date)} – {localizeDigits(trip.endDate)}
+              </b>
+            </span>
+          </div>
+        ) : (
+          <p>{t('No upcoming departures')}</p>
+        )}
       </div>
 
       <div className="itinerary-section">
@@ -257,7 +264,7 @@ export function TripGuide({ tour }: { tour: Tour }) {
 
         <div className="itinerary-timeline">
           {tour.itinerary.map((day, i) => {
-            const { iso, pretty } = formatDayDate(trip.date, i, language);
+            const dayDate = formatDayDate(trip?.date, i, language);
             const hasStay = i < tour.durationDays - 1 && stayItems.length > 0;
             const hasTransport = i === 0 && transportItems.length > 0;
             const hasMeals = mealItems.length > 0;
@@ -291,7 +298,9 @@ export function TripGuide({ tour }: { tour: Tour }) {
                       <div className="summary-main">
                         <div className="summary-badges">
                           <span className="day-badge">{t(day.day)}</span>
-                          <span className="day-date-pill">{pretty}</span>
+                          {dayDate && (
+                            <span className="day-date-pill">{dayDate.pretty}</span>
+                          )}
                           <span className="day-pace-pill">
                             {t(spotlight.pace)}
                           </span>
@@ -326,6 +335,12 @@ export function TripGuide({ tour }: { tour: Tour }) {
                       )}
 
                       <div className="day-highlights-grid">
+                        {day.location && (
+                          <div className="day-chip chip-neutral">
+                            <span className="chip-kicker">⌖ {t('Location')}</span>
+                            <strong>{t(day.location)}</strong>
+                          </div>
+                        )}
                         {hasTransport && (
                           <div className="day-chip chip-sky">
                             <span className="chip-kicker">
@@ -359,7 +374,8 @@ export function TripGuide({ tour }: { tour: Tour }) {
                         <div className="day-chip chip-neutral">
                           <span className="chip-kicker">◌ {t('Stop')}</span>
                           <strong>
-                            {t(tour.destination)} · {localizeDigits(iso)}
+                            {t(tour.destination)}
+                            {dayDate && ` · ${localizeDigits(dayDate.iso)}`}
                           </strong>
                         </div>
                       </div>
@@ -424,7 +440,7 @@ export function TripGuide({ tour }: { tour: Tour }) {
         </section>
       </div>
 
-      {activeDay && activeDayDate && activeSpotlight && activePopupIndex !== null && (
+      {activeDay && activeSpotlight && activePopupIndex !== null && (
         <div
           className="day-modal-backdrop"
           role="presentation"
@@ -456,9 +472,11 @@ export function TripGuide({ tour }: { tour: Tour }) {
               <div className="day-modal-hero-copy">
                 <div className="day-modal-pills">
                   <span className="modal-day-pill">{t(activeDay.day)}</span>
-                  <span className="modal-date-pill">
-                    {activeDayDate.pretty} · {localizeDigits(activeDayDate.iso)}
-                  </span>
+                  {activeDayDate && (
+                    <span className="modal-date-pill">
+                      {activeDayDate.pretty} · {localizeDigits(activeDayDate.iso)}
+                    </span>
+                  )}
                   <span className="modal-pace-pill">
                     {t(activeSpotlight.pace)}
                   </span>
@@ -504,7 +522,13 @@ export function TripGuide({ tour }: { tour: Tour }) {
               </div>
 
               <div className="day-highlights-grid">
-                {activePopupIndex === 0 && (
+                {activeDay.location && (
+                  <div className="day-chip chip-neutral">
+                    <span className="chip-kicker">⌖ {t('Location')}</span>
+                    <strong>{t(activeDay.location)}</strong>
+                  </div>
+                )}
+                {activePopupIndex === 0 && trip && (
                   <div className="day-chip chip-sky">
                     <span className="chip-kicker">
                       ↗ {t('Meeting point')}

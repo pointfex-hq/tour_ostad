@@ -23,7 +23,17 @@ async function run() {
   let server;
   async function start() {
     server = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '-H', '127.0.0.1', '-p', String(port)],
-      { env: { ...process.env, ACCESS_TOKEN_SECRET: secret, CONTACT_ENCRYPTION_KEY: secret, MONGODB_URI: uri, MONGODB_DB_NAME: db.databaseName } });
+      {
+        env: {
+          ...process.env,
+          ACCESS_TOKEN_SECRET: secret,
+          CONTACT_ENCRYPTION_KEY: secret,
+          EMAIL_CREDENTIAL_ENCRYPTION_KEY: secret,
+          PAYMENT_CREDENTIAL_ENCRYPTION_KEY: secret,
+          MONGODB_URI: uri,
+          MONGODB_DB_NAME: db.databaseName,
+        },
+      });
     server.stderr.on('data', data => process.stderr.write(data));
     server.stdout.resume();
     for (let i = 0; i < 100; i++) {
@@ -43,7 +53,7 @@ async function run() {
       body: body === undefined ? undefined : JSON.stringify(body) });
     const result = await response.json();
     assert.equal(response.status, status, `${method} ${path}: ${result?.error?.message || response.status}`);
-    return { data: result.data, cookie: response.headers.getSetCookie().map(c => c.split(';')[0]).join('; ') };
+    return { data: result.data, error: result.error, cookie: response.headers.getSetCookie().map(c => c.split(';')[0]).join('; ') };
   }
   const link = async (address, type) => {
     const row = await db.collection('notifications').findOne({ recipientAddress: address, templateKey: type }, { sort: { _id: -1 } });
@@ -79,8 +89,86 @@ async function run() {
     await api('/auth/refresh', 'POST', {}, 401, customer);
     await api('/me', 'GET', undefined, 401, customer);
     assert.equal((await api('/me', 'GET', undefined, 200, admin)).data.role, 'Admin');
-    const profile = await api('/me', 'PATCH', { name: 'Updated' }, 200, admin);
+    await api('/me', 'PATCH', { name: 'Updated' }, 403, admin);
+    await api('/me', 'PATCH', { name: 'Updated', currentPassword: 'wrong-password' }, 403, admin);
+    const profile = await api('/me', 'PATCH', {
+      name: 'Updated',
+      currentPassword: input.password,
+    }, 200, admin);
     assert.equal(profile.data.name, 'Updated');
+    const companySettings = {
+      companyName: 'Tour Ostad Test',
+      supportEmail: 'support@example.test',
+      supportPhone: '+8801712345678',
+      holdDurationMinutes: 15,
+      currency: 'BDT',
+      timezone: 'Asia/Dhaka',
+    };
+    await api('/admin/settings/company', 'PUT', companySettings, 422, admin);
+    await api('/admin/settings/company', 'PUT', {
+      ...companySettings,
+      currentPassword: 'wrong-password',
+    }, 403, admin);
+    await api('/admin/settings/company', 'PUT', {
+      ...companySettings,
+      currentPassword: input.password,
+    }, 200, admin);
+    const publicCompanyContact = await api('/company/contact', 'GET');
+    assert.deepEqual(publicCompanyContact.data, {
+      companyName: companySettings.companyName,
+      supportEmail: companySettings.supportEmail,
+      supportPhone: companySettings.supportPhone,
+    });
+
+    const paymentSettings = {
+      enabled: false,
+      mode: 'Sandbox',
+      storeId: 'test-store',
+      storePassword: 'test-store-password',
+    };
+    await api('/admin/settings/sslcommerz', 'PUT', paymentSettings, 422, admin);
+    await api('/admin/settings/sslcommerz', 'PUT', {
+      ...paymentSettings,
+      currentPassword: 'wrong-password',
+    }, 403, admin);
+    await api('/admin/settings/sslcommerz', 'PUT', {
+      ...paymentSettings,
+      currentPassword: input.password,
+    }, 200, admin);
+
+    const emailSettings = {
+      senderEmail: 'notifications@example.test',
+      appPassword: 'test-app-password',
+    };
+    await api('/admin/settings/email', 'PUT', emailSettings, 422, admin);
+    await api('/admin/settings/email', 'PUT', {
+      ...emailSettings,
+      currentPassword: 'wrong-password',
+    }, 403, admin);
+    await api('/admin/settings/email', 'PUT', {
+      ...emailSettings,
+      currentPassword: input.password,
+    }, 200, admin);
+
+    const workspaceKeys = { adminKey: 'a'.repeat(32) };
+    await api('/admin/settings/workspace-keys', 'PUT', workspaceKeys, 422, admin);
+    await api('/admin/settings/workspace-keys', 'PUT', {
+      ...workspaceKeys,
+      currentPassword: 'wrong-password',
+    }, 403, admin);
+    await api('/admin/settings/workspace-keys', 'PUT', {
+      ...workspaceKeys,
+      currentPassword: input.password,
+    }, 200, admin);
+
+    const accountConflict = await api('/admin/staff', 'POST', {
+      name: 'Existing customer',
+      email: input.email,
+      mobile: '01712345680',
+      employeeCode: 'RH-existing-customer',
+      role: 'Guide',
+    }, 409, admin);
+    assert.match(accountConflict.error.message, /even if it is not listed as staff/);
     const staffInput = { name: 'Test guide', email: 'guide@example.test', mobile: '01712345679', employeeCode: 'RH-test', role: 'Guide' };
     const invite = await api('/admin/staff', 'POST', staffInput, 200, admin);
     const first = await link(staffInput.email, 'StaffInvite');

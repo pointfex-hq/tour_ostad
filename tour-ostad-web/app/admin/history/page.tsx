@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AdminShell, AdminTable } from '@/components/admin-shell';
 import { useLanguage } from '@/components/language-provider';
+import { apiFetch, type ApiError } from '@/lib/api-client';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
 import {
   DEFAULT_HISTORY,
   readStore,
@@ -13,6 +15,9 @@ import {
 export default function AdminTourHistoryPage() {
   const { t, formatNumber, localizeDigits } = useLanguage();
   const [history, setHistory] = useState<TourHistoryRecord[]>(DEFAULT_HISTORY);
+  const [loading, setLoading] = useState(!USE_MOCK_API);
+  const [error, setError] = useState('');
+  const [reload, setReload] = useState(0);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<
     'All' | 'Completed' | 'Cancelled' | 'Archived'
@@ -20,8 +25,33 @@ export default function AdminTourHistoryPage() {
   const [activeId, setActiveId] = useState<string | null>(null);
 
   useEffect(() => {
-    setHistory(readStore(STORE_KEYS.history, DEFAULT_HISTORY));
-  }, []);
+    if (USE_MOCK_API) {
+      setHistory(readStore(STORE_KEYS.history, DEFAULT_HISTORY));
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    apiFetch<TourHistoryRecord[]>('/admin/history', {
+      forceLive: true,
+      refreshSessionOnUnauthorized: true,
+      signal: controller.signal,
+    })
+      .then((rows) => {
+        if (!controller.signal.aborted) setHistory(rows);
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
+        const apiError = reason as ApiError;
+        setError(apiError.error?.message ?? 'Could not load tour history.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [reload]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -81,9 +111,19 @@ export default function AdminTourHistoryPage() {
         </div>
       }
     >
-      <p className="admin-section-note" role="note">
-        {t('This archive is browser-local demo data. Departure history, ratings, and trip debriefs are not yet stored in MongoDB.')}
-      </p>
+      {USE_MOCK_API && (
+        <p className="admin-section-note" role="note">
+          {t('Demo history is stored in this browser only. Live mode loads completed departures and verified financial records from MongoDB.')}
+        </p>
+      )}
+      {error && (
+        <div className="form-error" role="alert">
+          <p>{t(error)}</p>
+          <button type="button" className="soft-button" onClick={() => setReload((value) => value + 1)}>
+            {t('Retry')}
+          </button>
+        </div>
+      )}
       <div className="admin-kpi-grid">
         <div className="admin-kpi-card">
           <div className="admin-kpi-top">
@@ -132,9 +172,7 @@ export default function AdminTourHistoryPage() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={t(
-                'Search notifications by traveller, staff, tour, or event...',
-              )}
+              placeholder={t('Search tours, destination, guide, or settlement...')}
               aria-label={t('Tour history')}
             />
           </div>
@@ -173,10 +211,16 @@ export default function AdminTourHistoryPage() {
             </tr>
           </thead>
           <tbody>
-            {visible.length === 0 ? (
+            {loading ? (
               <tr>
                 <td colSpan={8} style={{ textAlign: 'center', padding: 28 }}>
-                  {t('No notifications in this view.')}
+                  {t('Loading tour history…')}
+                </td>
+              </tr>
+            ) : visible.length === 0 ? (
+              <tr>
+                <td colSpan={8} style={{ textAlign: 'center', padding: 28 }}>
+                  {t('No tour history matches this view.')}
                 </td>
               </tr>
             ) : (

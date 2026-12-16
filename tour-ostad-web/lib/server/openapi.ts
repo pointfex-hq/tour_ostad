@@ -59,9 +59,95 @@ export function buildOpenApiSpec(): Record<string, unknown> {
       '/auth/staff-setup': { post: { tags: ['auth'], operationId: 'setupStaff', responses: { '200': { description: 'Account request completed.' } } } },
       '/me': {
         get: { operationId: 'getProfile', tags: ['profile'], responses: { '200': { description: 'Own database-backed account profile.' } } },
-        patch: { operationId: 'updateProfile', tags: ['profile'], responses: { '200': { description: 'Own profile updated in MongoDB.' } } },
+        patch: {
+          operationId: 'updateProfile',
+          tags: ['profile'],
+          description: 'Admin profile changes require currentPassword. Other account roles retain their existing profile-update behavior.',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    currentPassword: { type: 'string', maxLength: 128 },
+                    name: { type: 'string', minLength: 1, maxLength: 120 },
+                    mobile: { type: 'string', pattern: '^(?:\\+?88)?01[3-9]\\d{8}$' },
+                    profession: { type: 'string', maxLength: 120 },
+                    officeLocation: { type: 'string', maxLength: 160 },
+                    bio: { type: 'string', maxLength: 1200 },
+                    avatarUrl: { type: 'string', maxLength: 800000 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Own profile updated in MongoDB.' },
+            '403': { description: 'The current password is incorrect.' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
       },
       '/me/change-password': { post: { tags: ['profile'], operationId: 'changePassword', responses: { '200': { description: 'Password changed; sessions revoked.' } } } },
+      '/contact': {
+        post: {
+          tags: ['public'],
+          operationId: 'submitContactInquiry',
+          responses: {
+            '200': { description: 'Contact inquiry stored for administrator follow-up.' },
+            '422': { description: 'Inquiry fields are invalid.' },
+            '429': { description: 'Inquiry rate limit exceeded.' },
+          },
+        },
+      },
+      '/company/contact': {
+        get: {
+          tags: ['public'],
+          operationId: 'getPublicCompanyContact',
+          summary: 'Read public company name and support contact details for the site footer.',
+          responses: {
+            '200': {
+              description: 'Public company name, support email, and support phone.',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: {
+                        type: 'object',
+                        required: ['companyName', 'supportEmail', 'supportPhone'],
+                        properties: {
+                          companyName: { type: 'string' },
+                          supportEmail: { type: 'string', format: 'email' },
+                          supportPhone: { type: 'string' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            '429': { $ref: '#/components/responses/RateLimited' },
+          },
+        },
+      },
+      '/admin/contact-inquiries': {
+        get: {
+          tags: ['admin'],
+          operationId: 'listContactInquiries',
+          responses: { '200': { description: 'Recent contact inquiries from MongoDB.' } },
+        },
+        patch: {
+          tags: ['admin'],
+          operationId: 'updateContactInquiry',
+          responses: {
+            '200': { description: 'Inquiry status or internal notes updated.' },
+            '404': { description: 'Inquiry not found.' },
+            '422': { description: 'Update is invalid.' },
+          },
+        },
+      },
       '/payments/init': {
         post: {
           tags: ['payments'],
@@ -143,6 +229,34 @@ export function buildOpenApiSpec(): Record<string, unknown> {
               content: { 'application/json': { schema: { $ref: '#/components/schemas/DashboardStatsEnvelope' } } },
             },
             '401': { $ref: '#/components/responses/Unauthorized' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+        patch: {
+          operationId: 'updateAdminDashboardItem',
+          tags: ['admin'],
+          summary: 'Complete an operations task or resolve an incident.',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['id', 'kind'],
+                  additionalProperties: false,
+                  properties: {
+                    id: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+                    kind: { type: 'string', enum: ['tasks', 'incidents'] },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Operations item updated and audited.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
             '422': { $ref: '#/components/responses/ValidationError' },
           },
         },
@@ -241,59 +355,21 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             '401': { $ref: '#/components/responses/Unauthorized' },
             '403': { description: 'Administrator access is required.' },
           },
-          '/admin/settings/sslcommerz': {
-            get: {
-              operationId: 'getSslCommerzSettings',
-              tags: ['admin', 'settings'],
-              summary: 'Read SSLCommerz connection settings without returning the Store Password.',
-              responses: {
-                '200': { description: 'Admin-only payment gateway settings and credential status.' },
-                '401': { $ref: '#/components/responses/Unauthorized' },
-                '403': { $ref: '#/components/responses/Forbidden' },
-              },
-            },
-            put: {
-              operationId: 'updateSslCommerzSettings',
-              tags: ['admin', 'settings'],
-              summary: 'Save SSLCommerz merchant credentials with the Store Password encrypted at rest.',
-              requestBody: {
-                required: true,
-                content: {
-                  'application/json': {
-                    schema: {
-                      type: 'object',
-                      required: ['enabled', 'mode', 'storeId'],
-                      properties: {
-                        enabled: { type: 'boolean' },
-                        mode: { type: 'string', enum: ['Sandbox', 'Live'] },
-                        storeId: { type: 'string', minLength: 1, maxLength: 100 },
-                        storePassword: { type: 'string', maxLength: 256 },
-                      },
-                    },
-                  },
-                },
-              },
-              responses: {
-                '200': { description: 'Settings saved. The Store Password is never returned.' },
-                '401': { $ref: '#/components/responses/Unauthorized' },
-                '403': { $ref: '#/components/responses/Forbidden' },
-                '422': { $ref: '#/components/responses/ValidationError' },
-              },
-            },
-          },
         },
         put: {
           operationId: 'updateWorkspaceKeys',
           tags: ['admin', 'settings'],
-          summary: 'Create or rotate workspace keys; values are stored as salted Scrypt hashes.',
+          summary: 'Create or rotate workspace keys after confirming the current Admin password; values are stored as salted Scrypt hashes.',
           requestBody: {
             required: true,
             content: {
               'application/json': {
                 schema: {
                   type: 'object',
-                  minProperties: 1,
+                  required: ['currentPassword'],
+                  anyOf: [{ required: ['adminKey'] }, { required: ['staffKey'] }],
                   properties: {
+                    currentPassword: { type: 'string', maxLength: 128 },
                     adminKey: { type: 'string', minLength: 24, maxLength: 256 },
                     staffKey: { type: 'string', minLength: 24, maxLength: 256 },
                   },
@@ -309,12 +385,197 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/admin/settings/sslcommerz': {
+        get: {
+          operationId: 'getSslCommerzSettings',
+          tags: ['admin', 'settings'],
+          summary: 'Read SSLCommerz connection settings without returning the Store Password.',
+          responses: {
+            '200': { description: 'Admin-only payment gateway settings and credential status.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+          },
+        },
+        put: {
+          operationId: 'updateSslCommerzSettings',
+          tags: ['admin', 'settings'],
+          summary: 'Confirm the current Admin password and save SSLCommerz merchant credentials with the Store Password encrypted at rest.',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['currentPassword', 'enabled', 'mode', 'storeId'],
+                  properties: {
+                    currentPassword: { type: 'string', maxLength: 128 },
+                    enabled: { type: 'boolean' },
+                    mode: { type: 'string', enum: ['Sandbox', 'Live'] },
+                    storeId: { type: 'string', minLength: 1, maxLength: 100 },
+                    storePassword: { type: 'string', maxLength: 256 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Settings saved. The Store Password is never returned.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/settings/email': {
+        get: {
+          operationId: 'getEmailSettings',
+          tags: ['admin', 'settings'],
+          summary: 'Read email sender and delivery readiness without exposing the stored app password.',
+          responses: {
+            '200': { description: 'Email settings status and queued-message count.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+          },
+        },
+        put: {
+          operationId: 'updateEmailSettings',
+          tags: ['admin', 'settings'],
+          summary: 'Confirm the current Admin password and save a sender email and encrypted Gmail app password.',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['currentPassword', 'senderEmail'],
+                  additionalProperties: false,
+                  properties: {
+                    currentPassword: { type: 'string', maxLength: 128 },
+                    senderEmail: { type: 'string', format: 'email', maxLength: 254 },
+                    appPassword: { type: 'string', maxLength: 256 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Email settings saved; the app password is never returned.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '503': { description: 'Email credential encryption is not configured on the server.' },
+          },
+        },
+      },
+      '/admin/settings/email/deliver': {
+        post: {
+          operationId: 'deliverQueuedEmails',
+          tags: ['admin', 'settings'],
+          summary: 'Process up to 100 queued email notifications.',
+          responses: {
+            '200': { description: 'Delivery counts and remaining queued-message count.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+          },
+        },
+      },
+      '/admin/settings/email/test': {
+        post: {
+          operationId: 'sendTestEmail',
+          tags: ['admin', 'settings'],
+          summary: 'Send a test email to the supplied recipient.',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['to'],
+                  additionalProperties: false,
+                  properties: { to: { type: 'string', format: 'email', maxLength: 254 } },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Test email sent.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '503': { description: 'Email delivery failed or is not configured.' },
+          },
+        },
+      },
+      '/admin/settings/company': {
+        get: {
+          operationId: 'getCompanySettings',
+          tags: ['admin', 'settings'],
+          summary: 'Read company and booking-hold defaults.',
+          responses: {
+            '200': { description: 'Company defaults from MongoDB.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+          },
+        },
+        put: {
+          operationId: 'updateCompanySettings',
+          tags: ['admin', 'settings'],
+          summary: 'Confirm the current Admin password and save company defaults and the duration used for new seat holds.',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: [
+                    'currentPassword',
+                    'companyName',
+                    'supportEmail',
+                    'supportPhone',
+                    'holdDurationMinutes',
+                    'currency',
+                    'timezone',
+                  ],
+                  additionalProperties: false,
+                  properties: {
+                    currentPassword: { type: 'string', maxLength: 128 },
+                    companyName: { type: 'string', minLength: 2, maxLength: 120 },
+                    supportEmail: { type: 'string', format: 'email', maxLength: 254 },
+                    supportPhone: { type: 'string', minLength: 8, maxLength: 24 },
+                    holdDurationMinutes: { type: 'integer', minimum: 5, maximum: 60 },
+                    currency: { type: 'string', enum: ['BDT'] },
+                    timezone: { type: 'string', enum: ['Asia/Dhaka'] },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Company defaults saved to MongoDB.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/history': {
+        get: {
+          operationId: 'listAdminTourHistory',
+          tags: ['admin', 'history'],
+          summary: 'List completed and cancelled departures with persisted operational and payment data.',
+          responses: {
+            '200': { description: 'Historical departures, verified payments, guide assignments, and approved ratings.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+          },
+        },
+      },
       '/admin/staff': {
         get: { operationId: 'listStaff', tags: ['admin'], responses: { '200': { description: 'Admin staff roster.' } } },
         post: {
           operationId: 'inviteStaff',
           tags: ['admin'],
-          description: 'Set restoreExistingAccess=true to restore a previously removed staff profile or explicitly reactivate a disabled account. Blocked accounts must be unblocked separately.',
+          description: 'Existing customer accounts can be linked only when both the registered email and mobile match. New staff need unused contact details. Set restoreExistingAccess=true to restore a previously removed staff profile or explicitly reactivate a disabled account. Blocked accounts must be unblocked separately.',
           responses: { '200': { description: 'A new staff invitation is created, an existing active account is linked, or staff access is restored.' } },
         },
       },
@@ -423,6 +684,16 @@ export function buildOpenApiSpec(): Record<string, unknown> {
       },
       '/admin/operations/live': { get: { tags: ['admin'], operationId: 'liveOperations', responses: { '200': { description: 'Active-tour progress overview.' } } } },
 
+      '/traveller-stories': {
+        get: {
+          tags: ['public'],
+          operationId: 'getTravellerStories',
+          summary: 'Read approved public testimonials and completed-trip summary counts.',
+          responses: {
+            '200': { description: 'Approved testimonials, completed tours, destination count, and traveller count.' },
+          },
+        },
+      },
       '/health': {
         get: {
           tags: ['system'],
@@ -668,35 +939,36 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             '422': { $ref: '#/components/responses/ValidationError' },
           },
         },
-        '/admin/bookings/{bookingId}/cancel': {
-          post: {
-            tags: ['admin', 'booking'],
-            summary: 'Cancel a pending or confirmed booking',
-            operationId: 'cancelBooking',
-            parameters: [
-              { name: 'bookingId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
-              { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 200 } },
-            ],
-            requestBody: {
-              required: true,
-              content: {
-                'application/json': {
-                  schema: {
-                    type: 'object',
-                    required: ['reason'],
-                    properties: { reason: { type: 'string', minLength: 5, maxLength: 500 } },
-                  },
+      },
+      '/admin/bookings/{bookingId}/cancel': {
+        post: {
+          tags: ['admin', 'booking'],
+          summary: 'Cancel a pending or confirmed booking',
+          operationId: 'cancelBooking',
+          parameters: [
+            { name: 'bookingId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+            { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 200 } },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['reason'],
+                  additionalProperties: false,
+                  properties: { reason: { type: 'string', minLength: 5, maxLength: 500 } },
                 },
               },
             },
-            responses: {
-              '200': { description: 'Booking cancelled idempotently and status history appended.' },
-              '401': { $ref: '#/components/responses/Unauthorized' },
-              '403': { $ref: '#/components/responses/Forbidden' },
-              '404': { $ref: '#/components/responses/NotFound' },
-              '409': { $ref: '#/components/responses/Conflict' },
-              '422': { $ref: '#/components/responses/ValidationError' },
-            },
+          },
+          responses: {
+            '200': { description: 'Booking cancelled idempotently and status history appended.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
+            '422': { $ref: '#/components/responses/ValidationError' },
           },
         },
       },
@@ -842,10 +1114,72 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
         },
       },
+      '/admin/media': {
+        post: {
+          tags: ['admin', 'catalog'],
+          summary: 'Upload an approved package image',
+          operationId: 'uploadPackageMedia',
+          requestBody: {
+            required: true,
+            content: {
+              'multipart/form-data': {
+                schema: {
+                  type: 'object',
+                  required: ['file', 'alt'],
+                  properties: {
+                    file: { type: 'string', format: 'binary', description: 'JPEG, PNG, WebP, or AVIF image up to 5 MB.' },
+                    alt: { type: 'string', minLength: 3, maxLength: 160 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Image uploaded and approved for package use.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+            '503': { description: 'Cloudinary upload or metadata persistence failed.' },
+          },
+        },
+      },
+      '/admin/media/{mediaId}': {
+        patch: {
+          tags: ['admin', 'catalog'],
+          summary: 'Update the accessible text for an approved package image',
+          operationId: 'updatePackageMediaAltText',
+          parameters: [{
+            name: 'mediaId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+          }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['alt'],
+                  properties: { alt: { type: 'string', minLength: 3, maxLength: 160 } },
+                  additionalProperties: false,
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Image alt text updated.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
       '/admin/packages/{packageId}': {
         get: {
           tags: ['admin', 'catalog'],
-          summary: 'Read one package (MO-03)',
+          summary: 'Read package, media, itinerary, and departures for editing (MO-03)',
           operationId: 'getAdminPackage',
           parameters: [{ $ref: '#/components/parameters/PackageId' }],
           responses: {
@@ -893,6 +1227,19 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           responses: {
             '200': { description: 'Package archived.' },
             '404': { $ref: '#/components/responses/NotFound' },
+          },
+        },
+      },
+      '/admin/packages/{packageId}/restore': {
+        post: {
+          tags: ['admin', 'catalog'],
+          summary: 'Restore an archived package to Draft',
+          operationId: 'restoreArchivedPackage',
+          parameters: [{ $ref: '#/components/parameters/PackageId' }],
+          responses: {
+            '200': { description: 'Package restored as a draft and remains unpublished.' },
+            '404': { $ref: '#/components/responses/NotFound' },
+            '409': { $ref: '#/components/responses/Conflict' },
           },
         },
       },
@@ -1500,12 +1847,14 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             'durationDays',
             'difficulty',
             'startingPrice',
+            'itinerary',
           ],
           properties: {
             slug: { type: 'string', example: 'sajek-slow-high' },
             title: { type: 'string' },
             titleBn: { type: 'string', nullable: true },
-            description: { type: 'string' },
+            tag: { type: 'string', maxLength: 60, description: 'Optional guest-facing highlight badge.' },
+            description: { type: 'string', maxLength: 30000, description: 'Maximum 500 words.' },
             descriptionBn: { type: 'string', nullable: true },
             destination: { type: 'string' },
             durationDays: { type: 'integer', minimum: 1 },
@@ -1515,8 +1864,26 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             },
             confirmationMode: { type: 'string', enum: ['AutoPayment', 'AdminApproval'], default: 'AdminApproval' },
             startingPrice: { type: 'integer', minimum: 0, description: 'Exact BDT amount.' },
-            inclusions: { type: 'array', items: { type: 'string' } },
-            exclusions: { type: 'array', items: { type: 'string' } },
+            inclusions: { type: 'array', maxItems: 100, items: { type: 'string', minLength: 1, maxLength: 240 } },
+            exclusions: { type: 'array', maxItems: 100, items: { type: 'string', minLength: 1, maxLength: 240 } },
+            departure: {
+              type: 'object',
+              required: ['startDate', 'endDate', 'meetingPoint', 'capacity', 'prices'],
+              properties: {
+                startDate: { type: 'string', format: 'date' },
+                endDate: { type: 'string', format: 'date' },
+                meetingPoint: { type: 'string' },
+                capacity: { type: 'integer', minimum: 1 },
+                prices: { $ref: '#/components/schemas/DeparturePrices' },
+              },
+            },
+            itinerary: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 90,
+              description: 'Provide one itinerary day for every durationDays value.',
+              items: { $ref: '#/components/schemas/ItineraryDayWrite' },
+            },
             terms: { type: 'string', nullable: true },
             cancellationPolicy: { type: 'string', nullable: true },
             faq: {
@@ -1540,6 +1907,7 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             slug: { type: 'string' },
             title: { type: 'string' },
             titleBn: { type: 'string', nullable: true },
+            tag: { type: 'string', maxLength: 60 },
             description: { type: 'string' },
             descriptionBn: { type: 'string', nullable: true },
             destination: { type: 'string' },
@@ -1550,8 +1918,8 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             },
             confirmationMode: { type: 'string', enum: ['AutoPayment', 'AdminApproval'] },
             startingPrice: { type: 'integer', minimum: 0 },
-            inclusions: { type: 'array', items: { type: 'string' } },
-            exclusions: { type: 'array', items: { type: 'string' } },
+            inclusions: { type: 'array', maxItems: 100, items: { type: 'string', minLength: 1, maxLength: 240 } },
+            exclusions: { type: 'array', maxItems: 100, items: { type: 'string', minLength: 1, maxLength: 240 } },
             terms: { type: 'string', nullable: true },
             cancellationPolicy: { type: 'string', nullable: true },
             faq: { type: 'array', items: { type: 'object' } },
@@ -1566,7 +1934,7 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             dayNumber: { type: 'integer', minimum: 1, maximum: 90 },
             title: { type: 'string', minLength: 3, maxLength: 160 },
             titleBn: { type: 'string', nullable: true },
-            body: { type: 'string', minLength: 10, maxLength: 5000 },
+            body: { type: 'string', minLength: 10, maxLength: 30000, description: 'Maximum 500 words.' },
             bodyBn: { type: 'string', nullable: true },
             location: { type: 'string', nullable: true },
             mediaIds: {
@@ -1574,6 +1942,20 @@ export function buildOpenApiSpec(): Record<string, unknown> {
               maxItems: 20,
               items: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
             },
+            slots: {
+              type: 'array',
+              maxItems: 24,
+              items: { $ref: '#/components/schemas/ItineraryScheduleSlot' },
+            },
+          },
+        },
+        ItineraryScheduleSlot: {
+          type: 'object',
+          required: ['time', 'window', 'activity'],
+          properties: {
+            time: { type: 'string', pattern: '^(?:[01]\\d|2[0-3]):[0-5]\\d$', example: '08:30' },
+            window: { type: 'string', minLength: 2, maxLength: 40, example: 'Morning' },
+            activity: { type: 'string', minLength: 3, maxLength: 30000, description: 'Maximum 500 words.' },
           },
         },
         ItineraryDayPatch: {
@@ -1582,13 +1964,18 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           properties: {
             title: { type: 'string', minLength: 3, maxLength: 160 },
             titleBn: { type: 'string', nullable: true },
-            body: { type: 'string', minLength: 10, maxLength: 5000 },
+            body: { type: 'string', minLength: 10, maxLength: 30000, description: 'Maximum 500 words.' },
             bodyBn: { type: 'string', nullable: true },
             location: { type: 'string', nullable: true },
             mediaIds: {
               type: 'array',
               maxItems: 20,
               items: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+            },
+            slots: {
+              type: 'array',
+              maxItems: 24,
+              items: { $ref: '#/components/schemas/ItineraryScheduleSlot' },
             },
           },
         },

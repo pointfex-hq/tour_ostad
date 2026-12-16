@@ -1,12 +1,13 @@
-import { MongoServerError, ObjectId } from 'mongodb';
+import { MongoServerError, ObjectId, type Document, type Filter } from 'mongodb';
 import { z } from 'zod';
-import { sessionActor } from '@/lib/server/admin-actor';
+import { requireCurrentAdminPassword, sessionActor } from '@/lib/server/admin-actor';
 import { ApiError, ok, withApi } from '@/lib/server/api-envelope';
 import { getDatabase } from '@/lib/db/get-database';
 import { COLLECTIONS } from '@/lib/db/collection-names';
 import { parseJsonBody } from '@/lib/server/validate';
 
 const profile = z.object({
+  currentPassword: z.string().max(128).optional(),
   name: z.string().trim().min(1).max(120).optional(),
   mobile: z.string().trim().regex(/^(?:\+?88)?01[3-9]\d{8}$/).optional(),
   preferredLanguage: z.enum(['en', 'bn']).optional(),
@@ -18,7 +19,7 @@ const profile = z.object({
     'Profile photo must be a supported image.',
   ).optional(),
 })
-  .strict().refine(data => Object.keys(data).length > 0);
+  .strict().refine(data => Object.keys(data).some(key => key !== 'currentPassword'));
 
 const handle = withApi(async (request, requestId) => {
   const actor = await sessionActor(request);
@@ -39,9 +40,15 @@ const handle = withApi(async (request, requestId) => {
   let user;
   if (request.method === 'PATCH') {
     const input = await parseJsonBody(request, profile);
-    const mobile = input.mobile && '+88' + input.mobile.slice(-11);
+    const { currentPassword, ...profileFields } = input;
+    let updateFilter: Filter<Document> = filter;
+    if (actor.roles.includes('Admin')) {
+      const currentPasswordHash = await requireCurrentAdminPassword(db, actor.id, currentPassword ?? '');
+      updateFilter = { ...filter, passwordHash: currentPasswordHash };
+    }
+    const mobile = profileFields.mobile && '+88' + profileFields.mobile.slice(-11);
     try {
-      user = await users.findOneAndUpdate(filter, { $set: { ...input, ...(mobile && { mobile, mobileNormalized: mobile }),
+      user = await users.findOneAndUpdate(updateFilter, { $set: { ...profileFields, ...(mobile && { mobile, mobileNormalized: mobile }),
         updatedAt: new Date() } }, { projection, returnDocument: 'after' });
     } catch (error) {
       if (error instanceof MongoServerError && error.code === 11000) throw new ApiError('CONFLICT', 'Mobile already registered.');

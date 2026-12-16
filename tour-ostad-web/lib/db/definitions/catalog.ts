@@ -21,6 +21,7 @@ export const catalogCollections: CollectionDefinition[] = [
       slug: { bsonType: 'string', minLength: 3, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
       title: requiredString,
       titleBn: optionalString,
+      tag: { bsonType: ['string', 'null'], maxLength: 60 },
       description: requiredString,
       descriptionBn: optionalString,
       destination: requiredString,
@@ -74,6 +75,19 @@ export const catalogCollections: CollectionDefinition[] = [
       bodyBn: optionalString,
       location: optionalString,
       mediaIds: arrayOf(objectIdField),
+      slots: {
+        bsonType: 'array',
+        maxItems: 24,
+        items: {
+          bsonType: 'object',
+          required: ['time', 'window', 'activity'],
+          properties: {
+            time: { bsonType: 'string', pattern: '^(?:[01]\\d|2[0-3]):[0-5]\\d$' },
+            window: { bsonType: 'string', minLength: 2, maxLength: 40 },
+            activity: { bsonType: 'string', minLength: 3, maxLength: 30_000 },
+          },
+        },
+      },
       ...auditFields,
     },
     ['packageId', 'dayNumber', 'title', 'body', 'createdAt', 'updatedAt'],

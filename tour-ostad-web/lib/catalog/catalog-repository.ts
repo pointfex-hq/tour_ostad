@@ -1,8 +1,14 @@
 import { Decimal128, Long, ObjectId, type Db, type Document } from 'mongodb';
 import { COLLECTIONS } from '../db/collection-names';
 import { deriveDepartureAvailability } from '../departures/departure-availability';
+import {
+  legacyUnsplashAttribution,
+  resizeLegacyUnsplashImageUrl,
+} from '../media/legacy-unsplash';
+import { defaultPackageTag } from '../packages/package-label';
 import { ApiError } from '../server/api-envelope';
 import type { CatalogFilters } from './catalog-validation';
+import type { MediaAttribution } from '../types';
 
 export type PublicPackageCard = {
   id: string;
@@ -15,7 +21,7 @@ export type PublicPackageCard = {
   startingPrice: { amount: number; currency: 'BDT' };
   nextDeparture: string | null;
   availability: { status: 'available' | 'limited' | 'sold_out' | 'not_open'; seatsLeft: number };
-  coverImage: { url: string | null; alt: string };
+  coverImage: { url: string | null; alt: string; attribution?: MediaAttribution };
   tag: string;
 };
 
@@ -129,22 +135,10 @@ export function optimizedMediaUrl(document: Document | undefined): string | null
     return `https://res.cloudinary.com/${encodeURIComponent(cloudName)}/${resourceType}/upload/${transformation}${encoded}`;
   }
   if (document.provider === 'Unsplash') {
-    try {
-      const url = new URL(publicId);
-      if (
-        url.protocol !== 'https:' ||
-        (url.hostname !== 'unsplash.com' && !url.hostname.endsWith('.unsplash.com'))
-      ) {
-        return null;
-      }
-      url.searchParams.set('auto', 'format');
-      url.searchParams.set('fit', 'crop');
-      url.searchParams.set('w', '900');
-      url.searchParams.set('q', '80');
-      return url.toString();
-    } catch {
-      return null;
-    }
+    return resizeLegacyUnsplashImageUrl(
+      typeof document.imageUrl === 'string' ? document.imageUrl : publicId,
+      900,
+    );
   }
   return null;
 }
@@ -234,8 +228,15 @@ export async function listPublicPackages(
       coverImage: {
         url: optimizedMediaUrl(cover),
         alt: ((cover?.alt as string | null) ?? localizedTitle),
+        ...(cover?.provider === 'Unsplash' && {
+          attribution: legacyUnsplashAttribution({
+            attribution: cover.attribution,
+            photographerUrl: cover.photographerUrl,
+            sourceUrl: cover.sourceUrl,
+          }),
+        }),
       },
-      tag: difficulty === 'easy' ? 'Easy going' : difficulty === 'moderate' ? 'Adventure' : 'Challenging',
+      tag: (document.tag as string | null) ?? defaultPackageTag(difficulty),
     };
   });
   return {

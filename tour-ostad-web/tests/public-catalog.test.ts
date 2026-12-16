@@ -107,5 +107,6 @@ test('maps a published MongoDB package into the localized public card contract',
   assert.equal(result.total, 1);
   assert.equal(result.packages[0]?.title, 'সাজেক');
   assert.equal(result.packages[0]?.startingPrice.amount, 8900);
+  assert.equal(result.packages[0]?.tag, 'Easy going');
   assert.deepEqual(result.packages[0]?.availability, { status: 'not_open', seatsLeft: 0 });
 });

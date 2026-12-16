@@ -1,7 +1,9 @@
 import { Decimal128, Long, ObjectId, type Db, type Document } from 'mongodb';
 import { COLLECTIONS } from '../db/collection-names';
 import { deriveDepartureAvailability } from '../departures/departure-availability';
+import { defaultPackageTag } from '../packages/package-label';
 import { ApiError } from '../server/api-envelope';
+import { legacyUnsplashAttribution } from '../media/legacy-unsplash';
 import { optimizedMediaUrl } from './catalog-repository';
 
 type Lang = 'en' | 'bn';
@@ -95,6 +97,13 @@ export async function getPublicPackageDetail(db: Db, slug: string, lang: Lang, n
           url: optimizedMediaUrl(asset),
           alt: (asset.alt as string | null) ?? localized(packageDocument, 'title', 'titleBn', lang),
           type: asset.resourceType as string,
+          ...(asset.provider === 'Unsplash' && {
+            attribution: legacyUnsplashAttribution({
+              attribution: asset.attribution,
+              photographerUrl: asset.photographerUrl,
+              sourceUrl: asset.sourceUrl,
+            }),
+          }),
         }
       : null;
   };
@@ -133,6 +142,9 @@ export async function getPublicPackageDetail(db: Db, slug: string, lang: Lang, n
     destination: packageDocument.destination as string,
     durationDays: exact(packageDocument.durationDays, 'duration'),
     difficulty: packageDocument.difficulty as string,
+    tag:
+      (packageDocument.tag as string | null) ??
+      defaultPackageTag(packageDocument.difficulty as 'easy' | 'moderate' | 'challenging'),
     startingPrice: { amount: exact((packageDocument.startingPrice as Document).amount, 'starting price'), currency: 'BDT' },
     coverImage: mediaDto(packageDocument.coverMediaId as ObjectId | null),
     gallery: ((packageDocument.galleryMediaIds as ObjectId[]) ?? []).map(mediaDto).filter(Boolean),
@@ -143,6 +155,11 @@ export async function getPublicPackageDetail(db: Db, slug: string, lang: Lang, n
       body: localized(day, 'body', 'bodyBn', lang),
       location: (day.location as string | null) ?? null,
       media: ((day.mediaIds as ObjectId[]) ?? []).map(mediaDto).filter(Boolean),
+      slots: ((day.slots as Document[]) ?? []).map((slot) => ({
+        time: slot.time as string,
+        window: slot.window as string,
+        activity: slot.activity as string,
+      })),
     })),
     inclusions: (packageDocument.inclusions as string[]) ?? [],
     exclusions: (packageDocument.exclusions as string[]) ?? [],
