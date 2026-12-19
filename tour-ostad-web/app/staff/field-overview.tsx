@@ -7,6 +7,8 @@ import { tours } from '@/lib/mock-data';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
 import { pushAdminNotification } from '@/lib/admin-store';
+import { apiFetch, type ApiError } from '@/lib/api-client';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
 
 type ChecklistTask = {
   id: string;
@@ -31,7 +33,154 @@ const DEFAULT_TASKS: ChecklistTask[] = [
   { id: 'task-4', label: 'Weather checked', category: 'Safety', done: false },
 ];
 
+type AssignedDeparture = {
+  id: string;
+  tourTitle: string;
+  startDate: string;
+  meetingPoint: string;
+};
+
+type LiveTask = {
+  id: string;
+  departureId: string | null;
+  title: string;
+  description: string;
+  status: 'Pending' | 'InProgress' | 'Completed' | 'Blocked';
+  priority: string;
+  dueAt: string;
+};
+
+function liveError(error: unknown) {
+  return (error as ApiError)?.error?.message ?? 'Could not load departure tasks.';
+}
+
+function LiveFieldOverview() {
+  const { t, localizeDigits } = useLanguage();
+  const [departures, setDepartures] = useState<AssignedDeparture[]>([]);
+  const [selectedId, setSelectedId] = useState('');
+  const [items, setItems] = useState<LiveTask[]>([]);
+  const [loadingDepartures, setLoadingDepartures] = useState(true);
+  const [loadingTasks, setLoadingTasks] = useState(false);
+  const [busyId, setBusyId] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiFetch<AssignedDeparture[]>('/staff/my-departures', { signal: controller.signal })
+      .then((rows) => {
+        setDepartures(rows);
+        setSelectedId(rows[0]?.id ?? '');
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setError(liveError(cause));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingDepartures(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!selectedId) {
+      setItems([]);
+      return;
+    }
+    const controller = new AbortController();
+    setLoadingTasks(true);
+    setError('');
+    apiFetch<LiveTask[]>(`/tasks?departureId=${encodeURIComponent(selectedId)}`, {
+      signal: controller.signal,
+    })
+      .then(setItems)
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setError(liveError(cause));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingTasks(false);
+      });
+    return () => controller.abort();
+  }, [selectedId]);
+
+  async function updateStatus(task: LiveTask, status: LiveTask['status']) {
+    setBusyId(task.id);
+    setError('');
+    setNotice('');
+    try {
+      await apiFetch(`/tasks/${task.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      setItems((current) => current.map((item) =>
+        item.id === task.id ? { ...item, status } : item,
+      ));
+      setNotice(`“${task.title}” updated.`);
+    } catch (cause) {
+      setError(liveError(cause));
+    } finally {
+      setBusyId('');
+    }
+  }
+
+  const completed = items.filter((item) => item.status === 'Completed').length;
+  const progress = items.length ? Math.round((completed / items.length) * 100) : 0;
+  const departure = departures.find((item) => item.id === selectedId);
+
+  if (loadingDepartures) return <section className="page-shell staff-page"><p role="status">Loading assigned departures…</p></section>;
+
+  return (
+    <section className="page-shell staff-page">
+      <Link className="staff-back-link" href="/staff"><span aria-hidden="true">←</span><span>{t('Back to dashboard')}</span></Link>
+      <div className="staff-top">
+        <div className="staff-top-copy"><span className="staff-live-badge"><i aria-hidden="true" /> {t('Live task list')}</span><h1>{t('Departure checklist')}</h1><p>{departure ? `${departure.tourTitle} · ${new Date(departure.startDate).toLocaleDateString()} · ${departure.meetingPoint}` : t('Tasks assigned to your tour departures.')}</p></div>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+      {!departures.length ? (
+        <div className="staff-card"><h2>No assigned departures</h2><p>Ask an administrator to assign you to a departure before viewing its tasks.</p></div>
+      ) : (
+        <>
+          <label className="form-field" style={{ maxWidth: 520 }}>
+            <span>{t('Tour departure')}</span>
+            <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
+              {departures.map((item) => <option key={item.id} value={item.id}>{item.tourTitle} · {new Date(item.startDate).toLocaleDateString()}</option>)}
+            </select>
+          </label>
+          <div className="staff-card">
+            <div className="staff-card-head"><div><div className="staff-eyebrow">{t('Pre-departure')}</div><h2>{t('Assigned tasks')}</h2></div><span className="checklist-pill">{localizeDigits(completed)}/{localizeDigits(items.length)} {t('complete')}</span></div>
+            <div className="checklist-progress-wrap" aria-hidden="true"><div className="checklist-progress-track"><span style={{ width: `${progress}%` }} /></div><small>{localizeDigits(progress)}%</small></div>
+            {loadingTasks ? <p role="status">Loading tasks…</p> : !items.length ? <p>{t('No tasks are assigned to this departure yet.')}</p> : (
+              <div className="checklist-items field-list">
+                {items.map((task) => (
+                  <article className="checklist-edit-row" key={task.id}>
+                    <div><strong>{task.title}</strong><p>{task.description}</p><small>{task.priority} · Due {new Date(task.dueAt).toLocaleString()}</small></div>
+                    <label className="form-field">
+                      <span>{t('Status')}</span>
+                      <select value={task.status} disabled={busyId === task.id} onChange={(event) => void updateStatus(task, event.target.value as LiveTask['status'])}>
+                        {(['Pending', 'InProgress', 'Completed'] as const).map((status) => <option key={status} value={status}>{status}</option>)}
+                        {task.status === 'Blocked' && <option value="Blocked" disabled>Blocked</option>}
+                      </select>
+                    </label>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function FieldOverview({ checklistOnly = false }) {
+  return USE_MOCK_API ? (
+    <DemoFieldOverview checklistOnly={checklistOnly} />
+  ) : (
+    <LiveFieldOverview />
+  );
+}
+
+function DemoFieldOverview({ checklistOnly = false }) {
   const { t, localizeDigits } = useLanguage();
   const [name, setName] = useState('Rafi');
   const [items, setItems] = useState<ChecklistTask[]>(DEFAULT_TASKS);

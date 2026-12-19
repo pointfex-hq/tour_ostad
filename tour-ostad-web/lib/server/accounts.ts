@@ -98,7 +98,23 @@ export const register = authRoute('register', async (request, correlation) => {
         targetType: 'user', targetId: insertedId.toHexString(), outcome: 'success', correlationId: correlation }, ctx);
     });
   } catch (error) {
-    if (error instanceof MongoServerError && error.code === 11000) throw new ApiError('CONFLICT', 'Email or mobile is already registered.');
+    if (error instanceof MongoServerError && error.code === 11000) {
+      const duplicateFields = Object.keys(error.keyPattern ?? {});
+      const fields: Record<string, string> = {};
+      if (duplicateFields.includes('emailNormalized')) {
+        fields.email = 'An account already uses this email. Sign in or reset its password.';
+      }
+      if (duplicateFields.includes('mobileNormalized')) {
+        fields.mobile = 'This mobile number is already registered. Use the existing account or enter a different number.';
+      }
+      if (Object.keys(fields).length) {
+        throw new ApiError('CONFLICT', 'These account details are already in use.', fields);
+      }
+      console.error(
+        `[api:${correlation}] registration hit an unexpected unique index: ${duplicateFields.join(', ') || 'unknown'}`,
+      );
+      throw new ApiError('SERVICE_ERROR', 'Could not create your account. Please try again shortly.');
+    }
     throw error;
   }
   return ok({ status: 'Unverified' }, { requestId: correlation });
@@ -206,7 +222,14 @@ export const forgotPassword = authRoute('forgot-password', async (request, corre
     throw new ApiError('SERVICE_ERROR', 'Password reset is not configured on the server.');
   }
   await transaction(async ctx => {
-    const user = await ctx.db.collection(C.users).findOne({ emailNormalized: input.email, status: 'Active' }, { session: ctx.session });
+    const user = await ctx.db.collection(C.users).findOne(
+      {
+        emailNormalized: input.email,
+        status: { $in: ['Active', 'Unverified'] },
+        passwordHash: { $type: 'string' },
+      },
+      { session: ctx.session },
+    );
     if (!user) return;
 
     const now = new Date();
@@ -268,7 +291,11 @@ export const verifyPasswordResetOtp = authRoute('verify-password-reset-otp', asy
 
   const resetToken = await transaction(async ctx => {
     const user = await ctx.db.collection(C.users).findOne(
-      { emailNormalized: input.email, status: 'Active' },
+      {
+        emailNormalized: input.email,
+        status: { $in: ['Active', 'Unverified'] },
+        passwordHash: { $type: 'string' },
+      },
       { projection: { _id: 1 }, session: ctx.session },
     );
     const secret = getEnv().accessTokenSecret;
@@ -303,10 +330,28 @@ export const resetPassword = authRoute('reset-password', async (request, correla
   const passwordHash = await hashPassword(input.password);
   await transaction(async ctx => {
     const userId = await consume(ctx, 'PasswordReset', input.token);
-    const updated = await ctx.db.collection(C.users).updateOne({ _id: userId, status: 'Active' },
-      { $set: { passwordHash, updatedAt: new Date() } }, { session: ctx.session });
-    if (!updated.matchedCount) throw new ApiError('UNAUTHORIZED', 'Account is inactive.');
-    await ctx.db.collection(C.authTokens).updateMany({ userId, type: { $in: ['Refresh', 'PasswordReset', 'PasswordResetOtp'] }, revokedAt: null },
+    const users = ctx.db.collection(C.users);
+    const user = await users.findOne(
+      { _id: userId, status: { $in: ['Active', 'Unverified'] } },
+      { projection: { status: 1 }, session: ctx.session },
+    );
+    if (!user) throw new ApiError('UNAUTHORIZED', 'Account is inactive.');
+    const now = new Date();
+    const updated = await users.updateOne(
+      { _id: userId, status: user.status },
+      {
+        $set: {
+          passwordHash,
+          updatedAt: now,
+          ...(user.status === 'Unverified'
+            ? { status: 'Active', emailVerifiedAt: now }
+            : {}),
+        },
+      },
+      { session: ctx.session },
+    );
+    if (!updated.matchedCount) throw new ApiError('CONFLICT', 'Account has changed.');
+    await ctx.db.collection(C.authTokens).updateMany({ userId, type: { $in: ['Refresh', 'PasswordReset', 'PasswordResetOtp', 'EmailVerification'] }, revokedAt: null },
       { $set: { revokedAt: new Date() } }, { session: ctx.session });
     await recordAudit({ actorType: 'user', actorId: userId.toHexString(), action: 'account.password.reset',
       targetType: 'user', targetId: userId.toHexString(), outcome: 'success', correlationId: correlation }, ctx);

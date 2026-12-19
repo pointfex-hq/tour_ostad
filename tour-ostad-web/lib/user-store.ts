@@ -47,7 +47,8 @@ export type UserBookingItem = {
   children: number;
   infants: number;
   totalBdt: number;
-  status: 'Confirmed' | 'Pending SSLCommerz' | 'Completed' | 'Cancelled';
+  status: 'Pending' | 'Confirmed' | 'Completed' | 'Cancelled' | 'Rejected' | 'Pending SSLCommerz';
+  paymentStatus?: string | null;
   sslTransactionId: string;
   sslChannel: string;
   roomAssignment: string;
@@ -64,10 +65,10 @@ export type UserPaymentItem = {
   tourTitle: string;
   date: string;
   amountBdt: number;
-  method: 'SSLCommerz';
+  method: 'SSLCommerz' | 'Manual' | 'Offline' | 'Card' | 'bKash' | 'Nagad' | 'Rocket' | 'Cash' | 'Bank';
   channel: string;
-  status: 'Paid' | 'Pending' | 'Refunded';
-  breakdown: {
+  status: 'Paid' | 'Pending' | 'Refunded' | 'Verified' | 'PendingVerification' | 'Rejected' | 'Failed';
+  breakdown?: {
     adultQty: number;
     adultRate: number;
     childQty: number;

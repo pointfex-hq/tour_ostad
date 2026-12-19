@@ -12,8 +12,9 @@
 | `/auth/register` | Registration and duplicate-field errors | `POST /api/v1/auth/register` |
 | `/auth/verify` | Verify email token | `POST /api/v1/auth/verify-email` |
 | `/auth/reset-password` | Request and verify an email OTP, then reset the password | `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/verify-password-reset-otp`, `POST /api/v1/auth/reset-password` |
-| `/account` | Profile, notification summary, booking summary | `GET/PATCH /api/v1/me`, `GET /api/v1/bookings`, `GET /api/v1/notifications` |
-| `/account/settings` | Traveller profile, travel preferences, password | Profile/password APIs exist; remaining traveller preferences still use browser storage |
+| `/account` | Database-backed profile, booking/payment summary, saved tours, completed bookings | `GET /api/v1/me`, `GET /api/v1/bookings`, `GET /api/v1/payments`, `GET /api/v1/me/saved-tours` |
+| `/account/settings` | Traveller profile, travel preferences, photo, password | `GET/PATCH /api/v1/me`, `POST /api/v1/me/change-password` |
+| `/account/tours`, `/account/saved` | Live tour catalog and saved-tour sync | `GET /api/v1/packages?pageSize=100`, `GET/PATCH /api/v1/me/saved-tours` |
 | `/admin/profile` | Administrator identity, avatar, and password | `GET/PATCH /api/v1/me` (Admin profile changes require the current password), `POST /api/v1/me/change-password` |
 | `/bookings` | Full customer booking history | `GET /api/v1/bookings` |
 | `/guest-lookup` | Guest booking lookup form | `POST /api/v1/bookings/guest-lookup` |
@@ -27,14 +28,18 @@
 | `/admin/contact-inquiries` | Contact inbox, status, internal notes | `GET/PATCH /api/v1/admin/contact-inquiries` |
 | `/admin/notifications` | Database-backed notification delivery log and retry | `GET /api/v1/admin/notifications`, `POST /api/v1/admin/notifications/:id/retry` |
 | `/admin/cms` | Homepage visual editor | `GET/POST /api/v1/admin/cms`, `PATCH /api/v1/admin/cms/:slug`, public reads through `/api/v1/cms/public/:slug` |
-| `/admin/staff` | Staff list, assignments, and invitations | `GET/POST /api/v1/admin/staff`, `PATCH /api/v1/admin/staff/:id` |
+| `/admin/staff` | Staff list, invitations, roles/status, and per-departure assignments | `GET/POST /api/v1/admin/staff`, `PATCH /api/v1/admin/staff/:id`, `GET /api/v1/admin/staff/:id/assignments`, `POST/DELETE /api/v1/admin/departures/:id/assignments` |
 | `/admin/reports` | Verified receipts, processed refunds, bookings, upcoming seat utilization, CSV export | `GET /api/v1/admin/dashboard?months=...` |
 | `/admin/settings` | SSLCommerz, email, workspace credentials, and company defaults; each settings save requires the current Admin password | `/api/v1/admin/settings/{sslcommerz,email,workspace-keys,company}` |
 | `/admin/history` | Tour archive derived from completed/cancelled departures and verified records | `GET /api/v1/admin/history` |
-| `/staff` | Assigned tour, manifest, checkpoints, incidents | `GET/POST /api/v1/staff/*`, `/api/v1/departures/:id/*`, `/api/v1/incidents` |
-| `/staff/manifest` | Guest arrival tracking | `GET/PATCH /api/v1/departures/:departureId/manifest` |
-| `/staff/checkpoints` | Departure checkpoint updates | `GET/PATCH /api/v1/departures/:id/checkpoints` |
+| `/staff` | Live assigned departures, task/manifest/checkpoint progress | `GET /api/v1/staff/my-departures`, `/api/v1/tasks`, `/api/v1/departures/:id/manifest`, `/api/v1/departures/:id/checkpoints` |
+| `/staff/checklist` | Assignment-scoped task statuses | `GET /api/v1/tasks?departureId=...`, `PATCH /api/v1/tasks/:taskId` |
+| `/staff/manifest` | Guest arrival tracking for assigned departures | `GET /api/v1/staff/my-departures`, `/api/v1/departures/:departureId/manifest`, `POST /api/v1/departures/:departureId/attendance` |
+| `/staff/itinerary` | Database itinerary for assigned departures | `GET /api/v1/staff/my-departures/:departureId/itinerary` |
+| `/staff/checkpoints` | Departure checkpoint updates | `GET/POST/PATCH /api/v1/departures/:id/checkpoints` |
 | `/staff/incidents` | Staff incident report form | `POST /api/v1/incidents` |
+| `/staff/notifications` | In-app notifications and persisted read state | `GET/PATCH /api/v1/staff/notifications` |
+| `/staff/profile` | Account name, mobile, city, emergency contact, and preferred language sync; workspace preferences remain device-local | `GET/PATCH /api/v1/me` |
 | `/contact` | Validated contact form and confirmation | `POST /api/v1/contact`; saves to MongoDB and is managed from `/admin/contact-inquiries` |
 | `/custom-tour` | Custom itinerary request form | `POST /api/v1/custom-tours`; live errors do not create local success records |
 | `/faq`, `/terms`, `/about` | CMS/static content and traveller stories | `GET /api/v1/cms/public/:slug`, `GET /api/v1/traveller-stories` |
@@ -209,6 +214,6 @@ The current demo uses the browser key `tour-ostad-checkpoints` only to let the s
 
 ### Persistence status
 
-The authenticated admin profile (name, mobile, profession, office location, bio, avatar, and password-change timestamp) is stored on the MongoDB user record through `/api/v1/me`. The login email is read-only here because changing it requires a verified email-change flow. Two-factor sign-in is not enabled; the profile page does not present a non-functional toggle.
+The authenticated account profile, traveller preferences, avatar, and password-change timestamp are stored on the MongoDB user record through `/api/v1/me`. The login email is read-only here because changing it requires a verified email-change flow. Two-factor sign-in is not enabled; the profile page does not present a non-functional toggle. Account bookings and payments are fetched only for the signed-in customer. Saved package slugs are persisted on that customer's MongoDB document and synchronized across devices.
 
-Admin overview, bookings, participants, custom-tour requests, contact inquiries, notification delivery logs, reports, profile, package/departure management, staff, checkpoints, protected payment/email/workspace settings, company defaults, and tour history use MongoDB-backed APIs in live mode. Public footer company name and support contacts are read from `GET /api/v1/company/contact`, which exposes only those public fields and bypasses response caching. The contact inbox is available at `/admin/contact-inquiries`; live custom-tour submissions require server confirmation. Hero images use the authenticated Cloudinary media endpoint. Traveller account preferences, staff device/workspace preferences, and some demo-only data remain browser-local and are not cross-device synchronized. Demo mode intentionally uses browser storage when `NEXT_PUBLIC_USE_MOCK_API=true` outside production.
+Admin overview, bookings, participants, custom-tour requests, contact inquiries, notification delivery logs, reports, profile, package/departure management, staff, checkpoints, protected payment/email/workspace settings, company defaults, and tour history use MongoDB-backed APIs in live mode. The customer account panel loads profile, bookings, payment records, published tours, and saved tours from authenticated APIs; profile/preferences, password changes, and saved-tour mutations are written to MongoDB. Public footer company name and support contacts are read from `GET /api/v1/company/contact`, which exposes only those public fields and bypasses response caching. The contact inbox is available at `/admin/contact-inquiries`; live custom-tour submissions require server confirmation. Hero images use the authenticated Cloudinary media endpoint. Staff device/workspace preferences and some demo-only data remain browser-local and are not cross-device synchronized. Demo mode intentionally uses browser storage when `NEXT_PUBLIC_USE_MOCK_API=true` outside production.

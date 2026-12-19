@@ -6,6 +6,9 @@ import Link from 'next/link';
 import { tours } from '@/lib/mock-data';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
+import { apiFetch, type ApiError } from '@/lib/api-client';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
+import type { AccountProfileRecord } from '@/lib/user-account';
 
 type DutyStatus = 'On duty' | 'Standby' | 'On break' | 'Off duty';
 
@@ -33,6 +36,11 @@ type StaffSettings = {
   quietHours: string;
 };
 
+type AssignedDeparture = {
+  tourTitle: string;
+  startDate: string;
+};
+
 const SETTINGS_KEY = 'tour-ostad-staff-settings-v1';
 
 const ROLE_OPTIONS = [
@@ -40,6 +48,11 @@ const ROLE_OPTIONS = [
   'Co-Guide',
   'Trip Coordinator',
   'Transport Marshal',
+];
+const STAFF_ROLES = [
+  'TourManager',
+  'Guide',
+  'Staff',
 ];
 const CITY_OPTIONS = ['Dhaka', 'Chattogram', 'Sylhet', "Cox's Bazar"];
 const LANGUAGE_TAGS = ['Bangla', 'English', 'Chakma', 'Sylheti', 'Chittagonian'];
@@ -87,14 +100,32 @@ function getInitials(name: string) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+function parseEmergencyContact(value: string) {
+  const [identity = '', phone = ''] = value.split('·').map((part) => part.trim());
+  const match = identity.match(/^(.+?)\s*\((.+)\)$/);
+  return {
+    emergencyName: match?.[1]?.trim() ?? identity,
+    emergencyRelation: match?.[2]?.trim() ?? '',
+    emergencyPhone: phone,
+  };
+}
+
 export function StaffProfileSettingsView() {
   const { language, setLanguage, t, localizeDigits } = useLanguage();
   const [settings, setSettings] = useState<StaffSettings>(DEFAULT_SETTINGS);
   const [savedNotice, setSavedNotice] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(!USE_MOCK_API);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileReady, setProfileReady] = useState(USE_MOCK_API);
+  const [assignedDeparture, setAssignedDeparture] = useState<AssignedDeparture | null>(null);
+  const [departureError, setDepartureError] = useState('');
 
   const tour = tours[0];
   const departure = tour.departures[0];
+  const tourTitle = USE_MOCK_API ? tour.title : assignedDeparture?.tourTitle ?? 'No assigned tour';
+  const departureDate = USE_MOCK_API ? departure.date : assignedDeparture?.startDate.slice(0, 10) ?? '—';
 
   useEffect(() => {
     const legacyName = localStorage.getItem('staff-name');
@@ -115,6 +146,58 @@ export function StaffProfileSettingsView() {
     if (legacyName) {
       setSettings((prev) => ({ ...prev, displayName: legacyName }));
     }
+  }, []);
+
+  useEffect(() => {
+    if (USE_MOCK_API) return;
+    const controller = new AbortController();
+    apiFetch<AccountProfileRecord & { role?: string }>('/me', {
+      signal: controller.signal,
+      refreshSessionOnUnauthorized: true,
+    })
+      .then((account) => {
+        const emergencyContact = [
+          account.emergencyName
+            ? `${account.emergencyName}${account.emergencyRelation ? ` (${account.emergencyRelation})` : ''}`
+            : '',
+          account.emergencyPhone ?? '',
+        ].filter(Boolean).join(' · ');
+        setSettings((current) => ({
+          ...current,
+          displayName: account.name,
+          role: account.role && STAFF_ROLES.includes(account.role) ? account.role : 'Staff',
+          email: account.email,
+          phone: account.mobile,
+          whatsapp: account.mobile,
+          baseCity: account.city ?? '',
+          emergencyContact,
+        }));
+        setProfileReady(true);
+        if (account.preferredLanguage) setLanguage(account.preferredLanguage);
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) {
+          setProfileReady(false);
+          setProfileError((cause as ApiError)?.error?.message ?? 'Could not load your staff profile.');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setProfileLoading(false);
+      });
+    return () => controller.abort();
+  }, [setLanguage]);
+
+  useEffect(() => {
+    if (USE_MOCK_API) return;
+    const controller = new AbortController();
+    apiFetch<AssignedDeparture[]>('/staff/my-departures', { signal: controller.signal })
+      .then((rows) => setAssignedDeparture(rows[0] ?? null))
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) {
+          setDepartureError((cause as ApiError)?.error?.message ?? 'Could not load your assigned tour.');
+        }
+      });
+    return () => controller.abort();
   }, []);
 
   function updateField<K extends keyof StaffSettings>(
@@ -141,18 +224,57 @@ export function StaffProfileSettingsView() {
     updateField('languages', next);
   }
 
-  function handleSave(event: FormEvent) {
+  async function handleSave(event: FormEvent) {
     event.preventDefault();
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    localStorage.setItem('staff-name', settings.displayName.trim() || 'Rafi');
-    setSavedNotice('All profile and workspace settings saved on this device.');
+    setProfileError('');
+    setSavedNotice('');
+    setProfileSaving(true);
+    try {
+      if (!USE_MOCK_API) {
+        const [name, mobile] = [settings.displayName.trim(), settings.phone.replace(/[\s-]/g, '')];
+        await apiFetch<AccountProfileRecord>('/me', {
+          method: 'PATCH',
+          body: JSON.stringify({
+            name,
+            mobile,
+            city: settings.baseCity.trim(),
+            preferredLanguage: language,
+            ...parseEmergencyContact(settings.emergencyContact),
+          }),
+          refreshSessionOnUnauthorized: true,
+        });
+      }
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      localStorage.setItem('staff-name', settings.displayName.trim());
+      setSavedNotice(
+        USE_MOCK_API
+          ? 'Staff settings saved on this device.'
+          : 'Profile details synced to your account. Workspace preferences are saved on this device.',
+      );
+    } catch (cause) {
+      setProfileError((cause as ApiError)?.error?.message ?? 'Could not save your profile.');
+    } finally {
+      setProfileSaving(false);
+    }
   }
 
   function handleReset() {
-    setSettings(DEFAULT_SETTINGS);
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(DEFAULT_SETTINGS));
-    localStorage.setItem('staff-name', DEFAULT_SETTINGS.displayName);
-    setSavedNotice('Default staff settings restored.');
+    const next = USE_MOCK_API
+      ? DEFAULT_SETTINGS
+      : {
+          ...DEFAULT_SETTINGS,
+          displayName: settings.displayName,
+          role: settings.role,
+          email: settings.email,
+          phone: settings.phone,
+          whatsapp: settings.whatsapp,
+          emergencyContact: settings.emergencyContact,
+          baseCity: settings.baseCity,
+        };
+    setSettings(next);
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+    if (USE_MOCK_API) localStorage.setItem('staff-name', next.displayName);
+    setSavedNotice(USE_MOCK_API ? 'Default staff settings restored.' : 'Workspace preferences reset. Your account profile was not changed.');
   }
 
   function handleClearDeviceCache() {
@@ -162,9 +284,7 @@ export function StaffProfileSettingsView() {
     localStorage.removeItem('tour-ostad-checkpoints');
     localStorage.removeItem('staff-notifications-state-v1');
     setConfirmClear(false);
-    setSavedNotice(
-      'Local field cache cleared (checklist, check-ins, checkpoints, and alerts reset).',
-    );
+    setSavedNotice('Local field cache cleared. Saved server check-ins, tasks, checkpoints, and notifications were not changed.');
   }
 
   const dutyTone =
@@ -191,14 +311,13 @@ export function StaffProfileSettingsView() {
           </div>
           <div className="staff-top-copy">
             <span className={`staff-live-badge duty-${dutyTone}`}>
-              <i aria-hidden="true" /> {t(settings.dutyStatus)} ·{' '}
-              {t(tour.title)}
+              <i aria-hidden="true" /> {t(settings.dutyStatus)} · {t(tourTitle)}
             </span>
             <h1>{settings.displayName || t('Staff workspace')}</h1>
             <p>
               {t(settings.role)} · {t('Base:')} {t(settings.baseCity)} ·{' '}
               <span className="settings-nowrap">
-                {t('Departure')} {localizeDigits(departure.date)}
+                {t('Departure')} {localizeDigits(departureDate)}
               </span>
             </p>
           </div>
@@ -206,11 +325,14 @@ export function StaffProfileSettingsView() {
 
         <div className="staff-id-card">
           <span>{t('Staff ID')}</span>
-          <strong>TO-STF-04</strong>
-          <small>{t('Verified field guide')}</small>
+          <strong>{USE_MOCK_API ? 'TO-STF-04' : settings.role}</strong>
+          <small>{t(USE_MOCK_API ? 'Verified field guide' : 'Role managed by administrator')}</small>
         </div>
       </div>
 
+      {departureError && <p role="alert">{departureError}</p>}
+      {profileError && <p role="alert">{profileError}</p>}
+      {profileLoading && <p role="status">Loading your saved staff profile…</p>}
       <form className="staff-settings-form" onSubmit={handleSave}>
         {/* Card 01: Personal Profile & Contact */}
         <section className="settings-section-card">
@@ -220,7 +342,7 @@ export function StaffProfileSettingsView() {
               <h2>{t('Personal profile & contact')}</h2>
               <p>
                 {t(
-                  'Keep your display name, role, and emergency backup details up to date for the office and travellers.',
+                  'Your account contact details sync to the server when saved. Workspace preferences are stored on this device.',
                 )}
               </p>
             </div>
@@ -239,12 +361,14 @@ export function StaffProfileSettingsView() {
 
             <div className="settings-field settings-dropdown-wrap">
               <span>{t('Role / Title')}</span>
-              <StyledDropdown
-                label="Role / Title"
-                value={settings.role}
-                options={ROLE_OPTIONS}
-                onChange={(val) => updateField('role', val)}
-              />
+              {USE_MOCK_API ? (
+                <StyledDropdown
+                  label="Role / Title"
+                  value={settings.role}
+                  options={ROLE_OPTIONS}
+                  onChange={(val) => updateField('role', val)}
+                />
+              ) : <input value={settings.role} readOnly />}
             </div>
 
             <label className="settings-field">
@@ -253,6 +377,7 @@ export function StaffProfileSettingsView() {
                 type="email"
                 value={settings.email}
                 placeholder="e.g. rafi.guide@tourostad.com"
+                readOnly={!USE_MOCK_API}
                 onChange={(e) => updateField('email', e.target.value)}
               />
             </label>
@@ -261,6 +386,7 @@ export function StaffProfileSettingsView() {
               <span>{t('Field mobile number')}</span>
               <input
                 type="tel"
+                required={!USE_MOCK_API}
                 value={settings.phone}
                 placeholder="e.g. +880 1711-223344"
                 onChange={(e) => updateField('phone', e.target.value)}
@@ -279,12 +405,16 @@ export function StaffProfileSettingsView() {
 
             <div className="settings-field settings-dropdown-wrap">
               <span>{t('Home hub / Base city')}</span>
-              <StyledDropdown
-                label="Home hub / Base city"
-                value={settings.baseCity}
-                options={CITY_OPTIONS}
-                onChange={(val) => updateField('baseCity', val)}
-              />
+              {USE_MOCK_API ? (
+                <StyledDropdown
+                  label="Home hub / Base city"
+                  value={settings.baseCity}
+                  options={CITY_OPTIONS}
+                  onChange={(val) => updateField('baseCity', val)}
+                />
+              ) : (
+                <input value={settings.baseCity} onChange={(event) => updateField('baseCity', event.target.value)} />
+              )}
             </div>
 
             <label className="settings-field is-full">
@@ -602,13 +732,14 @@ export function StaffProfileSettingsView() {
 
           <div className="settings-action-bar">
             <div className="settings-action-primary">
-              <button type="submit" className="primary-button">
-                {t('Save settings')}
+              <button type="submit" className="primary-button" disabled={profileSaving || profileLoading || (!USE_MOCK_API && !profileReady)}>
+                {profileSaving ? t('Saving…') : t('Save settings')}
               </button>
               <button
                 type="button"
                 className="soft-button"
                 onClick={handleReset}
+                disabled={profileSaving || profileLoading}
               >
                 {t('Reset defaults')}
               </button>
@@ -616,7 +747,7 @@ export function StaffProfileSettingsView() {
 
             {confirmClear ? (
               <div className="settings-clear-confirm" role="alert">
-                <span>{t('Reset local demo data?')}</span>
+                <span>{t('Clear only local cached data? Server-saved operations will remain unchanged.')}</span>
                 <button
                   type="button"
                   className="red-button settings-xs-btn"

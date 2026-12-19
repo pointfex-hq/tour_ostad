@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { UserShell } from '@/components/user-shell';
 import { useLanguage } from '@/components/language-provider';
+import { api } from '@/lib/api-client';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
+import { mapPublicPackageToAccountTour } from '@/lib/user-account';
 import {
   DEFAULT_ADMIN_TOURS,
   readStore,
@@ -23,17 +26,51 @@ export default function UserSavedToursPage() {
     DEFAULT_USER_SAVED_SLUGS,
   );
   const [toast, setToast] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [savingSlug, setSavingSlug] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!USE_MOCK_API) {
+      let active = true;
+      Promise.all([api.publicCatalogPackages(), api.savedTours()])
+        .then(([packages, saved]) => {
+          if (!active) return;
+          setTours(packages.map(mapPublicPackageToAccountTour));
+          setSavedSlugs(saved);
+        })
+        .catch((error: unknown) => {
+          if (active) setLoadError(getErrorMessage(error, t('Could not load your saved tours.')));
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
     setTours(readStore(STORE_KEYS.tours, DEFAULT_ADMIN_TOURS));
     setSavedSlugs(readStore(USER_STORE_KEYS.saved, DEFAULT_USER_SAVED_SLUGS));
-  }, []);
+    setLoading(false);
+  }, [t]);
 
-  function removeSaved(slug: string) {
+  async function removeSaved(slug: string) {
+    setLoadError('');
+    setSavingSlug(slug);
+    try {
+      if (!USE_MOCK_API) {
+        setSavedSlugs(await api.updateSavedTour(slug, false));
+        return;
+      }
     const next = savedSlugs.filter((s) => s !== slug);
     setSavedSlugs(next);
     writeStore(USER_STORE_KEYS.saved, next);
     setToast(t('Removed from saved tours.'));
+    } catch (error) {
+      setLoadError(getErrorMessage(error, t('Could not update your saved tours.')));
+    } finally {
+      setSavingSlug(null);
+    }
   }
 
   const savedTours = tours.filter((item) => savedSlugs.includes(item.slug));
@@ -56,8 +93,15 @@ export default function UserSavedToursPage() {
           ✓ {toast}
         </p>
       )}
+      {loadError && (
+        <p className="admin-toast is-error" role="alert">
+          {loadError}
+        </p>
+      )}
 
-      {savedTours.length === 0 ? (
+      {loading ? (
+        <section className="admin-card" aria-live="polite">{t('Loading saved tours…')}</section>
+      ) : savedTours.length === 0 ? (
         <section className="admin-card">
           <div className="admin-notif-empty">
             <h3>{t('No saved tours yet.')}</h3>
@@ -99,9 +143,10 @@ export default function UserSavedToursPage() {
                   <button
                     type="button"
                     className="admin-row-btn is-danger"
-                    onClick={() => removeSaved(tour.slug)}
+                    disabled={savingSlug === tour.slug}
+                    onClick={() => void removeSaved(tour.slug)}
                   >
-                    {t('Remove')}
+                    {savingSlug === tour.slug ? t('Saving…') : t('Remove')}
                   </button>
                   <Link
                     href={`/tours/${tour.slug}#booking`}
@@ -117,4 +162,20 @@ export default function UserSavedToursPage() {
       )}
     </UserShell>
   );
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error) return error.message;
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'error' in error &&
+    typeof error.error === 'object' &&
+    error.error !== null &&
+    'message' in error.error &&
+    typeof error.error.message === 'string'
+  ) {
+    return error.error.message;
+  }
+  return fallback;
 }

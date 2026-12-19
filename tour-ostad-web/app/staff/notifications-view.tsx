@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { tours } from '@/lib/mock-data';
 import { travellerManifest } from './manifest/roster';
 import { useLanguage } from '@/components/language-provider';
+import { apiFetch, type ApiError } from '@/lib/api-client';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
 
 type NotificationCategory = 'Tasks' | 'Travellers' | 'Operations';
 type NotificationTone = 'amber' | 'teal' | 'sky' | 'coral' | 'mint';
@@ -30,6 +32,141 @@ type SavedNoticeState = {
 const STATE_KEY = 'staff-notifications-state-v1';
 
 export function StaffNotificationsView() {
+  return USE_MOCK_API ? <DemoStaffNotificationsView /> : <LiveStaffNotificationsView />;
+}
+
+type LiveNotificationRecord = {
+  id: string;
+  subject: string | null;
+  body: string;
+  templateKey: string;
+  subjectType: string;
+  status: 'Sent' | 'Read';
+  readAt: string | null;
+  createdAt: string;
+};
+
+function notificationError(error: unknown) {
+  return (error as ApiError)?.error?.message ?? 'Could not load notifications.';
+}
+
+function LiveStaffNotificationsView() {
+  const { t, localizeDigits } = useLanguage();
+  const [items, setItems] = useState<LiveNotificationRecord[]>([]);
+  const [filter, setFilter] = useState<'All' | 'Unread' | NotificationCategory>('All');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+
+  async function load() {
+    setLoading(true);
+    setError('');
+    try {
+      setItems(await apiFetch<LiveNotificationRecord[]>('/staff/notifications'));
+    } catch (cause) {
+      setError(notificationError(cause));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const unreadCount = items.filter((item) => item.status !== 'Read').length;
+  const visibleItems = items.filter((item) => {
+    if (filter === 'Unread') return item.status !== 'Read';
+    if (filter === 'All') return true;
+    const category = item.templateKey.toLowerCase().includes('task')
+      ? 'Tasks'
+      : item.templateKey.toLowerCase().includes('booking')
+        ? 'Travellers'
+        : 'Operations';
+    return category === filter;
+  });
+
+  async function setRead(item: LiveNotificationRecord, read: boolean) {
+    setBusy(item.id);
+    setError('');
+    try {
+      await apiFetch(`/staff/notifications`, {
+        method: 'PATCH',
+        body: JSON.stringify({ id: item.id, action: read ? 'read' : 'unread' }),
+      });
+      setItems((current) => current.map((row) =>
+        row.id === item.id
+          ? { ...row, status: read ? 'Read' : 'Sent', readAt: read ? new Date().toISOString() : null }
+          : row,
+      ));
+    } catch (cause) {
+      setError(notificationError(cause));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  function categoryFor(item: LiveNotificationRecord): NotificationCategory {
+    if (item.templateKey.toLowerCase().includes('task')) return 'Tasks';
+    if (item.templateKey.toLowerCase().includes('booking')) return 'Travellers';
+    return 'Operations';
+  }
+
+  const actionFor = (item: LiveNotificationRecord) => {
+    if (item.templateKey.toLowerCase().includes('task')) return '/staff/checklist';
+    if (item.subjectType.toLowerCase().includes('departure')) return '/staff/itinerary';
+    return '/staff';
+  };
+
+  return (
+    <section className="page-shell staff-page notifications-page">
+      <Link className="staff-back-link" href="/staff"><span aria-hidden="true">←</span><span>{t('Back to dashboard')}</span></Link>
+      <div className="staff-top notifications-hero">
+        <div className="staff-top-copy"><span className="staff-live-badge"><i aria-hidden="true" /> {t('Operations inbox')}</span><h1>{t('Notifications')}</h1><p>{t('Live task and operations messages stored for your staff account.')}</p></div>
+        <div className="notifications-hero-stat"><strong>{localizeDigits(unreadCount)}</strong><span>{unreadCount ? t('Unread alerts') : t('All caught up ✓')}</span></div>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div className="notifications-board">
+        <div className="notifications-toolbar">
+          <div className="notifications-tabs" role="group" aria-label={t('Notifications')}>
+            {(['All', 'Unread', 'Tasks', 'Travellers', 'Operations'] as const).map((tab) => (
+              <button key={tab} type="button" className={`notifications-tab${filter === tab ? ' is-active' : ''}`} onClick={() => setFilter(tab)}>
+                {t(tab)} ({localizeDigits(tab === 'Unread' ? unreadCount : tab === 'All' ? items.length : items.filter((item) => categoryFor(item) === tab).length)})
+              </button>
+            ))}
+          </div>
+          <button type="button" className="notifications-mark-all" disabled={loading || !items.length} onClick={() => void load()}>{loading ? t('Refreshing…') : t('Refresh')}</button>
+        </div>
+        {loading ? <p role="status">Loading notifications…</p> : !visibleItems.length ? (
+          <div className="notifications-empty"><h3>{t('No notifications in this view.')}</h3><p>{t('New task assignments and operations updates will appear here.')}</p></div>
+        ) : (
+          <div className="notifications-list">
+            {visibleItems.map((item) => {
+              const isRead = item.status === 'Read';
+              const category = categoryFor(item);
+              const tone = category === 'Tasks' ? 'amber' : category === 'Travellers' ? 'sky' : 'teal';
+              return (
+                <article className={`notification-card tone-${tone}${isRead ? ' is-read' : ' is-unread'}`} key={item.id}>
+                  <div className={`notification-icon tone-${tone}`} aria-hidden="true">◈</div>
+                  <div className="notification-body">
+                    <div className="notification-meta"><span className="notification-cat-pill">{t(category)}</span><span className="notification-time">{new Date(item.createdAt).toLocaleString()}</span>{!isRead && <span className="notification-unread-pill"><i aria-hidden="true" /> {t('Unread')}</span>}</div>
+                    <h3>{item.subject ?? item.templateKey}</h3><p>{item.body}</p>
+                    <div className="notification-footer">
+                      <Link className="notification-action-link" href={actionFor(item)}>{t('Open in staff workspace')} →</Link>
+                      <button type="button" className="notification-ctrl-btn" disabled={busy === item.id} onClick={() => void setRead(item, !isRead)}>{isRead ? t('Mark unread') : t('Mark read')}</button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function DemoStaffNotificationsView() {
   const { t, language, localizeDigits } = useLanguage();
   const tour = tours[0];
   const departure = tour.departures[0];

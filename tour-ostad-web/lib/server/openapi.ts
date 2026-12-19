@@ -24,7 +24,36 @@ export function buildOpenApiSpec(): Record<string, unknown> {
       },
       '/admin/departures/{departureId}/assignments': {
         parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
-        post: { operationId: 'assign', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
+        post: {
+          operationId: 'assign',
+          tags: ['operations'],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['staffId', 'assignmentRole'],
+                  properties: {
+                    staffId: { type: 'string' },
+                    assignmentRole: { type: 'string', enum: ['LeadGuide', 'SupportGuide', 'Coordinator', 'SupportStaff'] },
+                    overrideReason: { type: 'string', maxLength: 500 },
+                  },
+                },
+              },
+            },
+          },
+          responses: { '200': { description: 'Staff member assigned to a departure; schedule overlaps require an override reason.' } },
+        },
+        delete: {
+          operationId: 'unassign',
+          tags: ['operations'],
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { type: 'object', required: ['staffId'], properties: { staffId: { type: 'string' } } } } },
+          },
+          responses: { '200': { description: 'Upcoming staff assignment cancelled; assignment history is retained.' } },
+        },
       },
       '/departures/{departureId}/check-in': {
         parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
@@ -73,9 +102,23 @@ export function buildOpenApiSpec(): Record<string, unknown> {
                     currentPassword: { type: 'string', maxLength: 128 },
                     name: { type: 'string', minLength: 1, maxLength: 120 },
                     mobile: { type: 'string', pattern: '^(?:\\+?88)?01[3-9]\\d{8}$' },
+                    preferredLanguage: { type: 'string', enum: ['en', 'bn'] },
                     profession: { type: 'string', maxLength: 120 },
                     officeLocation: { type: 'string', maxLength: 160 },
                     bio: { type: 'string', maxLength: 1200 },
+                    city: { type: 'string', maxLength: 160 },
+                    dateOfBirth: { type: 'string', maxLength: 10 },
+                    bloodGroup: { type: 'string', maxLength: 12 },
+                    nidMasked: { type: 'string', maxLength: 40 },
+                    emergencyName: { type: 'string', maxLength: 120 },
+                    emergencyRelation: { type: 'string', maxLength: 80 },
+                    emergencyPhone: { type: 'string', maxLength: 24 },
+                    dietaryPreference: { type: 'string', maxLength: 300 },
+                    seatPreference: { type: 'string', maxLength: 80 },
+                    medicalNotes: { type: 'string', maxLength: 1200 },
+                    emailReceipts: { type: 'boolean' },
+                    tripReminders: { type: 'boolean' },
+                    promoUpdates: { type: 'boolean' },
                     avatarUrl: { type: 'string', maxLength: 800000 },
                   },
                 },
@@ -90,6 +133,50 @@ export function buildOpenApiSpec(): Record<string, unknown> {
         },
       },
       '/me/change-password': { post: { tags: ['profile'], operationId: 'changePassword', responses: { '200': { description: 'Password changed; sessions revoked.' } } } },
+      '/me/saved-tours': {
+        get: {
+          operationId: 'listSavedTours',
+          tags: ['profile'],
+          responses: { '200': { description: 'Saved package slugs for the authenticated customer.' } },
+        },
+        patch: {
+          operationId: 'updateSavedTour',
+          tags: ['profile'],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['slug', 'saved'],
+                  properties: {
+                    slug: { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 120 },
+                    saved: { type: 'boolean' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Saved package list updated for the authenticated customer.' },
+            '404': { description: 'Package is not currently published.' },
+          },
+        },
+      },
+      '/bookings': {
+        get: {
+          operationId: 'listMyBookings',
+          tags: ['bookings'],
+          responses: { '200': { description: 'Bookings owned by the authenticated customer.' } },
+        },
+      },
+      '/payments': {
+        get: {
+          operationId: 'listMyPayments',
+          tags: ['payments'],
+          responses: { '200': { description: 'Payments attached to the authenticated customer’s bookings.' } },
+        },
+      },
       '/contact': {
         post: {
           tags: ['public'],
@@ -188,7 +275,26 @@ export function buildOpenApiSpec(): Record<string, unknown> {
       '/payments/sslcommerz/ipn': {
         post: { tags: ['payments'], operationId: 'sslCommerzIpn', responses: { '200': { description: 'Server-validated SSLCommerz payment result.' } } },
       },
-      '/staff/my-departures': { get: { tags: ['operations'], operationId: 'listMyDepartures', responses: { '200': { description: 'Departures assigned to the authenticated staff member.' } } } },
+      '/staff/my-departures': { get: { tags: ['operations'], operationId: 'listMyDepartures', responses: { '200': { description: 'Departures assigned to the authenticated staff member, including tour and role details.' } } } },
+      '/staff/my-departures/{departureId}/itinerary': {
+        parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
+        get: { tags: ['operations'], operationId: 'getAssignedTourItinerary', responses: { '200': { description: 'Itinerary for a departure assigned to the authenticated staff member.' } } },
+      },
+      '/staff/notifications': {
+        get: { tags: ['operations'], operationId: 'listStaffNotifications', responses: { '200': { description: 'In-app notifications for the authenticated staff account.' } } },
+        patch: {
+          tags: ['operations'],
+          operationId: 'updateStaffNotificationReadState',
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { type: 'object', required: ['id', 'action'], properties: {
+              id: { type: 'string' },
+              action: { type: 'string', enum: ['read', 'unread'] },
+            } } } },
+          },
+          responses: { '200': { description: 'Updates read state for an owned staff notification.' } },
+        },
+      },
       '/departures/{departureId}/attendance': {
         parameters: [{ in: 'path', name: 'departureId', required: true, schema: { type: 'string' } }],
         post: { operationId: 'attendance', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
@@ -198,7 +304,12 @@ export function buildOpenApiSpec(): Record<string, unknown> {
         post: { operationId: 'allocate', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
       },
       '/tasks': {
-        get: { operationId: 'listTasks', tags: ['operations'], responses: { '200': { description: 'Tasks visible to the authenticated staff member.' } } },
+        get: {
+          operationId: 'listTasks',
+          tags: ['operations'],
+          parameters: [{ in: 'query', name: 'departureId', schema: { type: 'string' }, description: 'Optional assigned departure filter.' }],
+          responses: { '200': { description: 'Tasks visible to the authenticated staff member.' } },
+        },
         post: { operationId: 'createTask', tags: ['operations'], responses: { '200': { description: 'Authorized departure operation.' } } },
       },
       '/tasks/{taskId}': {
@@ -594,6 +705,10 @@ export function buildOpenApiSpec(): Record<string, unknown> {
             '409': { $ref: '#/components/responses/Conflict' },
           },
         },
+      },
+      '/admin/staff/{staffId}/assignments': {
+        parameters: [{ in: 'path', name: 'staffId', required: true, schema: { type: 'string' } }],
+        get: { operationId: 'listStaffAssignments', tags: ['admin'], responses: { '200': { description: 'Tour departures and roles assigned to a staff member.' } } },
       },
       '/admin/staff/{staffId}/ledger': {
         parameters: [{ in: 'path', name: 'staffId', required: true, schema: { type: 'string' } }],

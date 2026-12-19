@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { UserShell } from '@/components/user-shell';
 import { useLanguage } from '@/components/language-provider';
+import { api } from '@/lib/api-client';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
+import { mapPublicPackageToAccountTour } from '@/lib/user-account';
 import {
   DEFAULT_ADMIN_TOURS,
   readStore,
@@ -19,15 +22,39 @@ import {
 
 export default function UserExploreToursPage() {
   const { t, formatNumber, localizeDigits } = useLanguage();
-  const [tours, setTours] = useState<AdminTourPackage[]>(DEFAULT_ADMIN_TOURS);
+  const [tours, setTours] = useState<AdminTourPackage[]>(
+    USE_MOCK_API ? DEFAULT_ADMIN_TOURS : [],
+  );
   const [savedSlugs, setSavedSlugs] = useState<string[]>(
-    DEFAULT_USER_SAVED_SLUGS,
+    USE_MOCK_API ? DEFAULT_USER_SAVED_SLUGS : [],
   );
   const [query, setQuery] = useState('');
   const [destination, setDestination] = useState('All destinations');
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [savingSlug, setSavingSlug] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!USE_MOCK_API) {
+      let active = true;
+      Promise.all([api.publicCatalogPackages(), api.savedTours()])
+        .then(([packages, saved]) => {
+          if (!active) return;
+          setTours(packages.map(mapPublicPackageToAccountTour));
+          setSavedSlugs(saved);
+        })
+        .catch((error: unknown) => {
+          if (active) setLoadError(getErrorMessage(error, t('Could not load live tours.')));
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
+
     const sync = () => {
       const stored = readStore<AdminTourPackage[]>(
         STORE_KEYS.tours,
@@ -37,18 +64,31 @@ export default function UserExploreToursPage() {
       setSavedSlugs(
         readStore(USER_STORE_KEYS.saved, DEFAULT_USER_SAVED_SLUGS),
       );
+      setLoading(false);
     };
     sync();
     window.addEventListener(STORE_EVENT, sync);
     return () => window.removeEventListener(STORE_EVENT, sync);
-  }, []);
+  }, [t]);
 
-  function toggleSave(slug: string) {
-    const next = savedSlugs.includes(slug)
-      ? savedSlugs.filter((s) => s !== slug)
-      : [...savedSlugs, slug];
-    setSavedSlugs(next);
-    writeStore(USER_STORE_KEYS.saved, next);
+  async function toggleSave(slug: string) {
+    setLoadError('');
+    setSavingSlug(slug);
+    try {
+      if (!USE_MOCK_API) {
+        setSavedSlugs(await api.updateSavedTour(slug, !savedSlugs.includes(slug)));
+        return;
+      }
+      const next = savedSlugs.includes(slug)
+        ? savedSlugs.filter((s) => s !== slug)
+        : [...savedSlugs, slug];
+      setSavedSlugs(next);
+      writeStore(USER_STORE_KEYS.saved, next);
+    } catch (error) {
+      setLoadError(getErrorMessage(error, t('Could not update your saved tours.')));
+    } finally {
+      setSavingSlug(null);
+    }
   }
 
   const destinations = useMemo(
@@ -108,6 +148,11 @@ export default function UserExploreToursPage() {
       }
     >
       <section className="admin-card">
+        {loadError && (
+          <p className="admin-toast is-error" role="alert">
+            {loadError}
+          </p>
+        )}
         <div className="admin-toolbar">
           <div className="admin-search-wrap">
             <span className="admin-search-icon" aria-hidden="true">
@@ -139,69 +184,96 @@ export default function UserExploreToursPage() {
           </div>
         </div>
 
-        <div className="user-tour-grid">
-          {visible.map((tour) => {
-            const isSaved = savedSlugs.includes(tour.slug);
-            return (
-              <article className="user-tour-card" key={tour.id}>
-                <div className="user-tour-cover">
-                  <img src={tour.coverImage} alt={t(tour.title)} />
-                  <span className="user-tour-tag">{t(tour.tag)}</span>
-                  <button
-                    type="button"
-                    className={`user-tour-save-btn${isSaved ? ' is-saved' : ''}`}
-                    onClick={() => toggleSave(tour.slug)}
-                  >
-                    {isSaved ? t('Saved ♥') : t('Save ♡')}
-                  </button>
-                </div>
-
-                <div className="user-tour-body">
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    <span className="admin-badge is-teal">
-                      {t(tour.destination)} · {localizeDigits(tour.durationDays)}{' '}
-                      {t('days')}
-                    </span>
-                    <span className="admin-badge">
-                      {localizeDigits(tour.seatsLeft)} {t('seats open')}
-                    </span>
-                  </div>
-                  <h3>{t(tour.title)}</h3>
-                  <p>{t(tour.description)}</p>
-                  <div className="user-tour-price-row">
-                    <div>
-                      <strong>৳ {formatNumber(tour.adultPrice)}</strong>
-                      <small
-                        style={{
-                          display: 'block',
-                          color: 'var(--muted)',
-                          fontSize: 11.5,
-                        }}
-                      >
-                        {t('per adult')} · {localizeDigits(tour.departureDate)}
-                      </small>
-                    </div>
-                  </div>
-                  <div className="user-tour-actions">
+        {loading ? (
+          <p className="admin-toast" aria-live="polite">
+            {t('Loading tours…')}
+          </p>
+        ) : visible.length === 0 ? (
+          <div className="admin-notif-empty">
+            {t('No tours match your search.')}
+          </div>
+        ) : (
+          <div className="user-tour-grid">
+            {visible.map((tour) => {
+              const isSaved = savedSlugs.includes(tour.slug);
+              return (
+                <article className="user-tour-card" key={tour.id}>
+                  <div className="user-tour-cover">
+                    <img src={tour.coverImage} alt={t(tour.title)} />
+                    <span className="user-tour-tag">{t(tour.tag)}</span>
                     <button
                       type="button"
-                      className="soft-button"
-                      onClick={() => setPreviewId(tour.id)}
+                      className={`user-tour-save-btn${isSaved ? ' is-saved' : ''}`}
+                      disabled={savingSlug !== null}
+                      onClick={() => void toggleSave(tour.slug)}
                     >
-                      {t('Preview details')}
+                      {savingSlug === tour.slug
+                        ? t('Saving…')
+                        : isSaved
+                          ? t('Saved ♥')
+                          : t('Save ♡')}
                     </button>
-                    <Link
-                      href={`/tours/${tour.slug}#booking`}
-                      className="primary-button"
-                    >
-                      {t('Book now →')}
-                    </Link>
                   </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+
+                  <div className="user-tour-body">
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <span className="admin-badge is-teal">
+                        {t(tour.destination)} · {localizeDigits(tour.durationDays)}{' '}
+                        {t('days')}
+                      </span>
+                      <span className="admin-badge">
+                        {localizeDigits(tour.seatsLeft)} {t('seats open')}
+                      </span>
+                    </div>
+                    <h3>{t(tour.title)}</h3>
+                    <p>{t(tour.description)}</p>
+                    <div className="user-tour-price-row">
+                      <div>
+                        <strong>৳ {formatNumber(tour.adultPrice)}</strong>
+                        <small
+                          style={{
+                            display: 'block',
+                            color: 'var(--muted)',
+                            fontSize: 11.5,
+                          }}
+                        >
+                          {t(USE_MOCK_API ? 'per adult' : 'starting from')}
+                          {tour.departureDate && (
+                            <> · {localizeDigits(tour.departureDate)}</>
+                          )}
+                        </small>
+                      </div>
+                    </div>
+                    <div className="user-tour-actions">
+                      {USE_MOCK_API ? (
+                        <button
+                          type="button"
+                          className="soft-button"
+                          onClick={() => setPreviewId(tour.id)}
+                        >
+                          {t('Preview details')}
+                        </button>
+                      ) : (
+                        <Link
+                          href={`/tours/${tour.slug}`}
+                          className="soft-button"
+                        >
+                          {t('View details')}
+                        </Link>
+                      )}
+                      <Link
+                        href={`/tours/${tour.slug}#booking`}
+                        className="primary-button"
+                      >
+                        {t('Book now →')}
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Tour Package Full Preview Modal */}
@@ -354,4 +426,20 @@ export default function UserExploreToursPage() {
       )}
     </UserShell>
   );
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error) return error.message;
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'error' in error &&
+    typeof error.error === 'object' &&
+    error.error !== null &&
+    'message' in error.error &&
+    typeof error.error.message === 'string'
+  ) {
+    return error.error.message;
+  }
+  return fallback;
 }

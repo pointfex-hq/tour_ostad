@@ -4,6 +4,9 @@ import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import { UserShell } from '@/components/user-shell';
 import { StyledDropdown } from '@/components/styled-dropdown';
 import { useLanguage } from '@/components/language-provider';
+import { api } from '@/lib/api-client';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
+import { mapAccountProfile, notifyUserProfileChanged } from '@/lib/user-account';
 import {
   compressImageFile,
   DEFAULT_USER_PROFILE,
@@ -17,19 +20,66 @@ import {
 const SEAT_OPTIONS = ['Window seat', 'Front row', 'Aisle seat', 'No preference'];
 
 export default function UserSettingsPage() {
-  const { t, localizeDigits } = useLanguage();
-  const [profile, setProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
+  const { t, localizeDigits, language } = useLanguage();
+  const [profile, setProfile] = useState<UserProfile>(
+    USE_MOCK_API
+      ? DEFAULT_USER_PROFILE
+      : {
+          ...DEFAULT_USER_PROFILE,
+          fullName: '',
+          email: '',
+          mobile: '',
+          memberSince: '',
+          memberTier: 'Traveller',
+        },
+  );
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPasswords, setShowPasswords] = useState(false);
   const [profileToast, setProfileToast] = useState('');
+  const [profileError, setProfileError] = useState('');
   const [securityToast, setSecurityToast] = useState('');
   const [securityError, setSecurityError] = useState('');
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [passwordSaving, setPasswordSaving] = useState(false);
 
   useEffect(() => {
-    setProfile(readStore(USER_STORE_KEYS.profile, DEFAULT_USER_PROFILE));
-  }, []);
+    if (USE_MOCK_API) {
+      setProfile(readStore(USER_STORE_KEYS.profile, DEFAULT_USER_PROFILE));
+      setProfileLoading(false);
+      return;
+    }
+
+    let active = true;
+    setProfile((current) => ({
+      ...current,
+      fullName: '',
+      email: '',
+      mobile: '',
+      avatarUrl: '',
+      memberSince: '',
+      memberTier: 'Traveller',
+    }));
+    api.accountProfile()
+      .then((account) => {
+        if (active) setProfile((current) => mapAccountProfile(account, current));
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setProfileError(
+            apiErrorMessage(error, t('Could not load your account profile.')),
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setProfileLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [t]);
 
   function updateField<K extends keyof UserProfile>(
     key: K,
@@ -44,29 +94,66 @@ export default function UserSettingsPage() {
     if (!file) return;
     try {
       const dataUrl = await compressImageFile(file, 480, 0.85);
-      const next = { ...profile, avatarUrl: dataUrl };
-      setProfile(next);
-      writeStore(USER_STORE_KEYS.profile, next);
-      setProfileToast(t('Your profile and travel preferences have been saved!'));
-    } catch {
-      // ignore
+      setProfile((current) => ({ ...current, avatarUrl: dataUrl }));
+      setProfileToast(t('Photo selected. Save your profile to sync it to your account.'));
+      setProfileError('');
+    } catch (error) {
+      setProfileError(
+        apiErrorMessage(error, t('Could not process this photo.')),
+      );
     } finally {
       event.target.value = '';
     }
   }
 
-  function handleSaveProfile(event: FormEvent) {
+  async function handleSaveProfile(event: FormEvent) {
     event.preventDefault();
-    writeStore(USER_STORE_KEYS.profile, profile);
-    setProfileToast(t('Your profile and travel preferences have been saved!'));
+    setProfileError('');
+    setProfileToast('');
+    setProfileSaving(true);
+    try {
+      if (USE_MOCK_API) {
+        writeStore(USER_STORE_KEYS.profile, profile);
+      } else {
+        const account = await api.updateAccountProfile({
+          name: profile.fullName,
+          mobile: profile.mobile.replace(/[^\d+]/g, ''),
+          preferredLanguage: language,
+          city: profile.city,
+          dateOfBirth: profile.dateOfBirth,
+          bloodGroup: profile.bloodGroup,
+          nidMasked: profile.nidMasked,
+          emergencyName: profile.emergencyName,
+          emergencyRelation: profile.emergencyRelation,
+          emergencyPhone: profile.emergencyPhone,
+          dietaryPreference: profile.dietaryPreference,
+          seatPreference: profile.seatPreference,
+          medicalNotes: profile.medicalNotes,
+          emailReceipts: profile.emailReceipts,
+          tripReminders: profile.tripReminders,
+          promoUpdates: profile.promoUpdates,
+          avatarUrl: profile.avatarUrl,
+        });
+        const updated = mapAccountProfile(account, profile);
+        setProfile(updated);
+        notifyUserProfileChanged();
+      }
+      setProfileToast(t('Your profile and travel preferences have been saved!'));
+    } catch (error) {
+      setProfileError(
+        apiErrorMessage(error, t('Could not save your profile. Please try again.')),
+      );
+    } finally {
+      setProfileSaving(false);
+    }
   }
 
-  function handleUpdatePassword(event: FormEvent) {
+  async function handleUpdatePassword(event: FormEvent) {
     event.preventDefault();
     setSecurityError('');
     setSecurityToast('');
 
-    if (currentPassword.length < 4) {
+    if (!currentPassword) {
       setSecurityError(t('Please enter your current password.'));
       return;
     }
@@ -79,20 +166,25 @@ export default function UserSettingsPage() {
       return;
     }
 
-    const updated: UserProfile = {
-      ...profile,
-      passwordLastChanged: new Date().toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      }),
-    };
-    setProfile(updated);
-    writeStore(USER_STORE_KEYS.profile, updated);
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setSecurityToast(t('Password updated securely!'));
+    setPasswordSaving(true);
+    try {
+      if (USE_MOCK_API) {
+        setSecurityError(t('Password changes are unavailable in demo mode.'));
+        return;
+      }
+      await api.updateAccountPassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setSecurityToast(t('Password updated. Please sign in again.'));
+      window.setTimeout(() => window.location.assign('/auth/login'), 1200);
+    } catch (error) {
+      setSecurityError(
+        apiErrorMessage(error, t('Could not update your password. Please try again.')),
+      );
+    } finally {
+      setPasswordSaving(false);
+    }
   }
 
   const strengthScore =
@@ -109,6 +201,22 @@ export default function UserSettingsPage() {
         : strengthScore === 3
           ? 'Good'
           : 'Strong';
+
+  function apiErrorMessage(error: unknown, fallback: string): string {
+    if (error instanceof Error) return error.message;
+    if (
+        typeof error === 'object' &&
+        error !== null &&
+        'error' in error &&
+        typeof error.error === 'object' &&
+        error.error !== null &&
+        'message' in error.error &&
+        typeof error.error.message === 'string'
+    ) {
+        return error.error.message;
+    }
+    return fallback;
+  }
 
   return (
     <UserShell
@@ -183,7 +291,7 @@ export default function UserSettingsPage() {
             </div>
             <div style={{ flex: 1, minWidth: 200 }}>
               <strong style={{ display: 'block', fontSize: 16 }}>
-                {profile.fullName}
+                {profileLoading ? t('Loading profile…') : profile.fullName}
               </strong>
               <small
                 style={{
@@ -211,7 +319,9 @@ export default function UserSettingsPage() {
                     onClick={() => {
                       const next = { ...profile, avatarUrl: '' };
                       setProfile(next);
-                      writeStore(USER_STORE_KEYS.profile, next);
+                      setProfileToast(
+                        t('Photo removed. Save your profile to sync this change.'),
+                      );
                     }}
                   >
                     {t('Remove photo')}
@@ -235,10 +345,10 @@ export default function UserSettingsPage() {
               <span>{t('Email address')}</span>
               <input
                 type="email"
-                required
                 value={profile.email}
-                onChange={(e) => updateField('email', e.target.value)}
+                readOnly
               />
+              <small>{t('Email changes require a separate verification flow.')}</small>
             </label>
 
             <label className="admin-field">
@@ -407,11 +517,20 @@ export default function UserSettingsPage() {
           </div>
 
           <div>
-            <button type="submit" className="primary-button">
-              {t('Save profile & preferences')}
+            <button
+              type="submit"
+              className="primary-button"
+              disabled={profileLoading || profileSaving || Boolean(profileError)}
+            >
+              {profileSaving ? t('Saving…') : t('Save profile & preferences')}
             </button>
           </div>
 
+          {profileError && (
+            <p className="admin-toast is-error" role="alert">
+              {profileError}
+            </p>
+          )}
           {profileToast && (
             <p className="admin-toast" role="status">
               ✓ {profileToast}
@@ -496,8 +615,8 @@ export default function UserSettingsPage() {
         )}
 
         <div>
-          <button type="submit" className="primary-button">
-            {t('Update password')}
+          <button type="submit" className="primary-button" disabled={passwordSaving}>
+            {passwordSaving ? t('Updating…') : t('Update password')}
           </button>
         </div>
 
