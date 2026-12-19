@@ -10,6 +10,8 @@ export const dynamic = 'force-dynamic';
 
 const publicContactSchema = companySettingsSchema.pick({
   companyName: true,
+  brandName: true,
+  brandLogoUrl: true,
   supportEmail: true,
   supportPhone: true,
 });
@@ -24,6 +26,8 @@ export async function GET(request: Request) {
     const settings = await findCompanySettings(await getDatabase());
     const contact = publicContactSchema.parse({
       companyName: settings.companyName,
+      brandName: settings.brandName,
+      brandLogoUrl: settings.brandLogoUrl,
       supportEmail: settings.supportEmail,
       supportPhone: settings.supportPhone,
     });

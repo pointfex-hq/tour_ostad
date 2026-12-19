@@ -5,6 +5,10 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { apiFetch } from '@/lib/api-client';
 import { useLanguage } from '@/components/language-provider';
+import {
+  useCompanyBrandLogo,
+  useCompanyBrandName,
+} from '@/components/company-branding-provider';
 import { AdminLogoutProvider } from '@/components/admin-logout-context';
 import { USE_MOCK_API } from '@/lib/runtime-mode';
 import {
@@ -33,6 +37,8 @@ export default function AdminLayout({
 }) {
   const pathname = usePathname();
   const { language, setLanguage, t } = useLanguage();
+  const brandLogoUrl = useCompanyBrandLogo();
+  const brandName = useCompanyBrandName();
   const [openPath, setOpenPath] = useState<string | null>(null);
   const [profile, setProfile] = useState<AdminProfileData>(
     {
@@ -127,10 +133,8 @@ export default function AdminLayout({
       <div className="admin-workspace" data-open={open}>
         <header className="workspace-bar">
           <Link className="workspace-bar-brand" href="/admin">
-            <img src="/assets/Logo.png" alt="" />
-            <span>
-              Tour <b>Ostad</b>
-            </span>
+            <img src={brandLogoUrl} alt="" />
+            <span>{brandName}</span>
             <span className="workspace-bar-pill">{t('Admin Console')}</span>
           </Link>
 

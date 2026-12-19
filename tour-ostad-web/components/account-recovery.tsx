@@ -15,8 +15,15 @@ export function AccountRecovery({ verify }: { verify?: boolean }) {
     const endpoint = verify ? (token ? 'verify-email' : 'resend-verification') : (token ? 'reset-password' : 'forgot-password');
     setBusy(true);
     try {
-      await apiFetch(`/auth/${endpoint}`, { method: 'POST', body: JSON.stringify(token ? { ...fields, token } : fields) });
-      setMessage(token ? (verify ? 'Email verified. You can now sign in.' : 'Password changed. Sign in with your new password.')
+      const result = await apiFetch<{ emailChanged?: boolean; email?: string }>(
+        `/auth/${endpoint}`,
+        { method: 'POST', body: JSON.stringify(token ? { ...fields, token } : fields) },
+      );
+      setMessage(token ? (verify
+        ? result.emailChanged
+          ? `Email verified. Sign in with ${result.email} and your current password.`
+          : 'Email verified. You can now sign in.'
+        : 'Password changed. Sign in with your new password.')
         : 'If your account is eligible, the email has been queued.');
     } catch (err) { setMessage((err as ApiError)?.error?.message ?? 'Request failed. Please try again.'); }
     finally { setBusy(false); }

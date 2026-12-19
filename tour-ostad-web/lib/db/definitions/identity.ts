@@ -88,7 +88,8 @@ export const identityCollections: CollectionDefinition[] = [
     {
       userId: { bsonType: ['objectId', 'null'] },
       bookingId: { bsonType: ['objectId', 'null'] },
-      type: enumString(['EmailVerification', 'PasswordReset', 'PasswordResetOtp', 'Refresh', 'GuestLookup', 'StaffInvite']),
+      type: enumString(['EmailVerification', 'EmailChange', 'EmailChangeOtp', 'PasswordReset', 'PasswordResetOtp', 'Refresh', 'GuestLookup', 'StaffInvite']),
+      targetEmail: optionalString,
       tokenHash: requiredString,
       expiresAt: dateField,
       consumedAt: optionalDateField,

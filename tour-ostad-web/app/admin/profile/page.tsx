@@ -2,6 +2,11 @@
 
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import { AdminShell } from '@/components/admin-shell';
+import {
+  COMPANY_BRANDING_UPDATED_EVENT,
+  useCompanyBrandLogo,
+  useCompanyBrandName,
+} from '@/components/company-branding-provider';
 import { useLanguage } from '@/components/language-provider';
 import { apiFetch, type ApiError } from '@/lib/api-client';
 import {
@@ -22,6 +27,14 @@ type AccountProfile = {
   avatarUrl?: string;
   passwordChangedAt?: string | null;
 };
+
+function emailChangeErrorMessage(error: unknown, fallback: string): string {
+  const details = (error as ApiError | null)?.error;
+  const message = details?.message ?? fallback;
+  return details?.correlationId
+    ? `${message} (Reference: ${details.correlationId})`
+    : message;
+}
 
 function mapProfile(account: AccountProfile): AdminProfileData {
   return {
@@ -46,6 +59,8 @@ function mapProfile(account: AccountProfile): AdminProfileData {
 
 export default function AdminProfilePage() {
   const { t, localizeDigits } = useLanguage();
+  const brandLogoUrl = useCompanyBrandLogo();
+  const brandName = useCompanyBrandName();
   const [profile, setProfile] = useState<AdminProfileData>(
     {
       ...DEFAULT_ADMIN_PROFILE,
@@ -60,13 +75,22 @@ export default function AdminProfilePage() {
       passwordLastChanged: 'Not recorded',
     },
   );
-  const [currentPassword, setCurrentPassword] = useState('');
+  const [profileConfirmationPassword, setProfileConfirmationPassword] = useState('');
+  const [securityCurrentPassword, setSecurityCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPasswords, setShowPasswords] = useState(false);
   const [profileToast, setProfileToast] = useState('');
   const [profileToastIsError, setProfileToastIsError] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
+  const [logoToast, setLogoToast] = useState('');
+  const [logoToastIsError, setLogoToastIsError] = useState(false);
+  const [logoBusy, setLogoBusy] = useState(false);
+  const [brandNameDraft, setBrandNameDraft] = useState(brandName);
+  const [emailDraft, setEmailDraft] = useState('');
+  const [pendingEmail, setPendingEmail] = useState('');
+  const [emailOtp, setEmailOtp] = useState('');
+  const [emailChangeBusy, setEmailChangeBusy] = useState(false);
   const [securityToast, setSecurityToast] = useState('');
   const [securityError, setSecurityError] = useState('');
   const [securityBusy, setSecurityBusy] = useState(false);
@@ -75,7 +99,11 @@ export default function AdminProfilePage() {
     let active = true;
     void apiFetch<AccountProfile>('/me', { forceLive: true })
       .then((account) => {
-        if (active) setProfile(mapProfile(account));
+        if (active) {
+          const nextProfile = mapProfile(account);
+          setProfile(nextProfile);
+          setEmailDraft(nextProfile.email);
+        }
       })
       .catch((error: ApiError) => {
         if (active) {
@@ -88,6 +116,10 @@ export default function AdminProfilePage() {
     };
   }, []);
 
+  useEffect(() => {
+    setBrandNameDraft(brandName);
+  }, [brandName]);
+
   function updateField<K extends keyof AdminProfileData>(
     key: K,
     value: AdminProfileData[K],
@@ -98,9 +130,9 @@ export default function AdminProfilePage() {
   }
 
   async function saveAvatar(avatarUrl: string) {
-    if (!currentPassword) {
+    if (!profileConfirmationPassword) {
       setProfileToastIsError(true);
-      setProfileToast('Enter your current admin password in Security & Password before changing your photo.');
+      setProfileToast('Enter your current admin password in Account Confirmation before changing your photo.');
       return;
     }
     setProfileBusy(true);
@@ -108,11 +140,11 @@ export default function AdminProfilePage() {
     try {
       await apiFetch<AccountProfile>('/me', {
         method: 'PATCH',
-        body: JSON.stringify({ avatarUrl, currentPassword }),
+        body: JSON.stringify({ avatarUrl, currentPassword: profileConfirmationPassword }),
         forceLive: true,
       });
       setProfile((current) => ({ ...current, avatarUrl }));
-      setCurrentPassword('');
+      setProfileConfirmationPassword('');
       setProfileToastIsError(false);
       setProfileToast(avatarUrl ? 'Profile photo saved to your account.' : 'Profile photo removed.');
       window.dispatchEvent(new Event(ACCOUNT_PROFILE_UPDATED_EVENT));
@@ -127,9 +159,9 @@ export default function AdminProfilePage() {
   async function handleAvatarUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!currentPassword) {
+    if (!profileConfirmationPassword) {
       setProfileToastIsError(true);
-      setProfileToast('Enter your current admin password in Security & Password before changing your photo.');
+      setProfileToast('Enter your current admin password in Account Confirmation before changing your photo.');
       event.target.value = '';
       return;
     }
@@ -146,9 +178,14 @@ export default function AdminProfilePage() {
 
   async function handleSaveProfile(event: FormEvent) {
     event.preventDefault();
-    if (!currentPassword) {
+    if (emailDraft.trim().toLowerCase() !== profile.email.toLowerCase()) {
       setProfileToastIsError(true);
-      setProfileToast('Enter your current admin password in Security & Password before saving profile details.');
+      setProfileToast('Verify the new login email before saving profile details.');
+      return;
+    }
+    if (!profileConfirmationPassword) {
+      setProfileToastIsError(true);
+      setProfileToast('Enter your current admin password in Account Confirmation before saving profile details.');
       return;
     }
     setProfileBusy(true);
@@ -157,7 +194,7 @@ export default function AdminProfilePage() {
       const account = await apiFetch<AccountProfile>('/me', {
         method: 'PATCH',
         body: JSON.stringify({
-          currentPassword,
+          currentPassword: profileConfirmationPassword,
           name: profile.fullName,
           mobile: profile.phone.replace(/[\s()-]/g, ''),
           profession: profile.profession,
@@ -167,7 +204,7 @@ export default function AdminProfilePage() {
         forceLive: true,
       });
       setProfile(mapProfile(account));
-      setCurrentPassword('');
+      setProfileConfirmationPassword('');
       setProfileToastIsError(false);
       setProfileToast('Admin profile details saved to your account.');
       window.dispatchEvent(new Event(ACCOUNT_PROFILE_UPDATED_EVENT));
@@ -179,12 +216,206 @@ export default function AdminProfilePage() {
     }
   }
 
+  async function handleRequestEmailChange() {
+    const nextEmail = emailDraft.trim().toLowerCase();
+    if (!profileConfirmationPassword) {
+      setProfileToastIsError(true);
+      setProfileToast('Enter your current admin password in Account Confirmation before changing your login email.');
+      return;
+    }
+    if (nextEmail === profile.email.toLowerCase()) {
+      setProfileToastIsError(true);
+      setProfileToast('Enter a different email address.');
+      return;
+    }
+
+    setEmailChangeBusy(true);
+    setProfileToast('');
+    try {
+      await apiFetch<{ verificationRequired: true }>('/me/change-email', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword: profileConfirmationPassword, email: nextEmail }),
+        forceLive: true,
+      });
+      setPendingEmail(nextEmail);
+      setEmailOtp('');
+      setProfileToastIsError(false);
+      setProfileToast('A 6-digit verification code was sent to the new email. Your current login stays active until you verify it.');
+    } catch (error) {
+      setProfileToastIsError(true);
+      setProfileToast(emailChangeErrorMessage(error, 'Could not request an email change.'));
+    } finally {
+      setEmailChangeBusy(false);
+    }
+  }
+
+  async function handleVerifyEmailChange() {
+    const nextEmail = emailDraft.trim().toLowerCase();
+    if (!pendingEmail || pendingEmail !== nextEmail) {
+      setProfileToastIsError(true);
+      setProfileToast('Request a verification code for this email address first.');
+      return;
+    }
+    if (!profileConfirmationPassword) {
+      setProfileToastIsError(true);
+      setProfileToast('Enter your current admin password in Account Confirmation before verifying the new email.');
+      return;
+    }
+    if (!/^\d{6}$/.test(emailOtp)) {
+      setProfileToastIsError(true);
+      setProfileToast('Enter the 6-digit verification code sent to your new email.');
+      return;
+    }
+
+    setEmailChangeBusy(true);
+    setProfileToast('');
+    try {
+      const verified = await apiFetch<{ verified: true; email: string }>('/me/change-email/verify', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: nextEmail,
+          code: emailOtp,
+          currentPassword: profileConfirmationPassword,
+        }),
+        forceLive: true,
+      });
+      setProfile((current) => ({ ...current, email: verified.email }));
+      setEmailDraft(verified.email);
+      setPendingEmail('');
+      setEmailOtp('');
+      setProfileConfirmationPassword('');
+      setProfileToastIsError(false);
+      setProfileToast('Login email verified and updated. Sign in with the new email next time.');
+    } catch (error) {
+      setProfileToastIsError(true);
+      setProfileToast(emailChangeErrorMessage(error, 'Could not verify the new login email.'));
+    } finally {
+      setEmailChangeBusy(false);
+    }
+  }
+
+  async function saveBrandLogo(brandLogoUrl: string) {
+    if (!profileConfirmationPassword) {
+      setLogoToastIsError(true);
+      setLogoToast('Enter your current admin password in Account Confirmation before changing the website logo.');
+      return;
+    }
+
+    setLogoBusy(true);
+    setLogoToast('');
+    try {
+      await apiFetch<{ brandLogoUrl: string }>('/admin/settings/branding', {
+        method: 'PUT',
+        body: JSON.stringify({ currentPassword: profileConfirmationPassword, brandLogoUrl }),
+        forceLive: true,
+        refreshSessionOnUnauthorized: true,
+      });
+      setProfileConfirmationPassword('');
+      setLogoToastIsError(false);
+      setLogoToast(brandLogoUrl ? 'Website logo saved.' : 'Default website logo restored.');
+      window.dispatchEvent(new CustomEvent(COMPANY_BRANDING_UPDATED_EVENT, {
+        detail: { brandLogoUrl },
+      }));
+    } catch (error) {
+      setLogoToastIsError(true);
+      setLogoToast((error as ApiError)?.error?.message ?? 'Could not save the website logo.');
+    } finally {
+      setLogoBusy(false);
+    }
+  }
+
+  async function saveBrandName() {
+    const nextBrandName = brandNameDraft.trim();
+    if (!nextBrandName) {
+      setLogoToastIsError(true);
+      setLogoToast('Brand name cannot be empty.');
+      return;
+    }
+    if (!profileConfirmationPassword) {
+      setLogoToastIsError(true);
+      setLogoToast('Enter your current admin password in Account Confirmation before changing the brand name.');
+      return;
+    }
+
+    setLogoBusy(true);
+    setLogoToast('');
+    try {
+      const saved = await apiFetch<{ brandName: string }>('/admin/settings/branding', {
+        method: 'PUT',
+        body: JSON.stringify({
+          currentPassword: profileConfirmationPassword,
+          brandName: nextBrandName,
+        }),
+        forceLive: true,
+        refreshSessionOnUnauthorized: true,
+      });
+      setProfileConfirmationPassword('');
+      setBrandNameDraft(saved.brandName);
+      setLogoToastIsError(false);
+      setLogoToast('Brand name saved.');
+      window.dispatchEvent(new CustomEvent(COMPANY_BRANDING_UPDATED_EVENT, {
+        detail: { brandName: saved.brandName },
+      }));
+    } catch (error) {
+      setLogoToastIsError(true);
+      setLogoToast((error as ApiError)?.error?.message ?? 'Could not save the brand name.');
+    } finally {
+      setLogoBusy(false);
+    }
+  }
+
+  async function handleBrandLogoUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!profileConfirmationPassword) {
+      setLogoToastIsError(true);
+      setLogoToast('Enter your current admin password in Account Confirmation before changing the website logo.');
+      event.target.value = '';
+      return;
+    }
+
+    setLogoBusy(true);
+    setLogoToast('');
+    try {
+      const formData = new FormData();
+      formData.set('file', file, file.name);
+      formData.set('alt', 'Tour Ostad logo');
+      const uploaded = await apiFetch<{ url: string }>('/admin/media', {
+        method: 'POST',
+        body: formData,
+        forceLive: true,
+        refreshSessionOnUnauthorized: true,
+      });
+      const saved = await apiFetch<{ brandLogoUrl: string }>('/admin/settings/branding', {
+        method: 'PUT',
+        body: JSON.stringify({
+          currentPassword: profileConfirmationPassword,
+          brandLogoUrl: uploaded.url,
+        }),
+        forceLive: true,
+        refreshSessionOnUnauthorized: true,
+      });
+      setProfileConfirmationPassword('');
+      setLogoToastIsError(false);
+      setLogoToast('Website logo saved.');
+      window.dispatchEvent(new CustomEvent(COMPANY_BRANDING_UPDATED_EVENT, {
+        detail: { brandLogoUrl: saved.brandLogoUrl },
+      }));
+    } catch (error) {
+      setLogoToastIsError(true);
+      setLogoToast((error as ApiError)?.error?.message ?? 'Could not upload the website logo.');
+    } finally {
+      setLogoBusy(false);
+      event.target.value = '';
+    }
+  }
+
   async function handleUpdatePassword(event: FormEvent) {
     event.preventDefault();
     setSecurityError('');
     setSecurityToast('');
 
-    if (currentPassword.length < 4) {
+    if (securityCurrentPassword.length < 4) {
       setSecurityError('Please enter your current password.');
       return;
     }
@@ -201,7 +432,7 @@ export default function AdminProfilePage() {
     try {
       await apiFetch<{ changed: true }>('/me/change-password', {
         method: 'POST',
-        body: JSON.stringify({ currentPassword, newPassword }),
+        body: JSON.stringify({ currentPassword: securityCurrentPassword, newPassword }),
         forceLive: true,
       });
       setProfile((current) => ({
@@ -212,7 +443,7 @@ export default function AdminProfilePage() {
           year: 'numeric',
         }),
       }));
-      setCurrentPassword('');
+      setSecurityCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       setSecurityToast('Password changed on your account. Sign in again to continue.');
@@ -251,6 +482,104 @@ export default function AdminProfilePage() {
         </div>
       }
     >
+      <section className="admin-card">
+        <div className="admin-card-head">
+          <div>
+            <div className="admin-card-eyebrow">{t('Account confirmation')}</div>
+            <h2>{t('Confirm account changes')}</h2>
+            <p>{t('Enter your current password here before saving profile details, changing your photo or login email, or updating the brand name or logo.')}</p>
+          </div>
+        </div>
+        <div className="admin-form-grid">
+          <label className="admin-field is-full">
+            <span>{t('Current password')}</span>
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={profileConfirmationPassword}
+              placeholder={t('Enter your current password')}
+              onChange={(event) => setProfileConfirmationPassword(event.target.value)}
+            />
+          </label>
+        </div>
+      </section>
+
+      <section className="admin-card">
+        <div className="admin-card-head">
+          <div>
+            <div className="admin-card-eyebrow">{t('00 · Website branding')}</div>
+            <h2>{t('Brand name and logo')}</h2>
+            <p>{t('This name and logo appear together across the website and workspaces.')}</p>
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <div
+            style={{
+              width: 52,
+              height: 52,
+              borderRadius: 14,
+              background: '#f5fbf9',
+              border: '1px solid #dceee8',
+              display: 'grid',
+              placeItems: 'center',
+              overflow: 'hidden',
+            }}
+          >
+            <img src={brandLogoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+          </div>
+          <strong>{brandName}</strong>
+          <label className="admin-row-btn" style={{ cursor: 'pointer', position: 'relative' }}>
+            <input
+              type="file"
+              accept="image/avif,image/jpeg,image/png,image/webp"
+              onChange={handleBrandLogoUpload}
+              disabled={logoBusy}
+              style={{ display: 'none' }}
+            />
+            {t(logoBusy ? 'Uploading…' : 'Change logo')}
+          </label>
+          {brandLogoUrl !== '/assets/Logo.png' && (
+            <button
+              type="button"
+              className="admin-row-btn is-danger"
+              onClick={() => void saveBrandLogo('')}
+              disabled={logoBusy}
+            >
+              {t('Restore default logo')}
+            </button>
+          )}
+        </div>
+        <div className="admin-form-grid" style={{ marginTop: 16 }}>
+          <label className="admin-field is-full">
+            <span>{t('Brand name')}</span>
+            <input
+              required
+              maxLength={80}
+              value={brandNameDraft}
+              placeholder="Tour Ostad"
+              onChange={(event) => setBrandNameDraft(event.target.value)}
+            />
+            <small>{t('Displayed beside the logo across the website and workspaces.')}</small>
+          </label>
+        </div>
+        <button
+          type="button"
+          className="primary-button"
+          onClick={() => void saveBrandName()}
+          disabled={logoBusy}
+        >
+          {t(logoBusy ? 'Saving…' : 'Save brand name')}
+        </button>
+        <small style={{ display: 'block', marginTop: 10, color: 'var(--muted)' }}>
+          {t('Brand name and logo changes require your current admin password in Account Confirmation above.')}
+        </small>
+        {logoToast && (
+          <p className={`admin-toast${logoToastIsError ? ' is-error' : ''}`} role={logoToastIsError ? 'alert' : 'status'}>
+            {logoToastIsError ? '⚠ ' : '✓ '}{t(logoToast)}
+          </p>
+        )}
+      </section>
+
       {/* Card 01: Personal & Professional Details */}
       <form className="admin-card" onSubmit={handleSaveProfile}>
         <div className="admin-card-head">
@@ -358,10 +687,32 @@ export default function AdminProfilePage() {
             <span>{t('Admin email')}</span>
             <input
               type="email"
-              readOnly
-              value={profile.email}
+              required
+              autoComplete="email"
+              value={emailDraft}
+              onChange={(event) => {
+                setEmailDraft(event.target.value);
+                if (event.target.value.trim().toLowerCase() !== pendingEmail) {
+                  setPendingEmail('');
+                  setEmailOtp('');
+                }
+                setProfileToast('');
+                setProfileToastIsError(false);
+              }}
             />
-            <small>{t('Login email changes require account verification.')}</small>
+            <small>{t('Current login email:')}{' '}{profile.email}</small>
+            {pendingEmail === emailDraft.trim().toLowerCase() && pendingEmail && (
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                aria-label={t('6-digit verification code')}
+                placeholder={t('Enter the 6-digit code')}
+                maxLength={6}
+                value={emailOtp}
+                onChange={(event) => setEmailOtp(event.target.value.replace(/\D/g, '').slice(0, 6))}
+              />
+            )}
           </label>
 
           <label className="admin-field">
@@ -396,12 +747,39 @@ export default function AdminProfilePage() {
         </div>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button type="submit" className="primary-button" disabled={profileBusy}>
+          <button
+            type="submit"
+            className="primary-button"
+            disabled={profileBusy || emailDraft.trim().toLowerCase() !== profile.email.toLowerCase()}
+          >
             {t(profileBusy ? 'Saving…' : 'Save profile details')}
           </button>
+          <button
+            type="button"
+            className="admin-row-btn"
+            onClick={() => void handleRequestEmailChange()}
+            disabled={emailChangeBusy || emailDraft.trim().toLowerCase() === profile.email.toLowerCase()}
+          >
+            {t(emailChangeBusy ? 'Sending…' : pendingEmail === emailDraft.trim().toLowerCase() ? 'Resend verification code' : 'Send verification code')}
+          </button>
+          {pendingEmail === emailDraft.trim().toLowerCase() && pendingEmail && (
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => void handleVerifyEmailChange()}
+              disabled={emailChangeBusy || emailOtp.length !== 6}
+            >
+              {t(emailChangeBusy ? 'Verifying…' : 'Verify code')}
+            </button>
+          )}
         </div>
+        {emailDraft.trim().toLowerCase() !== profile.email.toLowerCase() && (
+          <small style={{ display: 'block', marginTop: 8, color: 'var(--muted)' }}>
+            {t('Verify the new login email before saving profile details.')}
+          </small>
+        )}
         <small style={{ display: 'block', marginTop: 8, color: 'var(--muted)' }}>
-          {t('Profile detail and photo changes require your current password. Enter it in Security & Password below.')}
+          {t('Profile details, photo, login email, brand name, and logo changes require your current password. Enter it in Account Confirmation above.')}
         </small>
 
         {profileToast && (
@@ -438,9 +816,9 @@ export default function AdminProfilePage() {
             <span>{t('Current password')}</span>
             <input
               type={showPasswords ? 'text' : 'password'}
-              value={currentPassword}
+              value={securityCurrentPassword}
               placeholder={t('Enter your current password')}
-              onChange={(e) => setCurrentPassword(e.target.value)}
+              onChange={(e) => setSecurityCurrentPassword(e.target.value)}
             />
             <small>{t('This password confirms profile changes and password updates.')}</small>
           </label>

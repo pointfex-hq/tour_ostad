@@ -163,6 +163,16 @@ test('defines expiry indexes for seat holds and authentication tokens', () => {
   assert.equal(index(COLLECTIONS.seatHolds, 'ttl_seat_holds_expires_at').expireAfterSeconds, 0);
   assert.equal(index(COLLECTIONS.authTokens, 'ttl_auth_tokens_expires_at').expireAfterSeconds, 0);
   assert.ok(definition(COLLECTIONS.authTokens).validator.$jsonSchema.properties.type.enum.includes('PasswordResetOtp'));
+  assert.ok(definition(COLLECTIONS.authTokens).validator.$jsonSchema.properties.type.enum.includes('EmailChange'));
+  assert.ok(definition(COLLECTIONS.authTokens).validator.$jsonSchema.properties.type.enum.includes('EmailChangeOtp'));
+});
+
+test('allows optional company branding fields for existing settings records', () => {
+  const companySettings = definition(COLLECTIONS.companySettings).validator.$jsonSchema;
+  assert.deepEqual(companySettings.properties.brandLogoUrl.bsonType, ['string', 'null']);
+  assert.deepEqual(companySettings.properties.brandName.bsonType, ['string', 'null']);
+  assert.ok(!companySettings.required.includes('brandLogoUrl'));
+  assert.ok(!companySettings.required.includes('brandName'));
 });
 
 test('rejects double precision values for money fields', () => {

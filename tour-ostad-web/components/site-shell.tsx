@@ -7,6 +7,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLanguage } from '@/components/language-provider';
+import {
+  useCompanyBrandLogo,
+  useCompanyBrandName,
+} from '@/components/company-branding-provider';
 import { apiFetch } from '@/lib/api-client';
 import { DEFAULT_COMPANY_SETTINGS } from '@/lib/settings/company-settings-shared';
 import { USE_MOCK_API } from '@/lib/runtime-mode';
@@ -22,15 +26,15 @@ export function SiteHeader() {
   const path = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const { language, setLanguage, t } = useLanguage();
+  const brandLogoUrl = useCompanyBrandLogo();
+  const brandName = useCompanyBrandName();
   const toggleLanguage = () => setLanguage(language === 'en' ? 'bn' : 'en');
 
   return (
     <header className="site-header site-header-pill">
       <Link className="brand" href="/" onClick={() => setMenuOpen(false)}>
-        <img src="/assets/Logo.png" alt="" />{' '}
-        <span>
-          Tour <b>Ostad</b>
-        </span>
+        <img src={brandLogoUrl} alt="" />
+        <span>{brandName}</span>
       </Link>
       <nav aria-label="Primary navigation">
         {nav.map(([label, href]) => (
@@ -120,6 +124,8 @@ type PublicCompanyContact = {
 
 export function SiteFooter() {
   const { t, language, setLanguage, localizeDigits } = useLanguage();
+  const brandLogoUrl = useCompanyBrandLogo();
+  const brandName = useCompanyBrandName();
   const [email, setEmail] = useState('');
   const [subError, setSubError] = useState('');
   const [subscribed, setSubscribed] = useState(false);
@@ -204,14 +210,8 @@ export function SiteFooter() {
         <div className="footer-grid">
           <div>
             <Link className="brand footer-brand" href="/">
-              <img src="/assets/Logo.png" alt="" />{' '}
-              <span>
-                {companyContact?.companyName ?? (
-                  <>
-                    Tour <b>Ostad</b>
-                  </>
-                )}
-              </span>
+              <img src={brandLogoUrl} alt="" />
+              <span>{brandName}</span>
             </Link>
             <p className="footer-tagline">
               {t('Go a little further. Come back with a story.')}

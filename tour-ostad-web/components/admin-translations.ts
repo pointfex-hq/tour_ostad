@@ -460,10 +460,65 @@ export const adminBn: Record<string, string> = {
   'Administrator Account & Security': 'অ্যাডমিন অ্যাকাউন্ট ও নিরাপত্তা',
   'Super Admin': 'সুপার অ্যাডমিন',
   'Full website & staff access': 'ওয়েবসাইট ও স্টাফের পূর্ণ নিয়ন্ত্রণ',
+  'Account confirmation': 'অ্যাকাউন্ট নিশ্চিতকরণ',
+  'Confirm account changes': 'অ্যাকাউন্টের পরিবর্তন নিশ্চিত করুন',
+  'Enter your current password here before saving profile details, changing your photo or login email, or updating the brand name or logo.':
+    'প্রোফাইলের তথ্য, ছবি, লগইন ইমেইল, ব্র্যান্ডের নাম বা লোগো পরিবর্তনের আগে এখানে বর্তমান পাসওয়ার্ড দিন।',
+  'Current password': 'বর্তমান পাসওয়ার্ড',
+  'Enter your current password': 'বর্তমান পাসওয়ার্ড লিখুন',
+  '00 · Website branding': '০০ · ওয়েবসাইট ব্র্যান্ডিং',
+  'Brand name and logo': 'ব্র্যান্ডের নাম ও লোগো',
+  'This name and logo appear together across the website and workspaces.':
+    'ওয়েবসাইট ও ওয়ার্কস্পেসে এই নাম ও লোগো একসঙ্গে দেখা যাবে।',
+  'Brand name': 'ব্র্যান্ডের নাম',
+  'Displayed beside the logo across the website and workspaces.':
+    'ওয়েবসাইট ও ওয়ার্কস্পেসে লোগোর পাশে দেখানো হবে।',
+  'Save brand name': 'ব্র্যান্ডের নাম সংরক্ষণ করুন',
+  'Brand name saved.': 'ব্র্যান্ডের নাম সংরক্ষণ করা হয়েছে।',
+  'Brand name cannot be empty.': 'ব্র্যান্ডের নাম খালি রাখা যাবে না।',
+  'Could not save the brand name.': 'ব্র্যান্ডের নাম সংরক্ষণ করা যায়নি।',
+  'Enter your current admin password in Account Confirmation before changing the brand name.':
+    'ব্র্যান্ডের নাম বদলানোর আগে অ্যাকাউন্ট নিশ্চিতকরণ অংশে বর্তমান অ্যাডমিন পাসওয়ার্ড দিন।',
+  'Brand name and logo changes require your current admin password in Account Confirmation above.':
+    'ব্র্যান্ডের নাম ও লোগো বদলাতে উপরের অ্যাকাউন্ট নিশ্চিতকরণ অংশে বর্তমান অ্যাডমিন পাসওয়ার্ড দিন।',
+  'Change logo': 'লোগো পরিবর্তন করুন',
+  'Restore default logo': 'ডিফল্ট লোগো ফিরিয়ে আনুন',
+  'Uploading…': 'আপলোড হচ্ছে…',
   '01 · Admin identity': '০১ · অ্যাডমিন পরিচয়',
   'Personal & professional details': 'ব্যক্তিগত ও পেশাগত তথ্য',
   'Profession / Role title': 'পেশা / পদবি',
   'Admin email': 'অ্যাডমিন ইমেইল',
+  'Current login email:': 'বর্তমান লগইন ইমেইল:',
+  'Send verification code': 'যাচাইকরণ কোড পাঠান',
+  'Resend verification code': 'যাচাইকরণ কোড আবার পাঠান',
+  'Verify code': 'কোড যাচাই করুন',
+  'Verifying…': 'যাচাই হচ্ছে…',
+  '6-digit verification code': '৬ সংখ্যার যাচাইকরণ কোড',
+  'Enter the 6-digit code': '৬ সংখ্যার কোড লিখুন',
+  'Sending…': 'পাঠানো হচ্ছে…',
+  'Enter your current admin password in Account Confirmation before changing your login email.':
+    'লগইন ইমেইল বদলানোর আগে অ্যাকাউন্ট নিশ্চিতকরণ অংশে বর্তমান অ্যাডমিন পাসওয়ার্ড দিন।',
+  'Enter your current admin password in Account Confirmation before verifying the new email.':
+    'নতুন ইমেইল যাচাই করার আগে অ্যাকাউন্ট নিশ্চিতকরণ অংশে বর্তমান অ্যাডমিন পাসওয়ার্ড দিন।',
+  'Request a verification code for this email address first.':
+    'প্রথমে এই ইমেইল ঠিকানার জন্য যাচাইকরণ কোডের অনুরোধ করুন।',
+  'Enter the 6-digit verification code sent to your new email.':
+    'নতুন ইমেইলে পাঠানো ৬ সংখ্যার যাচাইকরণ কোড লিখুন।',
+  'A 6-digit verification code was sent to the new email. Your current login stays active until you verify it.':
+    'নতুন ইমেইলে ৬ সংখ্যার যাচাইকরণ কোড পাঠানো হয়েছে। যাচাই না করা পর্যন্ত বর্তমান ইমেইল দিয়ে লগইন করা যাবে।',
+  'Verify the new login email before saving profile details.':
+    'প্রোফাইলের তথ্য সংরক্ষণের আগে নতুন লগইন ইমেইল যাচাই করুন।',
+  'Login email verified and updated. Sign in with the new email next time.':
+    'লগইন ইমেইল যাচাই ও হালনাগাদ হয়েছে। পরেরবার নতুন ইমেইল দিয়ে লগইন করুন।',
+  'Could not verify the new login email.': 'নতুন লগইন ইমেইল যাচাই করা যায়নি।',
+  'Enter a different email address.': 'অন্য একটি ইমেইল ঠিকানা লিখুন।',
+  'Could not request an email change.': 'ইমেইল পরিবর্তনের অনুরোধ করা যায়নি।',
+  'Website logo saved.': 'ওয়েবসাইটের লোগো সংরক্ষিত হয়েছে।',
+  'Default website logo restored.': 'ওয়েবসাইটের ডিফল্ট লোগো ফিরিয়ে আনা হয়েছে।',
+  'Could not save the website logo.': 'ওয়েবসাইটের লোগো সংরক্ষণ করা যায়নি।',
+  'Could not upload the website logo.': 'ওয়েবসাইটের লোগো আপলোড করা যায়নি।',
+  'Profile details, photo, login email, brand name, and logo changes require your current password. Enter it in Account Confirmation above.':
+    'প্রোফাইল, ছবি, লগইন ইমেইল, ব্র্যান্ডের নাম ও লোগো বদলাতে উপরের অ্যাকাউন্ট নিশ্চিতকরণ অংশে বর্তমান পাসওয়ার্ড দিন।',
   'Phone number': 'ফোন নম্বর',
   'Office / Base location': 'অফিস / অবস্থান',
   'Executive bio / signature': 'সংক্ষিপ্ত পরিচিতি / স্বাক্ষর',

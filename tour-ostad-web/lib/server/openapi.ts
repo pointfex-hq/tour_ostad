@@ -133,6 +133,66 @@ export function buildOpenApiSpec(): Record<string, unknown> {
         },
       },
       '/me/change-password': { post: { tags: ['profile'], operationId: 'changePassword', responses: { '200': { description: 'Password changed; sessions revoked.' } } } },
+      '/me/change-email': {
+        post: {
+          tags: ['profile'],
+          operationId: 'requestEmailChange',
+          summary: 'Request a login-email change after confirming the current password.',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['currentPassword', 'email'],
+                  additionalProperties: false,
+                  properties: {
+                    currentPassword: { type: 'string', maxLength: 128 },
+                    email: { type: 'string', format: 'email', maxLength: 254 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'A 6-digit verification code was queued to the new email address.' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '409': { description: 'The email is already in use or the account changed.' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/me/change-email/verify': {
+        post: {
+          tags: ['profile'],
+          operationId: 'verifyEmailChange',
+          summary: 'Verify a new login email with its one-time code and current password.',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['email', 'code', 'currentPassword'],
+                  additionalProperties: false,
+                  properties: {
+                    email: { type: 'string', format: 'email', maxLength: 254 },
+                    code: { type: 'string', pattern: '^\\d{6}$' },
+                    currentPassword: { type: 'string', maxLength: 128 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'The verified email is now the account login email; refresh sessions are revoked.' },
+            '401': { description: 'The verification code is invalid or expired.' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '409': { description: 'The email is already in use or the account changed.' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
       '/me/saved-tours': {
         get: {
           operationId: 'listSavedTours',
@@ -192,10 +252,10 @@ export function buildOpenApiSpec(): Record<string, unknown> {
         get: {
           tags: ['public'],
           operationId: 'getPublicCompanyContact',
-          summary: 'Read public company name and support contact details for the site footer.',
+          summary: 'Read public company and logo branding plus support contact details.',
           responses: {
             '200': {
-              description: 'Public company name, support email, and support phone.',
+              description: 'Public company name, brand name and logo, support email, and support phone.',
               content: {
                 'application/json': {
                   schema: {
@@ -203,9 +263,11 @@ export function buildOpenApiSpec(): Record<string, unknown> {
                     properties: {
                       data: {
                         type: 'object',
-                        required: ['companyName', 'supportEmail', 'supportPhone'],
+                        required: ['companyName', 'brandName', 'brandLogoUrl', 'supportEmail', 'supportPhone'],
                         properties: {
                           companyName: { type: 'string' },
+                          brandName: { type: 'string', minLength: 1, maxLength: 80 },
+                          brandLogoUrl: { type: 'string', maxLength: 2048 },
                           supportEmail: { type: 'string', format: 'email' },
                           supportPhone: { type: 'string' },
                         },
@@ -641,6 +703,8 @@ export function buildOpenApiSpec(): Record<string, unknown> {
                   required: [
                     'currentPassword',
                     'companyName',
+                    'brandName',
+                    'brandLogoUrl',
                     'supportEmail',
                     'supportPhone',
                     'holdDurationMinutes',
@@ -651,6 +715,8 @@ export function buildOpenApiSpec(): Record<string, unknown> {
                   properties: {
                     currentPassword: { type: 'string', maxLength: 128 },
                     companyName: { type: 'string', minLength: 2, maxLength: 120 },
+                    brandName: { type: 'string', minLength: 1, maxLength: 80 },
+                    brandLogoUrl: { type: 'string', maxLength: 2048 },
                     supportEmail: { type: 'string', format: 'email', maxLength: 254 },
                     supportPhone: { type: 'string', minLength: 8, maxLength: 24 },
                     holdDurationMinutes: { type: 'integer', minimum: 5, maximum: 60 },
@@ -663,6 +729,44 @@ export function buildOpenApiSpec(): Record<string, unknown> {
           },
           responses: {
             '200': { description: 'Company defaults saved to MongoDB.' },
+            '401': { $ref: '#/components/responses/Unauthorized' },
+            '403': { $ref: '#/components/responses/Forbidden' },
+            '422': { $ref: '#/components/responses/ValidationError' },
+          },
+        },
+      },
+      '/admin/settings/branding': {
+        put: {
+          operationId: 'updateCompanyBranding',
+          tags: ['admin', 'settings'],
+          summary: 'Confirm the current Admin password and update the public brand name or logo.',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['currentPassword'],
+                  anyOf: [
+                    { required: ['brandName'] },
+                    { required: ['brandLogoUrl'] },
+                  ],
+                  additionalProperties: false,
+                  properties: {
+                    currentPassword: { type: 'string', maxLength: 128 },
+                    brandName: { type: 'string', minLength: 1, maxLength: 80 },
+                    brandLogoUrl: {
+                      type: 'string',
+                      maxLength: 2048,
+                      description: 'An uploaded Cloudinary image URL, or an empty string to restore the default logo.',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': { description: 'Company brand name and/or logo saved.' },
             '401': { $ref: '#/components/responses/Unauthorized' },
             '403': { $ref: '#/components/responses/Forbidden' },
             '422': { $ref: '#/components/responses/ValidationError' },

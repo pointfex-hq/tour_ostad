@@ -21,7 +21,7 @@ export const POST = withApi(async (request, correlation) => {
     const result = await db.collection(C.users).updateOne({ _id, status: 'Active', passwordHash: user.passwordHash },
       { $set: { passwordHash, passwordChangedAt: changedAt, updatedAt: changedAt } }, { session });
     if (!result.modifiedCount) throw new ApiError('CONFLICT', 'Account has changed.');
-    await db.collection(C.authTokens).updateMany({ userId: _id, type: { $in: ['Refresh', 'PasswordReset'] } },
+    await db.collection(C.authTokens).updateMany({ userId: _id, type: { $in: ['Refresh', 'PasswordReset', 'EmailChange', 'EmailChangeOtp'] } },
       { $set: { revokedAt: new Date() } }, { session });
     await recordAudit({ actorId: actor.id, actorType: 'user', action: 'account.password.changed', targetType: 'user',
       targetId: actor.id, outcome: 'success', correlationId: correlation }, { db, session });
