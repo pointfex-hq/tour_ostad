@@ -57,6 +57,28 @@ test('shows readable field details for registration validation errors', () => {
   ]);
 });
 
+test('identifies which registration detail is already in use', () => {
+  const feedback = getAuthErrorFeedback({
+    error: {
+      code: 'CONFLICT',
+      message: 'These account details are already in use.',
+      fields: {
+        email: 'An account already uses this email. Sign in or reset its password.',
+        mobile: 'This mobile number is already registered. Use the existing account or enter a different number.',
+      },
+      correlationId: 'register-conflict-123',
+    },
+  }, 'register');
+
+  assert.equal(feedback.title, 'Account already exists');
+  assert.equal(feedback.message, 'These account details are already in use.');
+  assert.deepEqual(feedback.fields, [
+    { name: 'Email address', message: 'An account already uses this email. Sign in or reset its password.' },
+    { name: 'Mobile number', message: 'This mobile number is already registered. Use the existing account or enter a different number.' },
+  ]);
+  assert.equal(feedback.referenceId, 'register-conflict-123');
+});
+
 test('surfaces server failures with their correlation reference', () => {
   const feedback = getAuthErrorFeedback({
     error: {

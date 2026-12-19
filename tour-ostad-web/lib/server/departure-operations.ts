@@ -7,6 +7,7 @@ import { sessionActor } from './admin-actor';
 import { ApiError, correlationId, fail, ok } from './api-envelope';
 import { recordAudit } from './audit';
 import { parseJsonBody } from './validate';
+import { listItineraryDays } from '../itinerary/itinerary-repository';
 
 const id = z.string().regex(/^[0-9a-f]{24}$/i);
 const status = z.enum(['upcoming', 'in_progress', 'done']);
@@ -94,6 +95,27 @@ export const assign = scoped('admin', async (request, ctx) => {
   return { id: assignment!._id };
 });
 
+export const unassign = scoped('admin', async (request, ctx) => {
+  const input = await ctx.read(z.object({ staffId: id }).strict());
+  const assignment = await ctx.db.collection(C.staffAssignments).findOne({
+    staffId: new ObjectId(input.staffId),
+    departureId: ctx.departure._id,
+    status: 'Assigned',
+  }, { session: ctx.session });
+  if (!assignment) throw new ApiError('NOT_FOUND', 'Active staff assignment not found.');
+  if (ctx.departure.startDate <= new Date()) {
+    throw new ApiError('CONFLICT', 'A departure that has started cannot be unassigned.');
+  }
+  const result = await ctx.db.collection(C.staffAssignments).updateOne(
+    { _id: assignment._id, status: 'Assigned' },
+    { $set: { status: 'Cancelled', updatedAt: new Date() } },
+    { session: ctx.session },
+  );
+  if (!result.modifiedCount) throw new ApiError('CONFLICT', 'The staff assignment changed. Refresh and try again.');
+  await audit(ctx, 'departure.staff.unassigned', { staffId: input.staffId });
+  return { id: assignment._id };
+});
+
 export const checkIn = scoped('assigned', async (_request, ctx) => {
   const assignment = ctx.assignment!;
   if (assignment.checkedInAt) return { checkedInAt: assignment.checkedInAt };
@@ -106,6 +128,29 @@ export const checkIn = scoped('assigned', async (_request, ctx) => {
     { $set: { status: 'CheckedIn', checkedInAt: now, updatedAt: now } }, { session: ctx.session });
   await audit(ctx, 'departure.staff.checked-in');
   return { checkedInAt: now };
+});
+
+export const staffItinerary = scoped('assigned', async (_request, ctx) => {
+  const packageId = ctx.departure.packageId as ObjectId;
+  const packageDetails = await ctx.db.collection(C.packages).findOne(
+    { _id: packageId },
+    { projection: { title: 1, destination: 1, durationDays: 1, inclusions: 1 } },
+  );
+  if (!packageDetails) throw new ApiError('NOT_FOUND', 'Tour package not found.');
+  const durationDays = packageDetails.durationDays instanceof Long
+    ? packageDetails.durationDays.toNumber()
+    : packageDetails.durationDays;
+  if (typeof durationDays !== 'number' || !Number.isInteger(durationDays)) {
+    throw new ApiError('SERVICE_ERROR', 'Stored tour duration is invalid.');
+  }
+  return {
+    packageId: packageId.toHexString(),
+    title: packageDetails.title as string,
+    destination: packageDetails.destination as string,
+    durationDays,
+    inclusions: (packageDetails.inclusions as string[]) ?? [],
+    days: await listItineraryDays(ctx.db, packageId.toHexString()),
+  };
 });
 
 export const lifecycle = scoped('either', async (request, ctx) => {

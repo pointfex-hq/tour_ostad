@@ -34,8 +34,16 @@ function fieldLabel(name: string): string {
 }
 
 function fieldMessage(name: string, detail: string): string {
-  if (name === 'mobile') return 'Enter a valid Bangladesh mobile number.';
-  if (name === 'email' && /email/i.test(detail)) return 'Enter a valid email address.';
+  if (name === 'mobile' && !/already registered|already uses/i.test(detail)) {
+    return 'Enter a valid Bangladesh mobile number.';
+  }
+  if (
+    name === 'email' &&
+    /email/i.test(detail) &&
+    !/already registered|already uses/i.test(detail)
+  ) {
+    return 'Enter a valid email address.';
+  }
   if (name === 'password' && /too small|minimum|at least/i.test(detail)) {
     return 'Password must be at least 8 characters.';
   }
@@ -97,9 +105,10 @@ export function getAuthErrorFeedback(
     return {
       kind: 'error',
       title: 'Account already exists',
-      message: 'An account already uses this email or mobile number. Sign in or use different details.',
+      message: serverMessage || 'An account already uses this email or mobile number. Sign in or use different details.',
       code: errorCode,
       referenceId,
+      fields: fieldErrors,
     };
   }
   if (errorCode === 'RATE_LIMITED') {

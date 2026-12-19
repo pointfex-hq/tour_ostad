@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useLanguage } from '@/components/language-provider';
+import { api } from '@/lib/api-client';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
+import { mapAccountProfile, USER_PROFILE_SYNC_EVENT } from '@/lib/user-account';
 import { logoutUser } from '@/lib/user-auth';
 import {
   DEFAULT_USER_PROFILE,
@@ -25,20 +28,55 @@ export default function AccountLayout({
   const pathname = usePathname();
   const { language, setLanguage, t } = useLanguage();
   const [openPath, setOpenPath] = useState<string | null>(null);
-  const [profile, setProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
+  const [profile, setProfile] = useState<UserProfile>(
+    USE_MOCK_API
+      ? DEFAULT_USER_PROFILE
+      : {
+          ...DEFAULT_USER_PROFILE,
+          fullName: '',
+          email: '',
+          mobile: '',
+          memberSince: '',
+          memberTier: 'Traveller',
+        },
+  );
+  const [profileError, setProfileError] = useState('');
 
   const open = openPath === pathname;
   useEffect(() => {
-    const sync = () =>
-      setProfile(readStore(USER_STORE_KEYS.profile, DEFAULT_USER_PROFILE));
+    let active = true;
+    const sync = () => {
+      if (USE_MOCK_API) {
+        setProfile(readStore(USER_STORE_KEYS.profile, DEFAULT_USER_PROFILE));
+        setProfileError('');
+        return;
+      }
+      api.accountProfile()
+        .then((account) => {
+          if (active) {
+            setProfile((current) => mapAccountProfile(account, current));
+            setProfileError('');
+          }
+        })
+        .catch((error: unknown) => {
+          if (!active) return;
+          setProfile((current) => ({ ...current, fullName: t('Profile unavailable') }));
+          setProfileError(getErrorMessage(error, t('Could not load your profile.')));
+        });
+    };
     sync();
     window.addEventListener(STORE_EVENT, sync);
     window.addEventListener('storage', sync);
+    window.addEventListener(USER_PROFILE_SYNC_EVENT, sync);
+    window.addEventListener('focus', sync);
     return () => {
+      active = false;
       window.removeEventListener(STORE_EVENT, sync);
       window.removeEventListener('storage', sync);
+      window.removeEventListener(USER_PROFILE_SYNC_EVENT, sync);
+      window.removeEventListener('focus', sync);
     };
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!open) return;
@@ -112,6 +150,7 @@ export default function AccountLayout({
               <div className="profile-links-head">
                 <strong>{profile.fullName}</strong>
                 <small>{t(profile.memberTier)}</small>
+                {profileError && <small role="alert">{profileError}</small>}
               </div>
               <Link href="/account/settings">{t('My profile & settings')}</Link>
               <Link href="/account/bookings">{t('My bookings')}</Link>
@@ -139,4 +178,20 @@ export default function AccountLayout({
       {children}
     </div>
   );
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error) return error.message;
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'error' in error &&
+    typeof error.error === 'object' &&
+    error.error !== null &&
+    'message' in error.error &&
+    typeof error.error.message === 'string'
+  ) {
+    return error.error.message;
+  }
+  return fallback;
 }

@@ -1,6 +1,7 @@
-import { Booking, Tour, User } from './types';
+import { Booking, PublicCatalogPackage, Tour, User } from './types';
 import { demoBooking, demoUser, tours } from './mock-data';
 import { USE_MOCK_API } from './runtime-mode';
+import type { AccountBookingRecord, AccountPaymentRecord, AccountProfileRecord } from './user-account';
 
 export type ApiError = { error: { code: string; message: string; fields?: Record<string, string>; correlationId?: string } };
 export type ApiOptions = RequestInit & {
@@ -111,9 +112,17 @@ async function mockRequest<T>(path: string, options: ApiOptions): Promise<T> {
 export const api = {
   home: () => apiFetch<{ featuredPackages: Tour[]; upcomingDepartures: unknown[] }>('/home'),
   packages: () => apiFetch<Tour[]>('/packages'),
+  publicCatalogPackages: () => apiFetch<PublicCatalogPackage[]>('/packages?pageSize=100'),
   packageBySlug: (slug: string) => apiFetch<Tour>(`/packages/${slug}`),
   me: () => apiFetch<User>('/me'),
   bookings: () => apiFetch<Booking[]>('/bookings'),
+  accountBookings: () => apiFetch<AccountBookingRecord[]>('/bookings', { refreshSessionOnUnauthorized: true }),
+  accountPayments: () => apiFetch<AccountPaymentRecord[]>('/payments', { refreshSessionOnUnauthorized: true }),
+  accountProfile: () => apiFetch<AccountProfileRecord>('/me', { refreshSessionOnUnauthorized: true }),
+  updateAccountProfile: (payload: Record<string, unknown>) => apiFetch<AccountProfileRecord>('/me', { method: 'PATCH', body: JSON.stringify(payload), refreshSessionOnUnauthorized: true }),
+  updateAccountPassword: (currentPassword: string, newPassword: string) => apiFetch<{ changed: true }>('/me/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }), refreshSessionOnUnauthorized: true }),
+  savedTours: () => apiFetch<string[]>('/me/saved-tours', { refreshSessionOnUnauthorized: true }),
+  updateSavedTour: (slug: string, saved: boolean) => apiFetch<string[]>('/me/saved-tours', { method: 'PATCH', body: JSON.stringify({ slug, saved }), refreshSessionOnUnauthorized: true }),
   createHold: (payload: unknown) => apiFetch<Booking>('/bookings/holds', { method: 'POST', body: JSON.stringify(payload), idempotencyKey: crypto.randomUUID() }),
   initPayment: (bookingId: string, paymentType: 'Full') => apiFetch<{ paymentId: string; tranId: string; amount: number; gatewayUrl: string }>('/payments/init', { method: 'POST', body: JSON.stringify({ bookingId, paymentType }), idempotencyKey: crypto.randomUUID(), forceLive: true })
 };

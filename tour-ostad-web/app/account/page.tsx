@@ -4,6 +4,14 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { UserShell } from '@/components/user-shell';
 import { useLanguage } from '@/components/language-provider';
+import { api } from '@/lib/api-client';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
+import {
+  mapAccountBooking,
+  mapAccountPayment,
+  mapAccountProfile,
+  mapCompletedBookingToHistory,
+} from '@/lib/user-account';
 import {
   DEFAULT_USER_BOOKINGS,
   DEFAULT_USER_HISTORY,
@@ -21,20 +29,77 @@ import {
 
 export default function UserOverviewPage() {
   const { t, formatNumber, localizeDigits } = useLanguage();
-  const [profile, setProfile] = useState<UserProfile>(DEFAULT_USER_PROFILE);
+  const [profile, setProfile] = useState<UserProfile>(
+    USE_MOCK_API
+      ? DEFAULT_USER_PROFILE
+      : {
+          ...DEFAULT_USER_PROFILE,
+          fullName: '',
+          email: '',
+          mobile: '',
+          memberSince: '',
+          memberTier: 'Traveller',
+        },
+  );
   const [bookings, setBookings] = useState<UserBookingItem[]>(
-    DEFAULT_USER_BOOKINGS,
+    USE_MOCK_API ? DEFAULT_USER_BOOKINGS : [],
   );
   const [payments, setPayments] = useState<UserPaymentItem[]>(
-    DEFAULT_USER_PAYMENTS,
+    USE_MOCK_API ? DEFAULT_USER_PAYMENTS : [],
   );
   const [history, setHistory] =
-    useState<UserTourHistoryItem[]>(DEFAULT_USER_HISTORY);
+    useState<UserTourHistoryItem[]>(
+      USE_MOCK_API ? DEFAULT_USER_HISTORY : [],
+    );
   const [savedSlugs, setSavedSlugs] = useState<string[]>(
-    DEFAULT_USER_SAVED_SLUGS,
+    USE_MOCK_API ? DEFAULT_USER_SAVED_SLUGS : [],
   );
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
+    if (!USE_MOCK_API) {
+      let active = true;
+      setProfile((current) => ({
+        ...current,
+        fullName: '',
+        email: '',
+        mobile: '',
+        memberTier: 'Traveller',
+      }));
+      setBookings([]);
+      setPayments([]);
+      setHistory([]);
+      setSavedSlugs([]);
+      Promise.all([
+        api.accountProfile(),
+        api.accountBookings(),
+        api.accountPayments(),
+        api.savedTours(),
+      ])
+        .then(([account, bookingRecords, paymentRecords, saved]) => {
+          if (!active) return;
+          setProfile((current) => mapAccountProfile(account, current));
+          setBookings(bookingRecords.map(mapAccountBooking));
+          setPayments(paymentRecords.map(mapAccountPayment));
+          setHistory(
+            bookingRecords
+              .map(mapCompletedBookingToHistory)
+              .filter((trip): trip is UserTourHistoryItem => Boolean(trip)),
+          );
+          setSavedSlugs(saved);
+        })
+        .catch((error: unknown) => {
+          if (active) setLoadError(getErrorMessage(error, t('Could not load your account summary.')));
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
+
     const sync = () => {
       setProfile(readStore(USER_STORE_KEYS.profile, DEFAULT_USER_PROFILE));
       setBookings(readStore(USER_STORE_KEYS.bookings, DEFAULT_USER_BOOKINGS));
@@ -43,6 +108,7 @@ export default function UserOverviewPage() {
       setSavedSlugs(
         readStore(USER_STORE_KEYS.saved, DEFAULT_USER_SAVED_SLUGS),
       );
+      setLoading(false);
     };
     sync();
     window.addEventListener(STORE_EVENT, sync);
@@ -51,10 +117,13 @@ export default function UserOverviewPage() {
       window.removeEventListener(STORE_EVENT, sync);
       window.removeEventListener('storage', sync);
     };
-  }, []);
+  }, [t]);
 
   const upcomingBookings = bookings.filter(
-    (b) => b.status === 'Confirmed' || b.status === 'Pending SSLCommerz',
+    (b) =>
+      b.status === 'Pending' ||
+      b.status === 'Confirmed' ||
+      b.status === 'Pending SSLCommerz',
   );
   const nextTrip = upcomingBookings[0] ?? bookings[0];
   const totalSpent = payments
@@ -123,7 +192,7 @@ export default function UserOverviewPage() {
   return (
     <UserShell
       eyebrow={`${t('Traveller Dashboard')} · ${t(profile.memberTier)}`}
-      title={`${t('Welcome back,')} ${profile.fullName}`}
+      title={loading ? t('Loading account…') : `${t('Welcome back,')} ${profile.fullName}`}
       subtitle={t(
         'Your Bangladesh journey with Tour Ostad — upcoming departures, past group memories, SSLCommerz receipts, and saved itineraries.',
       )}
@@ -133,6 +202,11 @@ export default function UserOverviewPage() {
         </Link>
       }
     >
+      {loadError && (
+        <p className="admin-toast is-error" role="alert">
+          {loadError}
+        </p>
+      )}
       {/* 4 KPI Summary Cards */}
       <div className="admin-kpi-grid">
         <div className="admin-kpi-card">
@@ -246,44 +320,50 @@ export default function UserOverviewPage() {
                 </div>
               </div>
 
-              <div className="admin-bar-row">
-                <div className="admin-bar-head">
-                  <span>{t('Hills & Valleys')}</span>
-                  <strong>{localizeDigits(80)}%</strong>
+              {USE_MOCK_API && (
+                <div className="admin-bar-row">
+                  <div className="admin-bar-head">
+                    <span>{t('Hills & Valleys')}</span>
+                    <strong>{localizeDigits(80)}%</strong>
+                  </div>
+                  <div className="admin-bar-track">
+                    <span
+                      className="admin-bar-fill is-mint"
+                      style={{ width: '80%' }}
+                    />
+                  </div>
                 </div>
-                <div className="admin-bar-track">
-                  <span
-                    className="admin-bar-fill is-mint"
-                    style={{ width: '80%' }}
-                  />
-                </div>
-              </div>
+              )}
 
-              <div className="admin-bar-row">
-                <div className="admin-bar-head">
-                  <span>{t('Islands & Coast')}</span>
-                  <strong>{localizeDigits(65)}%</strong>
+              {USE_MOCK_API && (
+                <div className="admin-bar-row">
+                  <div className="admin-bar-head">
+                    <span>{t('Islands & Coast')}</span>
+                    <strong>{localizeDigits(65)}%</strong>
+                  </div>
+                  <div className="admin-bar-track">
+                    <span
+                      className="admin-bar-fill is-sky"
+                      style={{ width: '65%' }}
+                    />
+                  </div>
                 </div>
-                <div className="admin-bar-track">
-                  <span
-                    className="admin-bar-fill is-sky"
-                    style={{ width: '65%' }}
-                  />
-                </div>
-              </div>
+              )}
 
-              <div className="admin-bar-row">
-                <div className="admin-bar-head">
-                  <span>{t('Haor & Tea Trails')}</span>
-                  <strong>{localizeDigits(90)}%</strong>
+              {USE_MOCK_API && (
+                <div className="admin-bar-row">
+                  <div className="admin-bar-head">
+                    <span>{t('Haor & Tea Trails')}</span>
+                    <strong>{localizeDigits(90)}%</strong>
+                  </div>
+                  <div className="admin-bar-track">
+                    <span
+                      className="admin-bar-fill is-amber"
+                      style={{ width: '90%' }}
+                    />
+                  </div>
                 </div>
-                <div className="admin-bar-track">
-                  <span
-                    className="admin-bar-fill is-amber"
-                    style={{ width: '90%' }}
-                  />
-                </div>
-              </div>
+              )}
             </div>
           </div>
         </section>
@@ -371,11 +451,27 @@ export default function UserOverviewPage() {
               >
                 {t('View full tour details →')}
               </Link>
-              {nextTrip.status === 'Pending SSLCommerz' && (
-                <Link href="/checkout/bkg-2618" className="primary-button">
+              {(nextTrip.status === 'Pending' ||
+                nextTrip.status === 'Pending SSLCommerz') && (
+                <Link
+                  href={
+                    USE_MOCK_API
+                      ? '/checkout/bkg-2618'
+                      : `/checkout/${nextTrip.id}`
+                  }
+                  className="primary-button"
+                >
                   {t('Complete SSLCommerz payment →')}
                 </Link>
               )}
+            </div>
+          )}
+          {!nextTrip && !loading && (
+            <div className="admin-notif-empty">
+              <p>{t('You do not have any upcoming bookings yet.')}</p>
+              <Link href="/account/tours" className="primary-button">
+                {t('Explore tours →')}
+              </Link>
             </div>
           )}
         </section>
@@ -404,7 +500,9 @@ export default function UserOverviewPage() {
               <div className="user-tour-cover">
                 <img src={trip.coverImage} alt={t(trip.tourTitle)} />
                 <span className="user-tour-tag">
-                  ★ {localizeDigits(trip.rating)}/{localizeDigits(5)}
+                  {trip.rating > 0
+                    ? `★ ${localizeDigits(trip.rating)}/${localizeDigits(5)}`
+                    : t('Completed')}
                 </span>
               </div>
               <div className="user-tour-body">
@@ -413,7 +511,11 @@ export default function UserOverviewPage() {
                   {localizeDigits(trip.durationDays)} {t('days')}
                 </span>
                 <h3>{t(trip.tourTitle)}</h3>
-                <p>“{trip.review}”</p>
+                <p>
+                  {trip.review
+                    ? `“${trip.review}”`
+                    : t('Trip completed with Tour Ostad.')}
+                </p>
                 <div className="user-tour-price-row">
                   <small style={{ color: 'var(--muted)', fontWeight: 600 }}>
                     {t('Lead guide')}: {trip.leadGuide}
@@ -424,6 +526,11 @@ export default function UserOverviewPage() {
             </article>
           ))}
         </div>
+        {history.length === 0 && !loading && (
+          <div className="admin-notif-empty">
+            <p>{t('Completed trips will appear here after your departures.')}</p>
+          </div>
+        )}
       </section>
 
       {/* Quick Access Cards Grid */}
@@ -468,4 +575,20 @@ export default function UserOverviewPage() {
       </section>
     </UserShell>
   );
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error) return error.message;
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'error' in error &&
+    typeof error.error === 'object' &&
+    error.error !== null &&
+    'message' in error.error &&
+    typeof error.error.message === 'string'
+  ) {
+    return error.error.message;
+  }
+  return fallback;
 }

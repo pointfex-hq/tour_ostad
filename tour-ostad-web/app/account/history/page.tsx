@@ -3,6 +3,11 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { UserShell } from '@/components/user-shell';
 import { useLanguage } from '@/components/language-provider';
+import { api } from '@/lib/api-client';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
+import {
+  mapCompletedBookingToHistory,
+} from '@/lib/user-account';
 import {
   DEFAULT_USER_HISTORY,
   readStore,
@@ -14,15 +19,49 @@ import {
 export default function UserTourHistoryPage() {
   const { t, formatNumber, localizeDigits } = useLanguage();
   const [history, setHistory] =
-    useState<UserTourHistoryItem[]>(DEFAULT_USER_HISTORY);
+    useState<UserTourHistoryItem[]>(
+      USE_MOCK_API ? DEFAULT_USER_HISTORY : [],
+    );
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draftRating, setDraftRating] = useState(5);
   const [draftReview, setDraftReview] = useState('');
   const [toast, setToast] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
-    setHistory(readStore(USER_STORE_KEYS.history, DEFAULT_USER_HISTORY));
-  }, []);
+    if (USE_MOCK_API) {
+      setHistory(readStore(USER_STORE_KEYS.history, DEFAULT_USER_HISTORY));
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+    api.accountBookings()
+      .then((records) => {
+        if (!active) return;
+        setHistory(
+          records
+            .map(mapCompletedBookingToHistory)
+            .filter((trip): trip is UserTourHistoryItem => Boolean(trip)),
+        );
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setLoadError(
+            error instanceof Error
+              ? error.message
+              : t('Could not load your completed trips.'),
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [t]);
 
   function openMemories(item: UserTourHistoryItem) {
     setActiveId(item.id);
@@ -34,6 +73,7 @@ export default function UserTourHistoryPage() {
   function saveReview(event: FormEvent) {
     event.preventDefault();
     if (!activeId) return;
+    if (!USE_MOCK_API) return;
     const next = history.map((item) =>
       item.id === activeId
         ? { ...item, rating: draftRating, review: draftReview.trim() || item.review }
@@ -65,9 +105,11 @@ export default function UserTourHistoryPage() {
 
   const totalDays = history.reduce((sum, item) => sum + item.durationDays, 0);
   const destinationsCount = new Set(history.map((item) => item.destination)).size;
-  const avgRating = history.length
+  const ratedTrips = history.filter((item) => item.rating > 0);
+  const avgRating = ratedTrips.length
     ? (
-        history.reduce((sum, item) => sum + item.rating, 0) / history.length
+        ratedTrips.reduce((sum, item) => sum + item.rating, 0) /
+        ratedTrips.length
       ).toFixed(1)
     : '—';
 
@@ -76,9 +118,14 @@ export default function UserTourHistoryPage() {
       eyebrow={t('Past Adventures & Reviews')}
       title={t('Tour history')}
       subtitle={t(
-        'Every journey you have completed with Tour Ostad — relive trip highlights, see your guide, and share your personal rating.',
+        'Every journey you have completed with Tour Ostad — review your past trips and share a rating in demo mode.',
       )}
     >
+      {loadError && (
+        <p className="admin-toast is-error" role="alert">
+          {loadError}
+        </p>
+      )}
       <div className="admin-kpi-grid">
         <div className="admin-kpi-card">
           <div className="admin-kpi-top">
@@ -130,7 +177,9 @@ export default function UserTourHistoryPage() {
             <div className="user-tour-cover">
               <img src={trip.coverImage} alt={t(trip.tourTitle)} />
               <span className="user-tour-tag">
-                ★ {localizeDigits(trip.rating)}/{localizeDigits(5)}
+                {trip.rating > 0
+                  ? `★ ${localizeDigits(trip.rating)}/${localizeDigits(5)}`
+                  : t('Completed')}
               </span>
             </div>
 
@@ -143,7 +192,11 @@ export default function UserTourHistoryPage() {
                 {localizeDigits(trip.durationDays)} {t('days')}
               </span>
               <h3>{t(trip.tourTitle)}</h3>
-              <p>“{trip.review}”</p>
+              <p>
+                {trip.review
+                  ? `“${trip.review}”`
+                  : t('Trip completed with Tour Ostad.')}
+              </p>
 
               <div
                 style={{
@@ -171,13 +224,23 @@ export default function UserTourHistoryPage() {
                   className="text-link"
                   onClick={() => openMemories(trip)}
                 >
-                  {t('View memories & review')}
+                  {t(USE_MOCK_API ? 'View memories & review' : 'View trip details')}
                 </button>
               </div>
             </div>
           </article>
         ))}
       </div>
+      {loading && (
+        <div className="admin-notif-empty" role="status">
+          <p>{t('Loading completed trips…')}</p>
+        </div>
+      )}
+      {!loading && history.length === 0 && !loadError && (
+        <div className="admin-notif-empty">
+          <p>{t('Completed trips will appear here after your departures.')}</p>
+        </div>
+      )}
 
       {/* Trip Memories & Review Editor Modal */}
       {activeTrip && (
@@ -254,32 +317,36 @@ export default function UserTourHistoryPage() {
                 </ul>
               </div>
 
-              <div className="admin-modal-section is-amber">
-                <div className="admin-modal-section-title">
-                  {t('Your personal rating & review')}
+              {USE_MOCK_API ? (
+                <div className="admin-modal-section is-amber">
+                  <div className="admin-modal-section-title">
+                    {t('Your personal rating & review')}
+                  </div>
+                  <div className="user-star-picker" role="group" aria-label="Rating">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        className={`user-star-btn${star <= draftRating ? ' is-active' : ''}`}
+                        onClick={() => setDraftRating(star)}
+                        aria-label={`${star} stars`}
+                      >
+                        ★
+                      </button>
+                    ))}
+                  </div>
+                  <label className="admin-field">
+                    <span>{t('Your personal rating & review')}</span>
+                    <textarea
+                      rows={3}
+                      value={draftReview}
+                      onChange={(e) => setDraftReview(e.target.value)}
+                    />
+                  </label>
                 </div>
-                <div className="user-star-picker" role="group" aria-label="Rating">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <button
-                      key={star}
-                      type="button"
-                      className={`user-star-btn${star <= draftRating ? ' is-active' : ''}`}
-                      onClick={() => setDraftRating(star)}
-                      aria-label={`${star} stars`}
-                    >
-                      ★
-                    </button>
-                  ))}
-                </div>
-                <label className="admin-field">
-                  <span>{t('Your personal rating & review')}</span>
-                  <textarea
-                    rows={3}
-                    value={draftReview}
-                    onChange={(e) => setDraftReview(e.target.value)}
-                  />
-                </label>
-              </div>
+              ) : (
+                <p>{t('Trip reviews are not available yet.')}</p>
+              )}
 
               <div
                 style={{
@@ -293,11 +360,13 @@ export default function UserTourHistoryPage() {
                   className="soft-button"
                   onClick={() => setActiveId(null)}
                 >
-                  {t('Cancel')}
+                  {t('Close')}
                 </button>
-                <button type="submit" className="primary-button">
-                  {t('Save review')}
-                </button>
+                {USE_MOCK_API && (
+                  <button type="submit" className="primary-button">
+                    {t('Save review')}
+                  </button>
+                )}
               </div>
             </form>
           </div>

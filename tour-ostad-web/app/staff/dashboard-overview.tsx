@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { tours } from '@/lib/mock-data';
 import { travellerManifest } from './manifest/roster';
 import { useLanguage } from '@/components/language-provider';
+import { apiFetch, type ApiError } from '@/lib/api-client';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
 
 type ChecklistTask = {
   id: string;
@@ -65,7 +67,198 @@ const STATUS_LABELS: Record<CheckpointStatus, string> = {
   upcoming: 'Upcoming',
 };
 
+type AssignedDeparture = {
+  id: string;
+  tourTitle: string;
+  destination: string;
+  startDate: string;
+  endDate: string;
+  meetingPoint: string;
+  status: string;
+  capacity: number;
+  confirmedSeats: number;
+  assignmentRole: string;
+};
+
+type LiveTask = {
+  id: string;
+  departureId: string | null;
+  title: string;
+  status: 'Pending' | 'InProgress' | 'Completed' | 'Blocked';
+  priority: string;
+  dueAt: string;
+};
+
+type LiveParticipant = { arrivalStatus: string };
+type LiveCheckpoint = { status: CheckpointStatus };
+type CheckpointFeed = { checkpoints: LiveCheckpoint[] };
+
+function liveError(error: unknown) {
+  return (error as ApiError)?.error?.message ?? 'Could not load live staff data.';
+}
+
+function LiveDashboardOverview() {
+  const { t, localizeDigits } = useLanguage();
+  const [departures, setDepartures] = useState<AssignedDeparture[]>([]);
+  const [tasks, setTasks] = useState<LiveTask[]>([]);
+  const [selectedId, setSelectedId] = useState('');
+  const [participants, setParticipants] = useState<LiveParticipant[]>([]);
+  const [checkpoints, setCheckpoints] = useState<LiveCheckpoint[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const [metricsLoading, setMetricsLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  async function loadWorkspace(isRefresh = false) {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+    setError('');
+    try {
+      const assigned = await apiFetch<AssignedDeparture[]>('/staff/my-departures');
+      setDepartures(assigned);
+      setSelectedId((current) =>
+        assigned.some((departure) => departure.id === current)
+          ? current
+          : assigned[0]?.id ?? '',
+      );
+      setRefreshVersion((current) => current + 1);
+    } catch (cause) {
+      setError(liveError(cause));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadWorkspace();
+  }, []);
+
+  useEffect(() => {
+    if (!selectedId) {
+      setTasks([]);
+      setParticipants([]);
+      setCheckpoints([]);
+      setMetricsLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setMetricsLoading(true);
+    setTasks([]);
+    setParticipants([]);
+    setCheckpoints([]);
+    Promise.all([
+      apiFetch<LiveTask[]>(`/tasks?departureId=${encodeURIComponent(selectedId)}`, {
+        signal: controller.signal,
+      }),
+      apiFetch<LiveParticipant[]>(`/departures/${selectedId}/manifest`, {
+        signal: controller.signal,
+      }),
+      apiFetch<CheckpointFeed>(`/departures/${selectedId}/checkpoints`, {
+        signal: controller.signal,
+      }),
+    ])
+      .then(([departureTasks, manifest, feed]) => {
+        setTasks(departureTasks);
+        setParticipants(manifest);
+        setCheckpoints(feed.checkpoints);
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setError(liveError(cause));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setMetricsLoading(false);
+      });
+    return () => controller.abort();
+  }, [selectedId, refreshVersion]);
+
+  const departure = departures.find((item) => item.id === selectedId);
+  const departureTasks = tasks;
+  const completedTasks = departureTasks.filter((item) => item.status === 'Completed').length;
+  const arrived = participants.filter((person) => person.arrivalStatus === 'Present').length;
+  const completedCheckpoints = checkpoints.filter((item) => item.status === 'done').length;
+  const progress = (complete: number, total: number) =>
+    total ? Math.round((complete / total) * 100) : 0;
+  const cards = [
+    { href: '/staff/checklist', label: 'Departure checklist', value: `${completedTasks}/${departureTasks.length}`, detail: 'Assigned tasks' },
+    { href: '/staff/manifest', label: 'Travellers', value: `${arrived}/${participants.length}`, detail: 'Marked present' },
+    { href: '/staff/checkpoints', label: 'Journey checkpoints', value: `${completedCheckpoints}/${checkpoints.length}`, detail: 'Completed' },
+  ];
+
+  if (loading) {
+    return <section className="page-shell staff-page"><p role="status">Loading assigned departures…</p></section>;
+  }
+
+  return (
+    <section className="page-shell staff-page">
+      <div className="staff-top">
+        <div className="staff-top-copy">
+          <span className="staff-live-badge"><i aria-hidden="true" /> Live staff workspace</span>
+          <h1>{departure?.tourTitle ?? t('Staff dashboard')}</h1>
+          <p>
+            {departure
+              ? `${departure.destination} · ${new Date(departure.startDate).toLocaleDateString()} – ${new Date(departure.endDate).toLocaleDateString()} · ${departure.meetingPoint}`
+              : t('Your assigned tour departures and field operations appear here.')}
+          </p>
+        </div>
+        <button type="button" className="primary-button" disabled={refreshing} onClick={() => void loadWorkspace(true)}>
+          {refreshing ? 'Refreshing…' : 'Refresh live data'}
+        </button>
+      </div>
+
+      {error && <p role="alert">{error}</p>}
+      {!departures.length ? (
+        <div className="staff-card">
+          <h2>No assigned departures</h2>
+          <p>Ask an administrator to assign you to a tour departure before accessing field operations.</p>
+        </div>
+      ) : (
+        <>
+          <label className="form-field" style={{ maxWidth: 520 }}>
+            <span>Assigned tour departure</span>
+            <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
+              {departures.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.tourTitle} · {new Date(item.startDate).toLocaleDateString()} · {item.meetingPoint}
+                </option>
+              ))}
+            </select>
+          </label>
+          {departure && (
+            <div className="field-summary">
+              <div className="kpi-card kpi-teal"><span className="kpi-label">Assignment role</span><b>{departure.assignmentRole}</b></div>
+              <div className="kpi-card kpi-sky"><span className="kpi-label">Departure status</span><b>{departure.status}</b></div>
+              <div className="kpi-card kpi-mint"><span className="kpi-label">Confirmed seats</span><b>{localizeDigits(departure.confirmedSeats)} / {localizeDigits(departure.capacity)}</b></div>
+            </div>
+          )}
+          <div className="field-summary">
+            {metricsLoading ? <p role="status">Syncing departure activity…</p> : cards.map((card, index) => (
+              <Link className={`kpi-card ${['kpi-teal', 'kpi-sky', 'kpi-mint', 'kpi-amber'][index]}`} href={card.href} key={card.href}>
+                <span className="kpi-label">{t(card.label)}</span>
+                <b>{localizeDigits(card.value)}</b>
+                <small>{t(card.detail)}</small>
+              </Link>
+            ))}
+          </div>
+          {!metricsLoading && (
+            <div className="staff-card">
+              <h2>Departure readiness</h2>
+              <p>Tasks {progress(completedTasks, departureTasks.length)}% · Guest arrival {progress(arrived, participants.length)}% · Route {progress(completedCheckpoints, checkpoints.length)}%</p>
+              <p>{departureTasks.filter((task) => task.status !== 'Completed').length} tasks remaining · {participants.length - arrived} travellers awaiting check-in · {checkpoints.length - completedCheckpoints} checkpoints not complete</p>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 export function StaffDashboardOverview() {
+  return USE_MOCK_API ? <DemoDashboardOverview /> : <LiveDashboardOverview />;
+}
+
+function DemoDashboardOverview() {
   const { t, localizeDigits } = useLanguage();
   const tour = tours[0];
   const trip = tour.departures[0];

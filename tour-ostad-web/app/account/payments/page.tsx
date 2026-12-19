@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { UserShell } from '@/components/user-shell';
 import { AdminTable } from '@/components/admin-shell';
 import { useLanguage } from '@/components/language-provider';
+import { api } from '@/lib/api-client';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
+import { mapAccountPayment } from '@/lib/user-account';
 import {
   DEFAULT_USER_PAYMENTS,
   readStore,
@@ -14,16 +17,36 @@ import {
 export default function UserPaymentsPage() {
   const { t, formatNumber, localizeDigits } = useLanguage();
   const [payments, setPayments] = useState<UserPaymentItem[]>(
-    DEFAULT_USER_PAYMENTS,
+    USE_MOCK_API ? DEFAULT_USER_PAYMENTS : [],
   );
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'All' | 'Paid' | 'Refunded'>('All');
   const [activeId, setActiveId] = useState<string | null>(null);
   const [toast, setToast] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
-    setPayments(readStore(USER_STORE_KEYS.payments, DEFAULT_USER_PAYMENTS));
-  }, []);
+    if (USE_MOCK_API) {
+      setPayments(readStore(USER_STORE_KEYS.payments, DEFAULT_USER_PAYMENTS));
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    api.accountPayments()
+      .then((records) => {
+        if (active) setPayments(records.map(mapAccountPayment));
+      })
+      .catch((error: unknown) => {
+        if (active) setLoadError(getErrorMessage(error, t('Could not load your payment history.')));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [t]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -66,7 +89,7 @@ export default function UserPaymentsPage() {
 
   function downloadReceipt(pay: UserPaymentItem) {
     const lines = [
-      'TOUR OSTAD — OFFICIAL SSLCOMMERZ RECEIPT',
+      'TOUR OSTAD — PAYMENT RECEIPT',
       '========================================',
       `Transaction ID : ${pay.transactionId}`,
       `Booking Ref    : #${pay.bookingRef}`,
@@ -75,10 +98,7 @@ export default function UserPaymentsPage() {
       `Gateway        : ${pay.method} (${pay.channel})`,
       `Status         : ${pay.status}`,
       '----------------------------------------',
-      `Adult Fare     : ${pay.breakdown.adultQty} x BDT ${pay.breakdown.adultRate.toLocaleString()}`,
-      `Child Fare     : ${pay.breakdown.childQty} x BDT ${pay.breakdown.childRate.toLocaleString()}`,
-      `Gateway Fee    : BDT ${pay.breakdown.gatewayFee}`,
-      `TOTAL SETTLED  : BDT ${pay.amountBdt.toLocaleString()}`,
+      `AMOUNT         : BDT ${pay.amountBdt.toLocaleString()}`,
       '========================================',
       'Thank you for travelling with Tour Ostad!',
     ].join('\n');
@@ -94,10 +114,10 @@ export default function UserPaymentsPage() {
 
   return (
     <UserShell
-      eyebrow={t('SSLCommerz Billing & Receipts')}
+      eyebrow={t('Billing & Receipts')}
       title={t('Payment history')}
       subtitle={t(
-        'Complete record of all your SSLCommerz payments, verified transaction IDs, and downloadable trip invoices.',
+        'Review your payment records, transaction IDs, and downloadable receipts.',
       )}
     >
       <div className="admin-kpi-grid">
@@ -136,6 +156,11 @@ export default function UserPaymentsPage() {
       </div>
 
       <section className="admin-card">
+        {loadError && (
+          <p className="admin-toast is-error" role="alert">
+            {loadError}
+          </p>
+        )}
         <div className="admin-toolbar">
           <div className="admin-search-wrap">
             <span className="admin-search-icon" aria-hidden="true">
@@ -182,7 +207,11 @@ export default function UserPaymentsPage() {
             </tr>
           </thead>
           <tbody>
-            {visible.map((pay) => (
+            {loading ? (
+              <tr><td colSpan={7}>{t('Loading payments…')}</td></tr>
+            ) : visible.length === 0 ? (
+              <tr><td colSpan={7}>{t('No payments found.')}</td></tr>
+            ) : visible.map((pay) => (
               <tr key={pay.id}>
                 <td>
                   <b style={{ fontFamily: 'monospace' }}>{pay.transactionId}</b>
@@ -198,7 +227,7 @@ export default function UserPaymentsPage() {
                 </td>
                 <td>
                   <span
-                    className={`admin-badge ${pay.status === 'Paid' ? 'is-teal' : 'is-amber'}`}
+                    className={`admin-badge ${pay.status === 'Paid' ? 'is-teal' : pay.status === 'Refunded' ? 'is-amber' : 'is-cancelled'}`}
                   >
                     {t(pay.status)}
                   </span>
@@ -240,7 +269,7 @@ export default function UserPaymentsPage() {
                   {t(activePayment.status)}
                 </span>
                 <h3 id="payment-receipt-title">
-                  {t('Official SSLCommerz Receipt')}
+                  {t('Payment Receipt')}
                 </h3>
                 <p>
                   {activePayment.transactionId} · #{activePayment.bookingRef}
@@ -283,58 +312,9 @@ export default function UserPaymentsPage() {
 
               <div className="admin-modal-section">
                 <div className="admin-modal-section-title">
-                  {t('Fare breakdown')}
+                  {t('Payment amount')}
                 </div>
-                <div style={{ display: 'grid', gap: 8, fontSize: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>
-                      {t('Adult fare')} ({localizeDigits(activePayment.breakdown.adultQty)} × ৳{' '}
-                      {formatNumber(activePayment.breakdown.adultRate)})
-                    </span>
-                    <strong>
-                      ৳{' '}
-                      {formatNumber(
-                        activePayment.breakdown.adultQty *
-                          activePayment.breakdown.adultRate,
-                      )}
-                    </strong>
-                  </div>
-                  {activePayment.breakdown.childQty > 0 && (
-                    <div
-                      style={{ display: 'flex', justifyContent: 'space-between' }}
-                    >
-                      <span>
-                        {t('Child fare')} ({localizeDigits(activePayment.breakdown.childQty)} × ৳{' '}
-                        {formatNumber(activePayment.breakdown.childRate)})
-                      </span>
-                      <strong>
-                        ৳{' '}
-                        {formatNumber(
-                          activePayment.breakdown.childQty *
-                            activePayment.breakdown.childRate,
-                        )}
-                      </strong>
-                    </div>
-                  )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>{t('Gateway fee')}</span>
-                    <strong>{t('Free')}</strong>
-                  </div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      paddingTop: 10,
-                      borderTop: '1px solid #d5e8e2',
-                      fontSize: 16,
-                    }}
-                  >
-                    <strong>{t('Total settled')}</strong>
-                    <strong style={{ color: 'var(--admin-deep)' }}>
-                      ৳ {formatNumber(activePayment.amountBdt)}
-                    </strong>
-                  </div>
-                </div>
+                <strong>৳ {formatNumber(activePayment.amountBdt)}</strong>
               </div>
             </div>
 
@@ -359,4 +339,20 @@ export default function UserPaymentsPage() {
       )}
     </UserShell>
   );
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error) return error.message;
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'error' in error &&
+    typeof error.error === 'object' &&
+    error.error !== null &&
+    'message' in error.error &&
+    typeof error.error.message === 'string'
+  ) {
+    return error.error.message;
+  }
+  return fallback;
 }

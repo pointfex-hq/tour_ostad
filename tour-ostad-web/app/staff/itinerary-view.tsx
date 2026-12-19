@@ -12,6 +12,8 @@ import {
   STORE_KEYS,
   type AdminTourPackage,
 } from '@/lib/admin-store';
+import { apiFetch, type ApiError } from '@/lib/api-client';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
 
 type ScheduleSlot = {
   time: string;
@@ -234,6 +236,162 @@ const FIELD_BRIEFS: Record<string, FieldDayBrief[]> = {
   ],
 };
 
+type AssignedDeparture = {
+  id: string;
+  tourTitle: string;
+  destination: string;
+  startDate: string;
+  endDate: string;
+  meetingPoint: string;
+  capacity: number;
+  confirmedSeats: number;
+  assignmentRole: string;
+};
+
+type ItineraryDay = {
+  id: string;
+  dayNumber: number;
+  title: string;
+  body: string;
+  location: string | null;
+  slots: ScheduleSlot[];
+};
+
+type StaffItinerary = {
+  title: string;
+  destination: string;
+  durationDays: number;
+  inclusions: string[];
+  days: ItineraryDay[];
+};
+
+function apiErrorMessage(error: unknown) {
+  return (error as ApiError)?.error?.message ?? 'Could not load the tour itinerary.';
+}
+
+function LiveStaffItineraryView() {
+  const { t, language, localizeDigits } = useLanguage();
+  const [departures, setDepartures] = useState<AssignedDeparture[]>([]);
+  const [selectedId, setSelectedId] = useState('');
+  const [itinerary, setItinerary] = useState<StaffItinerary | null>(null);
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [loadingDepartures, setLoadingDepartures] = useState(true);
+  const [loadingItinerary, setLoadingItinerary] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiFetch<AssignedDeparture[]>('/staff/my-departures', { signal: controller.signal })
+      .then((rows) => {
+        setDepartures(rows);
+        setSelectedId(rows[0]?.id ?? '');
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setError(apiErrorMessage(cause));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingDepartures(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!selectedId) {
+      setItinerary(null);
+      return;
+    }
+    const controller = new AbortController();
+    setLoadingItinerary(true);
+    setError('');
+    apiFetch<StaffItinerary>(`/staff/my-departures/${selectedId}/itinerary`, {
+      signal: controller.signal,
+    })
+      .then((result) => {
+        setItinerary(result);
+        setSelectedDay(null);
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setError(apiErrorMessage(cause));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingItinerary(false);
+      });
+    return () => controller.abort();
+  }, [selectedId]);
+
+  const departure = departures.find((item) => item.id === selectedId);
+  const days = itinerary?.days ?? [];
+  const visibleDays = selectedDay === null
+    ? days
+    : days.filter((day) => day.dayNumber === selectedDay);
+
+  if (loadingDepartures) {
+    return <section className="page-shell staff-page"><p role="status">Loading assigned departures…</p></section>;
+  }
+
+  return (
+    <section className="page-shell staff-page staff-itinerary-page">
+      <Link className="staff-back-link" href="/staff"><span aria-hidden="true">←</span><span>{t('Back to dashboard')}</span></Link>
+      {error && <p role="alert">{error}</p>}
+      {!departures.length ? (
+        <div className="staff-card"><h1>No assigned departures</h1><p>Ask an administrator to assign you to a tour before viewing its itinerary.</p></div>
+      ) : (
+        <>
+          <div className="staff-top itinerary-hero">
+            <div className="staff-top-copy">
+              <span className="staff-live-badge"><i aria-hidden="true" /> {t(departure?.destination ?? '')} · {departure ? localizeDigits(departure.startDate.slice(0, 10)) : ''}</span>
+              <h1>{t('Tour itinerary')}</h1>
+              <p>{departure?.tourTitle} · {t('Meet-up at')} {departure?.meetingPoint}</p>
+            </div>
+            <label className="itinerary-tour-selector">
+              <span>{t('Tour departure')}</span>
+              <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
+                {departures.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.tourTitle} · {new Date(item.startDate).toLocaleDateString()}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {departure && (
+            <div className="field-summary itinerary-kpis">
+              <div className="kpi-card kpi-teal"><span className="kpi-label">{t('Duration')}</span><b>{localizeDigits(itinerary?.durationDays ?? 0)} {t('days')}</b><small>{departure.startDate.slice(0, 10)} – {departure.endDate.slice(0, 10)}</small></div>
+              <div className="kpi-card kpi-sky"><span className="kpi-label">{t('Meeting point')}</span><b className="kpi-text-val">{departure.meetingPoint}</b><small>{t('Assignment role')}: {departure.assignmentRole}</small></div>
+              <div className="kpi-card kpi-mint"><span className="kpi-label">{t('Group capacity')}</span><b>{localizeDigits(departure.confirmedSeats)} / {localizeDigits(departure.capacity)}</b><small>{t('Confirmed travellers')}</small></div>
+            </div>
+          )}
+          {itinerary?.inclusions.length ? <div className="staff-card"><strong>{t('Included in the tour')}</strong><p>{itinerary.inclusions.map((item) => t(item)).join(' · ')}</p></div> : null}
+          <div className="itinerary-board">
+            <div className="itinerary-board-head">
+              <div><div className="staff-eyebrow">{t('Day-by-day run sheet')}</div><h2>{itinerary?.title ?? departure?.tourTitle}</h2></div>
+              <div className="itinerary-day-tabs" role="group" aria-label={t('Day-by-day run sheet')}>
+                <button type="button" className={`itinerary-day-tab${selectedDay === null ? ' is-active' : ''}`} onClick={() => setSelectedDay(null)}>{t('All days')} ({localizeDigits(days.length)})</button>
+                {days.map((day) => <button key={day.id} type="button" className={`itinerary-day-tab${selectedDay === day.dayNumber ? ' is-active' : ''}`} onClick={() => setSelectedDay(day.dayNumber)}>{t('Day')} {localizeDigits(day.dayNumber)}</button>)}
+              </div>
+            </div>
+            {loadingItinerary ? <p role="status">Loading itinerary…</p> : !days.length ? <p>No itinerary has been published for this tour.</p> : (
+              <div className="staff-timeline">
+                {visibleDays.map((day) => (
+                  <article className="staff-timeline-item" key={day.id}>
+                    <div className="staff-timeline-rail" aria-hidden="true"><span className="staff-timeline-node">{localizeDigits(String(day.dayNumber).padStart(2, '0'))}</span></div>
+                    <div className="staff-day-card">
+                      <div className="staff-day-head"><div className="staff-day-badges"><span className="staff-day-pill">{t('Day')} {localizeDigits(day.dayNumber)}</span><span className="staff-date-label">{departure ? localizeDigits(formatDateBadge(departure.startDate, day.dayNumber - 1, language)) : ''}</span></div><h3>{day.title}</h3></div>
+                      <p className="staff-day-summary">{day.body}</p>
+                      {day.location && <p>{t('Location')}: {day.location}</p>}
+                      {day.slots.length > 0 && <div className="staff-schedule-list">{day.slots.map((slot) => <div className="staff-schedule-row" key={`${day.id}-${slot.time}`}><div className="schedule-time-col"><strong>{localizeDigits(slot.time)}</strong><span>{t(slot.window)}</span></div><p>{slot.activity}</p></div>)}</div>}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 function formatDateBadge(
   startDate: string,
   offsetDays: number,
@@ -258,6 +416,10 @@ function classifyInclusion(item: string) {
 }
 
 export function StaffItineraryView() {
+  return USE_MOCK_API ? <DemoStaffItineraryView /> : <LiveStaffItineraryView />;
+}
+
+function DemoStaffItineraryView() {
   const { t, language, localizeDigits } = useLanguage();
   const [adminTours, setAdminTours] =
     useState<AdminTourPackage[]>(DEFAULT_ADMIN_TOURS);

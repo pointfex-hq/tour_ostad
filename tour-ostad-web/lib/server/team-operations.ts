@@ -72,8 +72,39 @@ export const listTasks = withApi(async (request, requestId) => {
   const admin = actor.roles.includes('Admin');
   if (!staff && !admin) throw new ApiError('FORBIDDEN', 'Staff access required.');
   const assigned = staff && await db.collection(C.staffAssignments).distinct('departureId', { staffId: staff._id, status: { $in: ['Assigned', 'CheckedIn'] } });
-  const filter = admin ? {} : { departureId: { $in: assigned ?? [] }, ...(!actor.roles.includes('TourManager') && { assignedTo: new ObjectId(actor.id) }) };
-  return ok(await db.collection(C.tasks).find(filter).sort({ dueAt: 1 }).toArray(), { requestId });
+  const requestedDeparture = new URL(request.url).searchParams.get('departureId');
+  const parsedDeparture = requestedDeparture ? id.safeParse(requestedDeparture) : null;
+  if (requestedDeparture && !parsedDeparture?.success) {
+    throw new ApiError('VALIDATION_ERROR', 'Invalid departure filter.');
+  }
+  if (
+    parsedDeparture?.success &&
+    !admin &&
+    !assigned?.some((departureId) => departureId.equals(parsedDeparture.data))
+  ) {
+    throw new ApiError('FORBIDDEN', 'This departure is not assigned to you.');
+  }
+  const filter = admin
+    ? (parsedDeparture?.success ? { departureId: parsedDeparture.data } : {})
+    : {
+        departureId: parsedDeparture?.success
+          ? parsedDeparture.data
+          : { $in: assigned ?? [] },
+        ...(!actor.roles.includes('TourManager') && { assignedTo: new ObjectId(actor.id) }),
+      };
+  const tasks = await db.collection(C.tasks).find(filter).sort({ dueAt: 1 }).toArray();
+  return ok(tasks.map((task) => ({
+    id: task._id.toHexString(),
+    departureId: task.departureId instanceof ObjectId ? task.departureId.toHexString() : null,
+    assignedTo: (task.assignedTo as ObjectId).toHexString(),
+    assignedBy: (task.assignedBy as ObjectId).toHexString(),
+    title: task.title as string,
+    description: (task.description as string | undefined) ?? '',
+    status: task.status as string,
+    priority: task.priority as string,
+    dueAt: (task.dueAt as Date).toISOString(),
+    updatedAt: (task.updatedAt as Date).toISOString(),
+  })), { requestId });
 });
 
 const taskStatus = z.object({

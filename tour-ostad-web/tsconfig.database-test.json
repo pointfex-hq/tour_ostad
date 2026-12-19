@@ -15,6 +15,7 @@
     "scripts/deliver-notifications.ts",
     "scripts/queue-notification-reminders.ts",
     "lib/db/**/*.ts",
+    "lib/account/**/*.ts",
     "lib/catalog/**/*.ts",
     "lib/bookings/**/*.ts",
     "lib/contact/**/*.ts",
@@ -67,7 +68,9 @@
     "tests/workspace-keys.test.ts",
     "tests/cms-api.test.ts",
     "tests/customer-management.test.ts",
+    "tests/account-repository.test.ts",
     "tests/dashboard-stats.test.ts",
-    "tests/api-client.test.ts"
+    "tests/api-client.test.ts",
+    "tests/staff-operations-contract.test.ts"
   ]
 }

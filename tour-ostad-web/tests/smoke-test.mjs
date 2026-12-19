@@ -16,7 +16,10 @@ const required = [
   'lib/mock-data.ts', 'docs/Frontend_Backend_Integration.md', 'docs/Sifat_Implementation_Checklist.md', 'components/styled-dropdown.tsx',
   'components/admin-shell.tsx', 'components/checkpoint-manager.tsx', 'app/admin/bookings/page.tsx', 'app/admin/tours/page.tsx', 'app/admin/participants/page.tsx',
   'app/admin/cms/page.tsx', 'app/admin/staff/page.tsx', 'app/admin/reports/page.tsx', 'app/admin/settings/page.tsx',
-  'app/staff/manifest/page.tsx', 'app/staff/checkpoints/page.tsx', 'app/staff/incidents/page.tsx'
+  'app/staff/manifest/page.tsx', 'app/staff/checkpoints/page.tsx', 'app/staff/incidents/page.tsx',
+  'app/api/v1/admin/staff/[staffId]/assignments/route.ts',
+  'app/api/v1/staff/my-departures/[departureId]/itinerary/route.ts',
+  'app/api/v1/staff/notifications/route.ts'
 ];
 for (const file of required) assert.ok(fs.existsSync(path.join(root, file)), `Missing required file: ${file}`);
 const apiClient = fs.readFileSync(path.join(root, 'lib/api-client.ts'), 'utf8');

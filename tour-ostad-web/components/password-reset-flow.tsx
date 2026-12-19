@@ -48,7 +48,7 @@ export function PasswordResetFlow() {
       setFeedback({
         kind: 'success',
         title: 'Request received',
-        message: 'If this email is registered, we will send a one-time code shortly. Check your inbox and spam folder. If no code arrives, verify the address and try again.',
+        message: 'If this email belongs to an account, we will send a one-time code shortly. Check your inbox and spam folder. For an unverified account, completing the reset also verifies your email.',
       });
     } catch (error) {
       setFeedback(getAuthErrorFeedback(error, 'password-reset'));

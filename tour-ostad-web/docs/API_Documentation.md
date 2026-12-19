@@ -123,13 +123,23 @@ request bodies, and responses. It currently groups operations for:
   `/packages/{slug}`, `/departures/{departureId}/availability`,
   `/cms/public/{slug}`, `/traveller-stories`, `/company/contact`, `/contact`,
   and `/custom-tours`.
-- Authentication and account: `/auth/*`, `/me`, and `/me/change-password`.
-- Bookings and payments: `/bookings/*` and `/payments/*`, including guest
+- Authentication and account: `/auth/*`, `/me`, `/me/saved-tours`, and
+  `/me/change-password`.
+- Bookings and payments: customer-owned `GET /bookings` and `GET /payments`,
+  `/bookings/*` and `/payments/*`, including guest
   lookup and SSLCommerz callbacks.
 - Admin: `/admin/*` for bookings, packages, departures, customers, staff,
   reports, CMS, contact inquiries, notifications, history, and settings.
 - Staff and operations: `/staff/*`, `/departures/*`, `/tasks`, `/announcements`,
   `/incidents`, and `/participants/*`.
+
+Admin staff management assigns team members to individual scheduled departures
+through `POST /admin/departures/{departureId}/assignments`; the
+`GET /admin/staff/{staffId}/assignments` endpoint lists current and historical
+assignments. Upcoming assignments can be cancelled with `DELETE` on the same
+departure assignments endpoint. Staff assignment lists, task status, tour
+itineraries, manifest, checkpoints, incidents, and in-app notification read
+state are scoped to the authenticated staff account and its assigned departures.
 
 The frontend route-to-API mapping and persistence notes are documented in
 [`Frontend_Backend_Integration.md`](./Frontend_Backend_Integration.md).

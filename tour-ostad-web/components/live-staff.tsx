@@ -18,8 +18,48 @@ type Staff = {
   lastLoginAt: string | null;
 };
 
+type Departure = {
+  id: string;
+  packageId: string;
+  startDate: string;
+  endDate: string;
+  meetingPoint: string;
+  status: string;
+};
+
+type TourPackage = { id: string; title: string };
+
+type StaffAssignment = {
+  id: string;
+  departureId: string;
+  packageId: string;
+  tourTitle: string;
+  startDate: string;
+  endDate: string;
+  meetingPoint: string;
+  assignmentRole: string;
+  status: string;
+};
+
 const ROLES: Staff['role'][] = ['TourManager', 'Guide', 'Staff'];
 const STATUSES: Staff['status'][] = ['Active', 'OnLeave', 'Disabled'];
+const ASSIGNMENT_ROLES = ['LeadGuide', 'SupportGuide', 'Coordinator', 'SupportStaff'];
+const PAGE_SIZE = 100;
+
+async function loadPages<T>(
+  pathForPage: (page: number) => string,
+  signal: AbortSignal,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let page = 1; ; page += 1) {
+    const batch = await apiFetch<T[]>(pathForPage(page), {
+      forceLive: true,
+      signal,
+    });
+    rows.push(...batch);
+    if (batch.length < PAGE_SIZE) return rows;
+  }
+}
 
 function roleLabel(role: Staff['role']) {
   return role === 'TourManager' ? 'Tour manager' : role;
@@ -54,6 +94,14 @@ export function LiveStaff() {
   const [employeeCode, setEmployeeCode] = useState('');
   const [role, setRole] = useState<Staff['role']>('Guide');
   const [restoreExistingAccess, setRestoreExistingAccess] = useState(false);
+  const [assignments, setAssignments] = useState<StaffAssignment[]>([]);
+  const [departures, setDepartures] = useState<Departure[]>([]);
+  const [packages, setPackages] = useState<TourPackage[]>([]);
+  const [assignmentLoading, setAssignmentLoading] = useState(false);
+  const [assignmentError, setAssignmentError] = useState('');
+  const [assignmentDepartureId, setAssignmentDepartureId] = useState('');
+  const [assignmentRole, setAssignmentRole] = useState('LeadGuide');
+  const [overrideReason, setOverrideReason] = useState('');
 
   async function load() {
     setLoading(true);
@@ -72,6 +120,55 @@ export function LiveStaff() {
   useEffect(() => {
     void load();
   }, []);
+
+  useEffect(() => {
+    if (!managingId) return;
+    const controller = new AbortController();
+    setAssignmentLoading(true);
+    setAssignmentError('');
+    setAssignments([]);
+    setDepartures([]);
+    setPackages([]);
+    setAssignmentDepartureId('');
+
+    const from = new Date().toISOString().slice(0, 10);
+    Promise.all([
+      apiFetch<StaffAssignment[]>(`/admin/staff/${managingId}/assignments`, {
+        forceLive: true,
+        signal: controller.signal,
+      }),
+      loadPages<Departure>(
+        (page) => `/admin/departures?from=${from}&page=${page}&pageSize=${PAGE_SIZE}`,
+        controller.signal,
+      ),
+      loadPages<TourPackage>(
+        (page) => `/admin/packages?page=${page}&pageSize=${PAGE_SIZE}`,
+        controller.signal,
+      ),
+    ])
+      .then(([staffAssignments, allDepartures, publishedPackages]) => {
+        setAssignments(staffAssignments);
+        setDepartures(
+          allDepartures.filter((item) =>
+            ['Published', 'Scheduled'].includes(item.status),
+          ),
+        );
+        setPackages(publishedPackages);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setAssignmentError(
+            (error as ApiError)?.error?.message ??
+              'Could not load this staff member’s tour assignments.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setAssignmentLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [managingId]);
 
   async function write(path: string, method: string, data: object) {
     setBusy(true);
@@ -158,6 +255,69 @@ export function LiveStaff() {
     } catch (error) {
       setMessageIsError(true);
       setMessage((error as ApiError)?.error?.message ?? 'Could not delete this staff member.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function refreshAssignments(staffId: string) {
+    setAssignments(
+      await apiFetch<StaffAssignment[]>(`/admin/staff/${staffId}/assignments`, {
+        forceLive: true,
+      }),
+    );
+  }
+
+  async function assignDeparture(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!managing || !assignmentDepartureId) return;
+    setBusy(true);
+    setAssignmentError('');
+    setMessage('');
+    try {
+      await apiFetch(`/admin/departures/${assignmentDepartureId}/assignments`, {
+        method: 'POST',
+        forceLive: true,
+        body: JSON.stringify({
+          staffId: managing._id,
+          assignmentRole,
+          ...(overrideReason.trim() && { overrideReason: overrideReason.trim() }),
+        }),
+      });
+      await refreshAssignments(managing._id);
+      setAssignmentDepartureId('');
+      setOverrideReason('');
+      setMessageIsError(false);
+      setMessage(`${managing.name} was assigned to the tour departure.`);
+    } catch (error) {
+      setMessageIsError(true);
+      setMessage(
+        (error as ApiError)?.error?.message ?? 'Could not assign this departure.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeAssignment(assignment: StaffAssignment) {
+    if (!managing) return;
+    setBusy(true);
+    setAssignmentError('');
+    setMessage('');
+    try {
+      await apiFetch(`/admin/departures/${assignment.departureId}/assignments`, {
+        method: 'DELETE',
+        forceLive: true,
+        body: JSON.stringify({ staffId: managing._id }),
+      });
+      await refreshAssignments(managing._id);
+      setMessageIsError(false);
+      setMessage(`${managing.name} was removed from ${assignment.tourTitle}.`);
+    } catch (error) {
+      setMessageIsError(true);
+      setMessage(
+        (error as ApiError)?.error?.message ?? 'Could not remove this assignment.',
+      );
     } finally {
       setBusy(false);
     }
@@ -340,6 +500,118 @@ export function LiveStaff() {
                     />
                   </div>
                 </div>
+              </div>
+              <div className="admin-modal-section">
+                <div className="admin-modal-section-title">Tour assignments</div>
+                <p>
+                  Assign this staff member to a scheduled departure. Each tour run
+                  is assigned separately, so a guide can handle multiple dates.
+                </p>
+                {assignmentError && <p role="alert">{assignmentError}</p>}
+                {assignmentLoading ? (
+                  <p role="status">Loading departures and assignments…</p>
+                ) : (
+                  <>
+                    {managing.status === 'Active' ? (
+                      <form className="admin-form-grid" onSubmit={assignDeparture}>
+                        <label className="admin-field">
+                          <span>Tour departure</span>
+                          <select
+                            required
+                            value={assignmentDepartureId}
+                            onChange={(event) => setAssignmentDepartureId(event.target.value)}
+                          >
+                            <option value="">Choose a tour and departure date</option>
+                            {departures
+                              .filter((departure) =>
+                                !assignments.some(
+                                  (item) =>
+                                    item.departureId === departure.id &&
+                                    ['Assigned', 'CheckedIn'].includes(item.status),
+                                ),
+                              )
+                              .map((departure) => {
+                                const title =
+                                  packages.find((item) => item.id === departure.packageId)?.title ??
+                                  'Tour';
+                                return (
+                                  <option key={departure.id} value={departure.id}>
+                                    {title} · {new Date(departure.startDate).toLocaleDateString()} · {departure.meetingPoint}
+                                  </option>
+                                );
+                              })}
+                          </select>
+                        </label>
+                        <label className="admin-field">
+                          <span>Assignment role</span>
+                          <select
+                            value={assignmentRole}
+                            onChange={(event) => setAssignmentRole(event.target.value)}
+                          >
+                            {ASSIGNMENT_ROLES.map((item) => (
+                              <option key={item} value={item}>{item}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="admin-field" style={{ gridColumn: '1 / -1' }}>
+                          <span>Schedule overlap override reason (optional)</span>
+                          <input
+                            value={overrideReason}
+                            onChange={(event) => setOverrideReason(event.target.value)}
+                            placeholder="Required only when approving an overlapping assignment"
+                          />
+                        </label>
+                        <div>
+                          <button
+                            className="primary-button"
+                            type="submit"
+                            disabled={busy || !assignmentDepartureId}
+                          >
+                            {busy ? 'Saving…' : 'Assign to departure'}
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <p>Only active staff members can be assigned to departures.</p>
+                    )}
+                    <div className="admin-table-wrap">
+                      <AdminTable>
+                        <thead>
+                          <tr><th>Tour / departure</th><th>Role</th><th>Status</th><th>Action</th></tr>
+                        </thead>
+                        <tbody>
+                          {assignments.map((item) => (
+                            <tr key={item.id}>
+                              <td>
+                                <b>{item.tourTitle}</b>
+                                <small>
+                                  {new Date(item.startDate).toLocaleDateString()} – {new Date(item.endDate).toLocaleDateString()} · {item.meetingPoint}
+                                </small>
+                              </td>
+                              <td>{item.assignmentRole}</td>
+                              <td>{item.status}</td>
+                              <td>
+                                {item.status === 'Assigned' && new Date(item.startDate) > new Date() ? (
+                                  <button
+                                    type="button"
+                                    className="text-link"
+                                    disabled={busy}
+                                    onClick={() => void removeAssignment(item)}
+                                  >
+                                    Remove
+                                  </button>
+                                ) : '—'}
+                              </td>
+                            </tr>
+                          ))}
+                          {!assignments.length && (
+                            <tr><td colSpan={4}>No tour departures assigned yet.</td></tr>
+                          )}
+                        </tbody>
+                      </AdminTable>
+                    </div>
+                  </>
+                )}
               </div>
               {managing.lastLoginAt && <p>Last login: {new Date(managing.lastLoginAt).toLocaleString()}</p>}
               {managing.joinedAt && <p>Joined: {new Date(managing.joinedAt).toLocaleString()}</p>}

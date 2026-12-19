@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { UserShell } from '@/components/user-shell';
 import { useLanguage } from '@/components/language-provider';
+import { api } from '@/lib/api-client';
+import { USE_MOCK_API } from '@/lib/runtime-mode';
+import { mapAccountBooking } from '@/lib/user-account';
 import {
   DEFAULT_USER_BOOKINGS,
   readStore,
@@ -16,16 +19,40 @@ import { pushAdminNotification } from '@/lib/admin-store';
 export default function UserBookingsPage() {
   const { t, formatNumber, localizeDigits } = useLanguage();
   const [bookings, setBookings] = useState<UserBookingItem[]>(
-    DEFAULT_USER_BOOKINGS,
+    USE_MOCK_API ? DEFAULT_USER_BOOKINGS : [],
   );
   const [activeId, setActiveId] = useState<string | null>(null);
   const [toast, setToast] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
-    setBookings(readStore(USER_STORE_KEYS.bookings, DEFAULT_USER_BOOKINGS));
-  }, []);
+    if (USE_MOCK_API) {
+      setBookings(readStore(USER_STORE_KEYS.bookings, DEFAULT_USER_BOOKINGS));
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    api.accountBookings()
+      .then((records) => {
+        if (active) setBookings(records.map(mapAccountBooking));
+      })
+      .catch((error: unknown) => {
+        if (active) setLoadError(getErrorMessage(error, t('Could not load your bookings.')));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [t]);
 
   function requestCancellation(id: string) {
+    if (!USE_MOCK_API) {
+      setToast(t('To request a cancellation, contact Tour Ostad support.'));
+      return;
+    }
     const target = bookings.find((b) => b.id === id);
     const next: UserBookingItem[] = bookings.map((b) =>
       b.id === id ? { ...b, status: 'Cancelled' } : b,
@@ -87,9 +114,24 @@ export default function UserBookingsPage() {
           ✓ {toast}
         </p>
       )}
+      {loadError && (
+        <p className="admin-toast is-error" role="alert">
+          {loadError}
+        </p>
+      )}
 
       <div style={{ display: 'grid', gap: 16 }}>
-        {bookings.map((booking) => (
+        {loading ? (
+          <section className="admin-card" aria-live="polite">{t('Loading bookings…')}</section>
+        ) : bookings.length === 0 ? (
+          <section className="admin-card">
+            <div className="admin-notif-empty">
+              <h3>{t('No bookings yet.')}</h3>
+              <p>{t('Your confirmed and pending bookings will appear here.')}</p>
+              <Link href="/account/tours" className="primary-button">{t('Explore tours →')}</Link>
+            </div>
+          </section>
+        ) : bookings.map((booking) => (
           <article className="admin-card" key={booking.id}>
             <div className="user-boarding-card" style={{ border: 0, padding: 0, background: 'transparent' }}>
               <img src={booking.coverImage} alt={t(booking.tourTitle)} />
@@ -179,9 +221,9 @@ export default function UserBookingsPage() {
                   >
                     {t('Boarding pass')}
                   </button>
-                  {booking.status === 'Pending SSLCommerz' && (
+                  {(booking.status === 'Pending SSLCommerz' || booking.status === 'Pending') && booking.paymentStatus !== 'Verified' && (
                     <Link
-                      href="/checkout/bkg-2618"
+                      href={`/checkout/${booking.id}`}
                       className="soft-button"
                     >
                       {t('Pay via SSLCommerz')}
@@ -293,7 +335,7 @@ export default function UserBookingsPage() {
             </div>
 
             <div className="admin-modal-footer">
-              {activeBooking.status !== 'Cancelled' ? (
+              {activeBooking.status !== 'Cancelled' && USE_MOCK_API ? (
                 <button
                   type="button"
                   className="admin-row-btn is-danger"
@@ -301,6 +343,13 @@ export default function UserBookingsPage() {
                 >
                   {t('Request cancellation')}
                 </button>
+              ) : activeBooking.status !== 'Cancelled' ? (
+                <Link
+                  href="/contact?topic=Booking%20support"
+                  className="admin-row-btn"
+                >
+                  {t('Contact support')}
+                </Link>
               ) : (
                 <span className="admin-badge is-cancelled">
                   {t('Cancelled')}
@@ -319,4 +368,20 @@ export default function UserBookingsPage() {
       )}
     </UserShell>
   );
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error) return error.message;
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'error' in error &&
+    typeof error.error === 'object' &&
+    error.error !== null &&
+    'message' in error.error &&
+    typeof error.error.message === 'string'
+  ) {
+    return error.error.message;
+  }
+  return fallback;
 }
