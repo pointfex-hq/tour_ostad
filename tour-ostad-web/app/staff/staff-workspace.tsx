@@ -5,6 +5,10 @@ import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { apiFetch } from '@/lib/api-client';
 import { useLanguage } from '@/components/language-provider';
+import {
+  useCompanyBrandLogo,
+  useCompanyBrandName,
+} from '@/components/company-branding-provider';
 import './staff-layout.css';
 
 const links = [
@@ -25,6 +29,8 @@ export default function StaffLayout({
 }) {
   const pathname = usePathname();
   const { language, setLanguage, t } = useLanguage();
+  const brandLogoUrl = useCompanyBrandLogo();
+  const brandName = useCompanyBrandName();
   const [compact, setCompact] = useState(false);
   const [open, setOpen] = useState(false);
   const [signOutError, setSignOutError] = useState('');
@@ -66,8 +72,8 @@ export default function StaffLayout({
           href="/staff"
           onClick={() => setOpen(false)}
         >
-          <img src="/assets/Logo.png" alt="" />
-          Tour Ostad <small>{t('Staff workspace')}</small>
+          <img src={brandLogoUrl} alt="" />
+          {brandName} <small>{t('Staff workspace')}</small>
         </Link>
         <button
           type="button"

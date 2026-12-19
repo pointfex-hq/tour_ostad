@@ -1,5 +1,7 @@
 export type CompanySettings = {
   companyName: string;
+  brandName: string;
+  brandLogoUrl: string;
   supportEmail: string;
   supportPhone: string;
   holdDurationMinutes: number;
@@ -9,6 +11,8 @@ export type CompanySettings = {
 
 export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
   companyName: 'Tour Ostad Bangladesh',
+  brandName: 'Tour Ostad',
+  brandLogoUrl: '',
   supportEmail: 'hello@tourostad.com',
   supportPhone: '+880 1711-000888',
   holdDurationMinutes: 15,

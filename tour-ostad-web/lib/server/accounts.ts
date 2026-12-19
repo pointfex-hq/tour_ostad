@@ -35,16 +35,32 @@ export async function passwordMatches(value: string, stored?: string) {
 }
 
 type Context = { db: Db; session: ClientSession };
-async function createToken({ db, session }: Context, userId: ObjectId, type: string, seconds: number) {
+async function createToken(
+  { db, session }: Context,
+  userId: ObjectId,
+  type: string,
+  seconds: number,
+  fields: Record<string, string> = {},
+) {
   const raw = randomBytes(32).toString('base64url');
   const now = new Date();
   const result = await db.collection(C.authTokens).insertOne({ userId, type, tokenHash: digest(raw),
-    createdAt: now, expiresAt: new Date(+now + seconds * 1000), consumedAt: null, revokedAt: null }, { session });
+    ...fields, createdAt: now, expiresAt: new Date(+now + seconds * 1000), consumedAt: null, revokedAt: null }, { session });
   return { raw, id: result.insertedId };
 }
 
-export async function emailLink(context: Context, userId: ObjectId, address: string, type: 'EmailVerification' | 'PasswordReset' | 'StaffInvite') {
-  const { raw, id } = await createToken(context, userId, type, type === 'EmailVerification' ? 86400 : 1800);
+export async function emailLink(
+  context: Context,
+  userId: ObjectId,
+  address: string,
+  type: 'EmailVerification' | 'PasswordReset' | 'StaffInvite',
+) {
+  const { raw, id } = await createToken(
+    context,
+    userId,
+    type,
+    type === 'EmailVerification' ? 86400 : 1800,
+  );
   const path = { EmailVerification: '/auth/verify', PasswordReset: '/auth/reset-password', StaffInvite: '/auth/staff-setup' }[type];
   const url = new URL(path, getEnv().appBaseUrl);
   url.searchParams.set('token', raw);
@@ -122,13 +138,24 @@ export const register = authRoute('register', async (request, correlation) => {
 
 export const verifyEmail = authRoute('verify', async (request, correlation) => {
   const { token } = await parseJsonBody(request, z.object({ token: tokenSchema }));
-  await transaction(async ctx => {
-    const _id = await consume(ctx, 'EmailVerification', token);
-    const result = await ctx.db.collection(C.users).updateOne({ _id, status: 'Unverified' },
-      { $set: { status: 'Active', emailVerifiedAt: new Date(), updatedAt: new Date() } }, { session: ctx.session });
-    if (!result.modifiedCount) throw new ApiError('CONFLICT', 'Account cannot be verified.');
+  const result = await transaction(async ctx => {
+    const now = new Date();
+    const verification = await ctx.db.collection(C.authTokens).findOneAndUpdate({
+      tokenHash: digest(token),
+      type: 'EmailVerification',
+      expiresAt: { $gt: now },
+      consumedAt: null,
+      revokedAt: null,
+    }, { $set: { consumedAt: now } }, { session: ctx.session });
+    if (!verification) throw new ApiError('UNAUTHORIZED', 'The link or session is invalid or expired.');
+
+    const userId = verification.userId as ObjectId;
+    const verified = await ctx.db.collection(C.users).updateOne({ _id: userId, status: 'Unverified' },
+      { $set: { status: 'Active', emailVerifiedAt: now, updatedAt: now } }, { session: ctx.session });
+    if (!verified.modifiedCount) throw new ApiError('CONFLICT', 'Account cannot be verified.');
+    return { emailChanged: false as const };
   });
-  return ok({ verified: true }, { requestId: correlation });
+  return ok({ verified: true, ...result }, { requestId: correlation });
 });
 
 export const resendVerification = authRoute('resend-verification', async (request, correlation) => {
@@ -351,7 +378,7 @@ export const resetPassword = authRoute('reset-password', async (request, correla
       { session: ctx.session },
     );
     if (!updated.matchedCount) throw new ApiError('CONFLICT', 'Account has changed.');
-    await ctx.db.collection(C.authTokens).updateMany({ userId, type: { $in: ['Refresh', 'PasswordReset', 'PasswordResetOtp', 'EmailVerification'] }, revokedAt: null },
+    await ctx.db.collection(C.authTokens).updateMany({ userId, type: { $in: ['Refresh', 'PasswordReset', 'PasswordResetOtp', 'EmailVerification', 'EmailChange', 'EmailChangeOtp'] }, revokedAt: null },
       { $set: { revokedAt: new Date() } }, { session: ctx.session });
     await recordAudit({ actorType: 'user', actorId: userId.toHexString(), action: 'account.password.reset',
       targetType: 'user', targetId: userId.toHexString(), outcome: 'success', correlationId: correlation }, ctx);

@@ -4,6 +4,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useLanguage } from '@/components/language-provider';
+import {
+  useCompanyBrandLogo,
+  useCompanyBrandName,
+} from '@/components/company-branding-provider';
 import { api } from '@/lib/api-client';
 import { USE_MOCK_API } from '@/lib/runtime-mode';
 import { mapAccountProfile, USER_PROFILE_SYNC_EVENT } from '@/lib/user-account';
@@ -27,6 +31,8 @@ export default function AccountLayout({
 }) {
   const pathname = usePathname();
   const { language, setLanguage, t } = useLanguage();
+  const brandLogoUrl = useCompanyBrandLogo();
+  const brandName = useCompanyBrandName();
   const [openPath, setOpenPath] = useState<string | null>(null);
   const [profile, setProfile] = useState<UserProfile>(
     USE_MOCK_API
@@ -99,10 +105,8 @@ export default function AccountLayout({
     <div className="admin-workspace user-workspace" data-open={open}>
       <header className="workspace-bar">
         <Link className="workspace-bar-brand" href="/account">
-          <img src="/assets/Logo.png" alt="" />
-          <span>
-            Tour <b>Ostad</b>
-          </span>
+          <img src={brandLogoUrl} alt="" />
+          <span>{brandName}</span>
           <span className="workspace-bar-pill">{t('Traveller Hub')}</span>
         </Link>
 

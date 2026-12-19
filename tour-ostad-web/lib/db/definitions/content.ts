@@ -211,6 +211,8 @@ export const contentCollections: CollectionDefinition[] = [
     {
       key: enumString(['primary']),
       companyName: requiredString,
+      brandName: optionalString,
+      brandLogoUrl: optionalString,
       supportEmail: requiredString,
       supportPhone: requiredString,
       holdDurationMinutes: { bsonType: ['int', 'long'], minimum: 5, maximum: 60 },
