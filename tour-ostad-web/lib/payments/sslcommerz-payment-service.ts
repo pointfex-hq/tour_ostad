@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { Long, ObjectId, type Db, type Document } from 'mongodb';
-import { COLLECTIONS } from '@/lib/db/collection-names';
-import { confirmBookingFromVerifiedPayment } from '@/lib/bookings/booking-state-repository';
-import { queuePaymentStatusNotifications } from '@/lib/notifications/notification-triggers';
+import { COLLECTIONS } from '../db/collection-names';
+import { confirmBookingFromVerifiedPayment } from '../bookings/booking-state-repository';
+import { queuePaymentStatusNotifications } from '../notifications/notification-triggers';
 import {
   decryptPaymentCredential,
   parsePaymentCredentialEncryptionKey,
@@ -12,9 +12,9 @@ import {
   type SslCommerzSettingsRecord,
 } from './sslcommerz-settings';
 import { validateSslCommerzTransaction } from './sslcommerz-client';
-import { getEnv } from '@/lib/server/env';
-import { ApiError } from '@/lib/server/api-envelope';
-import { recordAudit } from '@/lib/server/audit';
+import { getEnv } from '../server/env';
+import { ApiError } from '../server/api-envelope';
+import { recordAudit } from '../server/audit';
 
 function exactInteger(value: unknown): number {
   if (value instanceof Long) {
@@ -149,7 +149,7 @@ export async function verifyAndRecordSslCommerzPayment(
       reason,
       correlationId,
       detail: { tranId, valId },
-    });
+    }, { db });
     return {
       bookingId: (payment.bookingId as ObjectId).toHexString(),
       paymentId: (payment._id as ObjectId).toHexString(),
@@ -201,7 +201,7 @@ export async function verifyAndRecordSslCommerzPayment(
       outcome: 'success',
       correlationId,
       detail: { tranId, valId, amount: expectedAmount, currency: 'BDT' },
-    });
+    }, { db });
   }
 
   return {

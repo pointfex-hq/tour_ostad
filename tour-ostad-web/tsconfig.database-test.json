@@ -65,6 +65,7 @@
     "tests/email-credentials.test.ts",
     "tests/sslcommerz-credentials.test.ts",
     "tests/sslcommerz-client.test.ts",
+    "tests/sslcommerz-payment-service.test.ts",
     "tests/workspace-keys.test.ts",
     "tests/cms-api.test.ts",
     "tests/customer-management.test.ts",

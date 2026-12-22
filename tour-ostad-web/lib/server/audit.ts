@@ -71,7 +71,7 @@ function redact(value: unknown): unknown {
   return value;
 }
 
-export async function recordAudit(input: AuditEventInput, context?: { db: Db; session: ClientSession }) {
+export async function recordAudit(input: AuditEventInput, context?: { db: Db; session?: ClientSession }) {
   const db = context?.db ?? await getDatabase();
   await db.collection(COLLECTIONS.auditEvents).insertOne({
     actorId: input.actorId && ObjectId.isValid(input.actorId) ? new ObjectId(input.actorId) : null,
