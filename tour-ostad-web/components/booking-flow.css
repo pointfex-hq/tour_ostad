@@ -140,6 +140,42 @@
   color: #c51f33;
 }
 
+.booking-contact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.booking-contact-grid label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.booking-contact-grid label:last-child {
+  grid-column: 1 / -1;
+}
+
+.booking-contact-grid input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.booking-contact-grid input:focus-visible {
+  outline: 3px solid rgba(8, 184, 157, 0.2);
+  border-color: #57c9b9;
+}
+
 .booking-live-summary {
   display: flex;
   align-items: center;
@@ -185,5 +221,13 @@
 @media (max-width: 720px) {
   .count-grid {
     grid-template-columns: 1fr;
+  }
+
+  .booking-contact-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .booking-contact-grid label:last-child {
+    grid-column: auto;
   }
 }

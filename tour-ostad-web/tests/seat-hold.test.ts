@@ -12,6 +12,7 @@ const participants = { adult: 2, child: 1, infant: 0 };
 
 test('validates hold participants and contact without trusting client prices', () => {
   assert.equal(seatHoldSchema.safeParse({ departureId: '000000000000000000001777', participants, contact: { name: 'Guest Traveller', email: 'guest@example.com', mobile: '+8801712345678' } }).success, true);
+  assert.equal(seatHoldSchema.safeParse({ departureId: '000000000000000000001777', participants, contact: { name: 'Guest Traveller', email: 'guest@example.com', mobile: '+880' } }).success, false);
   assert.equal(seatHoldSchema.safeParse({ departureId: 'bad', participants, contact: {} }).success, false);
   assert.equal(seatHoldSchema.safeParse({ departureId: '000000000000000000001777', participants, prices: { adult: 1 }, contact: { name: 'Guest Traveller', email: 'guest@example.com', mobile: '+8801712345678' } }).success, false);
 });

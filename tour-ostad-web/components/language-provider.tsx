@@ -373,8 +373,9 @@ const bn: Dictionary = {
   'Review': 'পর্যালোচনা',
   'Payment': 'পেমেন্ট',
   'Reserve your story': 'আপনার ভ্রমণ বুক করুন',
-  'Choose your group size. Your seats will be held for 15 minutes at the next step.':
-    'দলের আকার বেছে নিন। পরের ধাপে আপনার আসন ১৫ মিনিটের জন্য ধরে রাখা হবে।',
+  'Choose your group size and enter your lead contact details. Your seats will be held for 15 minutes at the next step.':
+    'দলের আকার ও যোগাযোগকারীর তথ্য দিন। পরের ধাপে আপনার আসন ১৫ মিনিটের জন্য ধরে রাখা হবে।',
+  'Contact name': 'যোগাযোগকারীর নাম',
   'adult': 'প্রাপ্তবয়স্ক',
   'child': 'শিশু',
   'infant': 'শিশু (২ বছরের কম)',
@@ -393,9 +394,15 @@ const bn: Dictionary = {
     'ট্যুর বুক করতে কমপক্ষে ১ জন প্রাপ্তবয়স্ক প্রয়োজন।',
   'At least 1 adult required': 'কমপক্ষে ১ জন প্রাপ্তবয়স্ক প্রয়োজন',
   'Min 1 required': 'কমপক্ষে ১ প্রয়োজন',
-  'Max 99 per booking': 'প্রতি বুকিংয়ে সর্বোচ্চ ৯৯ জন',
-  'We could not hold those seats. Please refresh availability and try again.':
-    'আসনগুলো ধরে রাখা যায়নি। অনুগ্রহ করে প্রাপ্যতা রিফ্রেশ করে আবার চেষ্টা করুন।',
+  'Max 50 per booking': 'প্রতি বুকিংয়ে সর্বোচ্চ ৫০ জন',
+  'A booking can include at most 50 travellers.':
+    'একটি বুকিংয়ে সর্বোচ্চ ৫০ জন ভ্রমণকারী থাকতে পারবেন।',
+  'Enter a valid contact name, email, and mobile number.':
+    'সঠিক যোগাযোগকারীর নাম, ইমেইল ও মোবাইল নম্বর লিখুন।',
+  'Your seats were held, but this browser could not save checkout details. Enable session storage and try again.':
+    'আপনার আসন সংরক্ষিত হয়েছে, কিন্তু এই ব্রাউজারে চেকআউটের তথ্য সংরক্ষণ করা যায়নি। সেশন স্টোরেজ চালু করে আবার চেষ্টা করুন।',
+  'We could not create your seat hold. Please try again.':
+    'আপনার আসন সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।',
   'request a private group plan': 'প্রাইভেট গ্রুপ প্ল্যানের অনুরোধ করুন',
 
   // Checkout & Payment
@@ -406,6 +413,14 @@ const bn: Dictionary = {
   'Total': 'মোট',
   'Final total is revalidated by the backend before payment.':
     'পেমেন্টের আগে সার্ভার থেকে চূড়ান্ত মোট মূল্য পুনরায় যাচাই করা হয়।',
+  'Traveller names': 'ভ্রমণকারীদের নাম',
+  'Enter the name for each traveller as it appears on their ID.':
+    'প্রতিটি ভ্রমণকারীর পরিচয়পত্রে থাকা নাম লিখুন।',
+  'name': 'নাম',
+  'Enter each traveller’s name before continuing to payment.':
+    'পেমেন্টে যাওয়ার আগে প্রত্যেক ভ্রমণকারীর নাম লিখুন।',
+  'Your seat hold could not be restored. Please start the booking again.':
+    'আসন সংরক্ষণ পুনরুদ্ধার করা যায়নি। বুকিংটি আবার শুরু করুন।',
   'Starting secure checkout...': 'নিরাপদ চেকআউট শুরু হচ্ছে...',
   'Pay with SSLCommerz': 'SSLCommerz দিয়ে পেমেন্ট করুন',
   'Could not start SSLCommerz checkout. Please try again.':

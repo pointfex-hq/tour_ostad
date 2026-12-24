@@ -21,7 +21,22 @@ type ParticipantCountFieldProps = {
   onChange: (next: number) => void;
 };
 
-const MAX_PARTICIPANTS = 99;
+const MAX_PARTICIPANTS = 50;
+
+function apiErrorMessage(error: unknown): string {
+  if (error && typeof error === 'object' && 'error' in error) {
+    const detail = error.error;
+    if (
+      detail &&
+      typeof detail === 'object' &&
+      'message' in detail &&
+      typeof detail.message === 'string'
+    ) {
+      return detail.message;
+    }
+  }
+  return 'We could not create your seat hold. Please try again.';
+}
 
 const FIELD_CONFIG: Record<
   ParticipantType,
@@ -225,52 +240,81 @@ export function BookingFlow({ tour }: { tour: Tour }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [counts, setCounts] = useState({ adult: 1, child: 0, infant: 0 });
+  const [contact, setContact] = useState({ name: '', email: '', mobile: '' });
+  const holdAttempt = useRef<{ key: string; payload: string } | null>(null);
 
   const departure = tour.departures[0];
   const paidSeats = counts.adult + counts.child;
   const totalTravellers = paidSeats + counts.infant;
   const total =
-    counts.adult * departure.prices.adult + counts.child * departure.prices.child;
-  const exceedsSeatsLeft = paidSeats > departure.seatsLeft;
+    counts.adult * departure.prices.adult +
+    counts.child * departure.prices.child +
+    counts.infant * departure.prices.infant;
+  const exceedsSeatsLeft = totalTravellers > departure.seatsLeft;
 
   async function hold() {
     if (counts.adult < 1) {
       setError('At least 1 adult is required to reserve a tour.');
       return;
     }
+    if (totalTravellers > MAX_PARTICIPANTS) {
+      setError('A booking can include at most 50 travellers.');
+      return;
+    }
+    const normalizedContact = {
+      name: contact.name.trim(),
+      email: contact.email.trim(),
+      mobile: contact.mobile.trim(),
+    };
+    if (
+      normalizedContact.name.length < 2 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedContact.email) ||
+      normalizedContact.mobile.length < 8 ||
+      normalizedContact.mobile.length > 20
+    ) {
+      setError('Enter a valid contact name, email, and mobile number.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
-      const booking = await api.createHold({
+      const payload = {
         departureId: departure.id,
         participants: counts,
-        contact: {
-          name: 'Guest traveller',
-          email: 'guest@example.com',
-          mobile: '+880',
-        },
-      });
+        contact: normalizedContact,
+      };
+      const serializedPayload = JSON.stringify(payload);
+      if (holdAttempt.current?.payload !== serializedPayload) {
+        holdAttempt.current = { key: crypto.randomUUID(), payload: serializedPayload };
+      }
+      const idempotencyKey = holdAttempt.current.key;
+      const result = await api.createHold(payload, idempotencyKey);
+      const booking = {
+        id: result.bookingId,
+        reference: result.reference,
+        tour,
+        departure,
+        status: result.status,
+        paymentStatus: 'Pending' as const,
+        participants: counts,
+        total: { amount: result.price.total, currency: result.price.currency },
+        holdExpiresAt: result.hold.expiresAt,
+      };
       try {
         window.sessionStorage.setItem(
           'tour-ostad-active-checkout',
           JSON.stringify({
-            id: booking.id,
-            reference: booking.reference,
-            tour,
-            departure,
-            participants: counts,
-            total: { amount: total, currency: 'BDT' },
-            holdExpiresAt: booking.holdExpiresAt,
+            ...booking,
+            idempotencyKey,
           }),
         );
       } catch {
-        // Ignore storage restrictions in private browsing modes.
+        setError('Your seats were held, but this browser could not save checkout details. Enable session storage and try again.');
+        return;
       }
       router.push(`/checkout/${booking.id}`);
-    } catch {
-      setError(
-        'We could not hold those seats. Please refresh availability and try again.',
-      );
+    } catch (holdError) {
+      setError(apiErrorMessage(holdError));
     } finally {
       setBusy(false);
     }
@@ -289,7 +333,7 @@ export function BookingFlow({ tour }: { tour: Tour }) {
           <h2>{t('Reserve your story')}</h2>
           <p>
             {t(
-              'Choose your group size. Your seats will be held for 15 minutes at the next step.',
+              'Choose your group size and enter your lead contact details. Your seats will be held for 15 minutes at the next step.',
             )}
           </p>
 
@@ -316,6 +360,46 @@ export function BookingFlow({ tour }: { tour: Tour }) {
             })}
           </div>
 
+          <div className="booking-contact-grid">
+            <label>
+              <span>{t('Contact name')}</span>
+              <input
+                type="text"
+                autoComplete="name"
+                maxLength={160}
+                value={contact.name}
+                onChange={(event) =>
+                  setContact((previous) => ({ ...previous, name: event.target.value }))
+                }
+              />
+            </label>
+            <label>
+              <span>{t('Email address')}</span>
+              <input
+                type="email"
+                autoComplete="email"
+                maxLength={254}
+                value={contact.email}
+                onChange={(event) =>
+                  setContact((previous) => ({ ...previous, email: event.target.value }))
+                }
+              />
+            </label>
+            <label>
+              <span>{t('Mobile number')}</span>
+              <input
+                type="tel"
+                autoComplete="tel"
+                minLength={8}
+                maxLength={20}
+                value={contact.mobile}
+                onChange={(event) =>
+                  setContact((previous) => ({ ...previous, mobile: event.target.value }))
+                }
+              />
+            </label>
+          </div>
+
           <div className="booking-live-summary">
             <span>
               {localizeDigits(counts.adult)} {t('adults')}
@@ -334,7 +418,8 @@ export function BookingFlow({ tour }: { tour: Tour }) {
             <p className="booking-capacity-note" role="status">
               {language === 'bn' ? (
                 <>
-                  এই যাত্রায় বর্তমানে <b>{localizeDigits(departure.seatsLeft)} টি আসন বাকি</b> আছে। {localizeDigits(paidSeats)} জনের বড় দলের জন্য আপনি চাইলে এগিয়ে যেতে পারেন অথবা{' '}
+                  এই যাত্রায় বর্তমানে{' '}
+                  <b>{localizeDigits(departure.seatsLeft)} টি আসন বাকি</b> আছে। {localizeDigits(totalTravellers)} জনের বড় দলের জন্য আপনি চাইলে এগিয়ে যেতে পারেন অথবা{' '}
                   <Link
                     href={
                       '/custom-tour?destination=' +
@@ -349,7 +434,7 @@ export function BookingFlow({ tour }: { tour: Tour }) {
                 <>
                   This departure currently has{' '}
                   <b>{departure.seatsLeft} seats left</b>. For a larger group of{' '}
-                  {paidSeats}, you can still continue or{' '}
+                  {totalTravellers}, you can still continue or{' '}
                   <Link
                     href={
                       '/custom-tour?destination=' +

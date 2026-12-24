@@ -39,6 +39,8 @@
     "lib/server/workspace-keys.ts",
     "lib/settings/**/*.ts",
     "lib/auth-feedback.ts",
+    "middleware.ts",
+    "tests/guest-checkout-middleware.test.ts",
     "tests/database-contract.test.ts",
     "tests/auth-feedback.test.ts",
     "tests/password-reset-otp.test.ts",
