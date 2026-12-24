@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { USE_MOCK_API } from './lib/runtime-mode';
 
-const protectedPrefixes = ['/account', '/bookings', '/checkout', '/admin', '/staff'];
+const protectedPrefixes = ['/account', '/bookings', '/admin', '/staff'];
 
 export function middleware(request: NextRequest) {
   const needsAuth = protectedPrefixes.some((prefix) => request.nextUrl.pathname.startsWith(prefix));
@@ -13,5 +13,5 @@ export function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ['/account/:path*', '/bookings/:path*', '/checkout/:path*', '/admin/:path*', '/staff/:path*'] };
+export const config = { matcher: ['/account/:path*', '/bookings/:path*', '/admin/:path*', '/staff/:path*'] };
 

@@ -199,6 +199,55 @@
   color: var(--muted);
 }
 
+.checkout-participants {
+  display: grid;
+  gap: 12px;
+}
+
+.checkout-participants h3 {
+  margin: 0;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.2rem;
+  color: var(--ink);
+}
+
+.checkout-participants > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.checkout-participant-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.checkout-participant-grid label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.checkout-participant-grid input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.checkout-participant-grid input:focus-visible {
+  outline: 3px solid rgba(8, 184, 157, 0.2);
+  border-color: #57c9b9;
+}
+
 /* SSLCommerz CTA area */
 .checkout-pay-block {
   display: grid;
@@ -323,6 +372,10 @@
   }
 
   .checkout-meta-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .checkout-participant-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

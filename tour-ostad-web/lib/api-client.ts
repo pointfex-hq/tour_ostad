@@ -1,9 +1,22 @@
-import { Booking, PublicCatalogPackage, Tour, User } from './types';
+import { Booking, BookingStatus, PublicCatalogPackage, Tour, User } from './types';
 import { demoBooking, demoUser, tours } from './mock-data';
 import { USE_MOCK_API } from './runtime-mode';
 import type { AccountBookingRecord, AccountPaymentRecord, AccountProfileRecord } from './user-account';
 
 export type ApiError = { error: { code: string; message: string; fields?: Record<string, string>; correlationId?: string } };
+export type SeatHoldResult = {
+  bookingId: string;
+  reference: string;
+  status: BookingStatus;
+  hold: { status: string; expiresAt: string; secondsRemaining: number };
+  price: { subtotal: number; discount: number; serviceFee: number; total: number; currency: 'BDT' };
+};
+export type BookingParticipantInput = {
+  name: string;
+  type: 'adult' | 'child' | 'infant';
+  mobile?: string | null;
+  emergencyContact?: { name: string; mobile: string } | null;
+};
 export type ApiOptions = RequestInit & {
   idempotencyKey?: string;
   forceLive?: boolean;
@@ -105,7 +118,22 @@ async function mockRequest<T>(path: string, options: ApiOptions): Promise<T> {
   if (path === '/packages') return tours as T;
   if (path === '/me') return demoUser as T;
   if (path === '/bookings') return [demoBooking] as T;
-  if (path === '/bookings/holds' && options.method === 'POST') return { ...demoBooking, holdExpiresAt: new Date(Date.now() + 900000).toISOString() } as T;
+  if (path === '/bookings/holds' && options.method === 'POST') {
+    const expiresAt = new Date(Date.now() + 900000).toISOString();
+    return {
+      bookingId: '000000000000000000002618',
+      reference: demoBooking.reference,
+      status: 'Pending',
+      hold: { status: 'Active', expiresAt, secondsRemaining: 900 },
+      price: {
+        subtotal: demoBooking.total.amount,
+        discount: 0,
+        serviceFee: 0,
+        total: demoBooking.total.amount,
+        currency: 'BDT',
+      },
+    } as T;
+  }
   return {} as T;
 }
 
@@ -123,6 +151,13 @@ export const api = {
   updateAccountPassword: (currentPassword: string, newPassword: string) => apiFetch<{ changed: true }>('/me/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }), refreshSessionOnUnauthorized: true }),
   savedTours: () => apiFetch<string[]>('/me/saved-tours', { refreshSessionOnUnauthorized: true }),
   updateSavedTour: (slug: string, saved: boolean) => apiFetch<string[]>('/me/saved-tours', { method: 'PATCH', body: JSON.stringify({ slug, saved }), refreshSessionOnUnauthorized: true }),
-  createHold: (payload: unknown) => apiFetch<Booking>('/bookings/holds', { method: 'POST', body: JSON.stringify(payload), idempotencyKey: crypto.randomUUID() }),
+  createHold: (payload: unknown, idempotencyKey: string) => apiFetch<SeatHoldResult>('/bookings/holds', { method: 'POST', body: JSON.stringify(payload), idempotencyKey }),
+  submitBooking: (bookingId: string, participantDetails: BookingParticipantInput[], idempotencyKey: string) =>
+    apiFetch(`/bookings/${bookingId}/submit`, {
+      method: 'POST',
+      body: JSON.stringify({ participantDetails }),
+      idempotencyKey,
+      forceLive: true,
+    }),
   initPayment: (bookingId: string, paymentType: 'Full') => apiFetch<{ paymentId: string; tranId: string; amount: number; gatewayUrl: string }>('/payments/init', { method: 'POST', body: JSON.stringify({ bookingId, paymentType }), idempotencyKey: crypto.randomUUID(), forceLive: true })
 };

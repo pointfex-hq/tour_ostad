@@ -4,9 +4,9 @@ This guide describes the Tour Ostad customer booking and payment experience. It 
 
 ## Book a tour
 
-1. Open a published tour and review the departure shown in its booking section. If the deployed page offers a departure picker, select your date. Set traveller counts; the booking form requires at least one adult. Check the dates, meeting point, group size, and displayed availability before continuing.
-2. Continue to checkout and review the booking reference, tour, travel dates, traveller counts, and fare breakdown. Infants are shown as free in the current interface. The server is authoritative for seat availability, discounts, and the final amount; a displayed browser total is only a preview.
-3. Complete checkout while the seat hold is active. The interface displays a 15-minute countdown. If it expires, availability must be checked again before attempting payment. Do not assume a seat remains reserved after expiry.
+1. Open a published tour and review the departure shown in its booking section. If the deployed page offers a departure picker, select your date. Set traveller counts and enter the lead contact's name, email, and mobile number; the booking form requires at least one adult. Check the dates, meeting point, group size, and displayed availability before continuing.
+2. The server rechecks availability and creates the seat hold. If successful, continue to checkout, review the booking reference, tour, travel dates, traveller counts, and fare breakdown, then enter each traveller's name as it appears on their ID. Infants are shown as free in the current interface. The server is authoritative for seat availability, discounts, and the final amount; a displayed browser total is only a preview.
+3. Select **Pay with SSLCommerz** while the seat hold is active. The application submits participant details and creates a payment attempt before redirecting to SSLCommerz Hosted Checkout. The interface displays the hold countdown. If it expires, availability must be checked again before attempting payment. Do not assume a seat remains reserved after expiry.
 
 ## Pay with SSLCommerz
 

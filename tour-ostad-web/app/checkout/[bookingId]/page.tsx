@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { demoBooking } from '@/lib/mock-data';
 import type { Booking } from '@/lib/types';
-import { api } from '@/lib/api-client';
+import { api, type BookingParticipantInput } from '@/lib/api-client';
 import { useLanguage } from '@/components/language-provider';
 
 function paymentErrorMessage(error: unknown): string {
@@ -47,6 +47,8 @@ export default function CheckoutPage() {
   const [error, setError] = useState('');
   const [paymentResult, setPaymentResult] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(15 * 60);
+  const [holdIdempotencyKey, setHoldIdempotencyKey] = useState('');
+  const [participantNames, setParticipantNames] = useState<string[]>([]);
 
   useEffect(() => {
     const payment = new URLSearchParams(window.location.search).get('payment');
@@ -56,9 +58,22 @@ export default function CheckoutPage() {
     try {
       const raw = window.sessionStorage.getItem('tour-ostad-active-checkout');
       if (raw) {
-        const parsed = JSON.parse(raw) as Booking;
-        if (parsed?.tour && parsed?.departure && parsed?.participants) {
+        const parsed = JSON.parse(raw) as Booking & { idempotencyKey?: unknown };
+        if (parsed?.tour && parsed?.departure && parsed?.participants && typeof parsed.id === 'string') {
           setBooking(parsed);
+          setHoldIdempotencyKey(
+            typeof parsed.idempotencyKey === 'string' ? parsed.idempotencyKey : '',
+          );
+          const types = (['adult', 'child', 'infant'] as const).flatMap((type) =>
+            Array.from({ length: parsed.participants[type] }, () => type),
+          );
+          setParticipantNames(types.map(() => ''));
+          if (parsed.holdExpiresAt) {
+            const expiresAt = Date.parse(parsed.holdExpiresAt);
+            if (!Number.isNaN(expiresAt)) {
+              setSecondsLeft(Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000)));
+            }
+          }
         }
       }
     } catch {
@@ -80,7 +95,10 @@ export default function CheckoutPage() {
 
   const adultSubtotal = adultCount * booking.departure.prices.adult;
   const childSubtotal = childCount * booking.departure.prices.child;
-  const computedTotal = adultSubtotal + childSubtotal;
+  const infantSubtotal = infantCount * booking.departure.prices.infant;
+  const participantTypes: BookingParticipantInput['type'][] = (
+    ['adult', 'child', 'infant'] as const
+  ).flatMap((type) => Array.from({ length: booking.participants[type] }, () => type));
 
   const minutes = Math.floor(secondsLeft / 60);
   const seconds = secondsLeft % 60;
@@ -110,10 +128,23 @@ export default function CheckoutPage() {
   }
 
   async function pay() {
+    if (!holdIdempotencyKey) {
+      setError('Your seat hold could not be restored. Please start the booking again.');
+      return;
+    }
+    const participantDetails: BookingParticipantInput[] = participantTypes.map((type, index) => ({
+      name: participantNames[index]?.trim() ?? '',
+      type,
+    }));
+    if (participantDetails.some((participant) => participant.name.length < 2)) {
+      setError('Enter each traveller’s name before continuing to payment.');
+      return;
+    }
     setBusy(true);
     setError('');
     setTranId('');
     try {
+      await api.submitBooking(booking.id, participantDetails, holdIdempotencyKey);
       const result = await api.initPayment(booking.id, 'Full');
       setTranId(result.tranId);
       window.location.assign(result.gatewayUrl);
@@ -258,19 +289,53 @@ export default function CheckoutPage() {
                     : infantCount === 1
                       ? 'Infant'
                       : 'Infants'}{' '}
-                  × {t('Free')}
+                  ×{' '}
+                  {booking.departure.prices.infant > 0
+                    ? `৳ ${formatNumber(booking.departure.prices.infant)}`
+                    : t('Free')}
                 </span>
-                <strong>৳ {formatNumber(0)}</strong>
+                <strong>৳ {formatNumber(infantSubtotal)}</strong>
               </div>
             )}
 
             <div className="checkout-fare-total">
               <span>{t('Total payable')}</span>
-              <strong>৳ {formatNumber(computedTotal)}</strong>
+              <strong>৳ {formatNumber(booking.total.amount)}</strong>
             </div>
             <p className="checkout-fare-note">
               {t('Final total is revalidated by the backend before payment.')}
             </p>
+          </div>
+
+          <div className="checkout-participants">
+            <h3>{t('Traveller names')}</h3>
+            <p>{t('Enter the name for each traveller as it appears on their ID.')}</p>
+            <div className="checkout-participant-grid">
+              {participantTypes.map((type, index) => {
+                const typeIndex =
+                  participantTypes.slice(0, index).filter((previous) => previous === type).length + 1;
+                return (
+                  <label key={`${type}-${index}`}>
+                    <span>
+                      {t(type)} {localizeDigits(String(typeIndex))} {t('name')}
+                    </span>
+                    <input
+                      type="text"
+                      autoComplete="name"
+                      maxLength={160}
+                      value={participantNames[index] ?? ''}
+                      onChange={(event) =>
+                        setParticipantNames((previous) =>
+                          previous.map((name, current) =>
+                            current === index ? event.target.value : name,
+                          ),
+                        )
+                      }
+                    />
+                  </label>
+                );
+              })}
+            </div>
           </div>
 
           {/* SSLCommerz-only payment button */}
@@ -298,7 +363,7 @@ export default function CheckoutPage() {
             </p>
           )}
           {paymentResult && (
-            <p className={paymentResult === 'success' ? 'status' : 'form-error'} role="status">
+            <p className={paymentResult === 'success' || paymentResult === 'review' ? 'status' : 'form-error'} role="status">
               {paymentResult === 'success'
                 ? t('Payment verified. Booking confirmation will follow the tour confirmation policy.')
                 : paymentResult === 'cancelled'
