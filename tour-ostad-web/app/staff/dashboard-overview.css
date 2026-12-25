@@ -1,0 +1,613 @@
+.staff-overview-page {
+  display: grid;
+  gap: 22px;
+}
+
+.overview-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.overview-hero .staff-top-copy {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.overview-kpis {
+  margin: 0 !important;
+}
+
+/* 2-Column Graphical Charts Grid */
+.overview-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.overview-chart-card {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: clamp(20px, 2.4vw, 26px);
+  box-shadow: 0 10px 28px rgba(15, 35, 38, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.overview-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.overview-card-head h2 {
+  margin: 0 0 4px;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.28rem;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.overview-card-head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.overview-head-link {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--teal-dark);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #eaf9f4;
+  border: 1px solid #ccece3;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.overview-head-link:hover {
+  background: #d7f5ec;
+  border-color: #8fd9cc;
+}
+
+/* Chart 1: Readiness Radial Donut */
+.donut-layout {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 22px;
+  align-items: center;
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+.donut-chart-wrap {
+  position: relative;
+  width: 144px;
+  height: 144px;
+  margin: 0 auto;
+}
+
+.donut-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px;
+}
+
+.donut-center strong {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 30px;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.donut-center span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.2;
+}
+
+.donut-metrics-list {
+  display: grid;
+  gap: 14px;
+}
+
+.metric-bar-row {
+  display: grid;
+  gap: 6px;
+}
+
+.metric-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.metric-bar-head span {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.metric-bar-head strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.metric-bar-track {
+  height: 9px;
+  border-radius: 999px;
+  background: #edf5f3;
+  overflow: hidden;
+}
+
+.metric-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.metric-bar-fill.is-teal {
+  background: linear-gradient(90deg, #08b89d, #069680);
+}
+
+.metric-bar-fill.is-mint {
+  background: linear-gradient(90deg, #10b981, #059669);
+}
+
+.metric-bar-fill.is-sky {
+  background: linear-gradient(90deg, #38bdf8, #0284c7);
+}
+
+/* Chart 2: Category Grouped Bars */
+.chart-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-item i,
+.occupancy-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.legend-item i.is-teal,
+.occupancy-legend i.is-teal {
+  background: #08b89d;
+}
+
+.legend-item i.is-amber {
+  background: #f59e0b;
+}
+
+.occupancy-legend i.is-sky {
+  background: #0ea5e9;
+}
+
+.occupancy-legend i.is-muted {
+  background: #d6e4e1;
+}
+
+.category-bars-chart {
+  display: grid;
+  gap: 14px;
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+.cat-bar-row {
+  display: grid;
+  gap: 6px;
+}
+
+.cat-bar-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.cat-bar-label strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.cat-bar-label span {
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.cat-bar-track {
+  height: 12px;
+  border-radius: 999px;
+  background: #eef5f3;
+  overflow: hidden;
+  display: flex;
+  gap: 2px;
+}
+
+.cat-bar-seg {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.cat-bar-seg.is-teal {
+  background: linear-gradient(90deg, #08b89d, #0a9a86);
+}
+
+.cat-bar-seg.is-amber {
+  background: linear-gradient(90deg, #fbbf24, #f59e0b);
+}
+
+/* Card 3: Seat Occupancy & Group Mix */
+.occupancy-bar-wrap {
+  display: grid;
+  gap: 12px;
+}
+
+.occupancy-segmented-bar {
+  height: 16px;
+  border-radius: 999px;
+  background: #eef5f3;
+  overflow: hidden;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+}
+
+.occ-seg {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.occ-seg.is-teal {
+  background: #08b89d;
+}
+
+.occ-seg.is-sky {
+  background: #38bdf8;
+}
+
+.occ-seg.is-muted {
+  background: #d8e6e3;
+}
+
+.occupancy-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.occupancy-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.occupancy-legend b {
+  color: var(--ink);
+}
+
+.group-mix-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: auto;
+}
+
+.mix-tile {
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: #f5fbf9;
+  border: 1px solid #dceee8;
+  display: grid;
+  gap: 3px;
+}
+
+.mix-tile.is-amber {
+  background: #fff9ef;
+  border-color: #f6e0ba;
+}
+
+.mix-tile span {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.mix-tile strong {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 24px;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.mix-tile.is-amber strong {
+  color: #a96309;
+}
+
+/* Card 4: Read-only Graphical Milestone Track */
+.route-track-list {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+.route-track-node {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: #fbfdfc;
+  border: 1px solid #e3efed;
+}
+
+.route-track-node.is-done {
+  background: #f2fbf7;
+  border-color: #cdebe0;
+}
+
+.route-track-node.is-in_progress {
+  background: #fffbf2;
+  border-color: #f6dfb9;
+}
+
+.route-node-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 800;
+  background: #edf4f3;
+  color: var(--muted);
+}
+
+.route-track-node.is-done .route-node-dot {
+  background: #08b89d;
+  color: #fff;
+}
+
+.route-track-node.is-in_progress .route-node-dot {
+  background: #f59e0b;
+  color: #fff;
+}
+
+.route-node-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.route-node-copy strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.route-node-copy small {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.route-node-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #eef4f3;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.route-node-pill.is-done {
+  background: #e2f8f1;
+  color: var(--teal-dark);
+}
+
+.route-node-pill.is-in_progress {
+  background: #fff1d6;
+  color: #a96309;
+}
+
+/* Dedicated Staff Workspaces Directory Grid */
+.overview-panels-section {
+  display: grid;
+  gap: 14px;
+}
+
+.overview-panels-head h2 {
+  margin: 0 0 4px;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.35rem;
+  color: var(--ink);
+}
+
+.overview-panels-head p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.overview-panels-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.overview-panel-card {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px 20px;
+  box-shadow: 0 8px 22px rgba(15, 35, 38, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.overview-panel-card:hover {
+  border-color: #79d3c3;
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px rgba(8, 135, 119, 0.1);
+}
+
+.overview-panel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.overview-panel-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.overview-panel-icon.tone-teal {
+  background: #e6f9f4;
+  color: var(--teal-dark);
+}
+
+.overview-panel-icon.tone-mint {
+  background: #e3f7ee;
+  color: #0b7a59;
+}
+
+.overview-panel-icon.tone-sky {
+  background: #e9f4ff;
+  color: var(--sky);
+}
+
+.overview-panel-icon.tone-amber {
+  background: #fff4df;
+  color: #b56e0c;
+}
+
+.overview-panel-icon.tone-coral {
+  background: #ffeef0;
+  color: #c51f33;
+}
+
+.overview-panel-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f2f8f6;
+  border: 1px solid #dbece7;
+  color: var(--teal-dark);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.overview-panel-card h3 {
+  margin: 0;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.08rem;
+  color: var(--ink);
+}
+
+.overview-panel-card p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+  flex: 1;
+}
+
+.overview-panel-link {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--teal-dark);
+}
+
+@media (max-width: 1120px) {
+  .overview-charts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .overview-panels-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .donut-layout {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+  }
+
+  .group-mix-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .route-track-node {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+
+  .route-node-pill {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .overview-panels-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

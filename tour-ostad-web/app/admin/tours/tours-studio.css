@@ -1,0 +1,574 @@
+/* Tours & Departures Studio Styles */
+
+.tour-studio-form {
+  background: #ffffff;
+  border: 1.5px solid #8fd9cc;
+  border-radius: 22px;
+  padding: clamp(20px, 2.5vw, 28px);
+  box-shadow: 0 14px 34px rgba(8, 135, 119, 0.08);
+  display: grid;
+  gap: 22px;
+}
+
+.admin-modal.is-wide.tour-studio-modal {
+  max-width: min(1120px, calc(100vw - 36px));
+  max-height: min(94dvh, 1080px);
+}
+
+.tour-studio-modal .tour-studio-modal-form {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #fff;
+  padding: clamp(16px, 2.2vw, 28px);
+}
+
+.tour-studio-modal .live-tour-modal-form {
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.tour-studio-section {
+  display: grid;
+  gap: 18px;
+  padding: 22px;
+  border: 1px solid #e1efeb;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #ffffff 0%, #fbfefd 100%);
+  box-shadow: 0 6px 18px rgba(11, 64, 56, 0.035);
+  margin-bottom: 16px;
+}
+
+.tour-studio-section:first-of-type {
+  margin-top: 0;
+}
+
+.tour-studio-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.tour-studio-section-head h4 {
+  margin: 0;
+  color: var(--admin-deep);
+  font-size: 16px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.tour-studio-section-head p,
+.tour-studio-section > p {
+  margin: 0;
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 11px;
+  border-left: 3px solid #39a98f;
+  border-radius: 0 9px 9px 0;
+  background: #edf8f4;
+  color: #355b54;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.tour-studio-modal .admin-form-grid {
+  gap: 18px 20px;
+  align-items: start;
+}
+
+.tour-studio-modal .admin-field {
+  gap: 7px;
+}
+
+.tour-studio-modal .admin-field > span {
+  color: #355b54;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+
+.tour-studio-modal .admin-field > input,
+.tour-studio-modal .admin-field > textarea,
+.tour-studio-modal .admin-field > select {
+  border-color: #d7e7e2;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.tour-studio-modal .admin-field > input:hover,
+.tour-studio-modal .admin-field > textarea:hover,
+.tour-studio-modal .admin-field > select:hover {
+  border-color: #a7d6ca;
+}
+
+.tour-studio-modal .admin-field > textarea {
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.tour-studio-modal .admin-field > small {
+  color: #6c817c;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.tour-studio-modal .admin-field > .admin-field-error {
+  display: block;
+  padding: 6px 9px;
+  border-left: 3px solid #d14343;
+  border-radius: 0 7px 7px 0;
+  background: #fff0f1;
+  color: #b42336;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.tour-studio-modal .form-error {
+  border: 1px solid #f0bcc3;
+  border-left: 4px solid #c51f33;
+  background: #fff0f1;
+  color: #a61b2b;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tour-studio-modal .admin-field > input[aria-invalid='true'],
+.tour-studio-modal .admin-field > textarea[aria-invalid='true'],
+.tour-studio-modal .admin-field > select[aria-invalid='true'] {
+  border-color: #c62828;
+  background: #fffafa;
+  box-shadow: 0 0 0 2px rgba(198, 40, 40, 0.1);
+}
+
+.tour-studio-modal .admin-field > input[type='file'] {
+  height: auto;
+  min-height: 46px;
+  padding: 5px;
+  font-size: 12px;
+}
+
+.tour-studio-modal .admin-field > input[type='file']::file-selector-button {
+  min-height: 34px;
+  margin-right: 10px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #e8f6f1;
+  color: var(--admin-deep);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tour-studio-modal .admin-form-grid > .is-full {
+  grid-column: 1 / -1;
+}
+
+.tour-studio-modal .itinerary-day-editor {
+  padding: 18px;
+  border-color: #d8eae5;
+  background: #f7fbfa;
+}
+
+.tour-studio-modal .itinerary-slots-box {
+  padding: 15px;
+  gap: 12px;
+}
+
+.tour-studio-modal .itinerary-slot-editor {
+  align-items: start;
+  gap: 10px;
+}
+
+.tour-studio-modal .admin-modal-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin: 4px calc(-1 * clamp(16px, 2.2vw, 28px)) calc(-1 * clamp(16px, 2.2vw, 28px));
+  padding: 16px clamp(16px, 2.2vw, 28px);
+  border-top-color: #dcebe7;
+  box-shadow: 0 -8px 20px rgba(11, 64, 56, 0.06);
+}
+
+.tour-studio-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tour-studio-step span {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: #e3f9f2;
+  color: var(--admin-deep);
+  font-size: 12px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.tour-studio-step h3 {
+  margin: 0;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.15rem;
+  color: var(--ink);
+}
+
+/* Gallery Uploader Grid */
+.tour-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.tour-photo-tile {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1.5px solid #dcece7;
+  background: #f5fbf9;
+  display: grid;
+  grid-template-rows: 112px auto;
+}
+
+.tour-photo-tile.is-cover {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(8, 184, 157, 0.14);
+}
+
+.tour-photo-tile img {
+  width: 100%;
+  height: 112px;
+  object-fit: cover;
+  display: block;
+}
+
+.tour-photo-cover-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(6, 72, 65, 0.88);
+  color: #e6fff9;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.tour-photo-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 8px;
+  background: #fff;
+}
+
+.tour-photo-actions button {
+  padding: 4px 7px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--admin-deep);
+  background: #eef9f6;
+}
+
+.tour-photo-actions button:hover {
+  background: #d7f4ec;
+}
+
+.tour-photo-actions button.is-remove {
+  color: #b42336;
+  background: #fff1f3;
+}
+
+.tour-upload-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #d5eae4;
+  border-radius: 12px;
+  background: #f8fcfb;
+}
+
+.tour-upload-preview.is-full {
+  grid-column: 1 / -1;
+}
+
+.tour-upload-preview img {
+  width: 64px;
+  height: 52px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.tour-upload-preview span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.tour-image-upload-control {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Itinerary Builder */
+.itinerary-builder-list {
+  display: grid;
+  gap: 14px;
+}
+
+.itinerary-day-editor {
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid #d5eae4;
+  background: #f8fcfb;
+  display: grid;
+  gap: 12px;
+}
+
+.itinerary-day-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.itinerary-day-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--admin-deep);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.itinerary-slots-box {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e4f0ed;
+}
+
+.itinerary-slot-editor {
+  display: grid;
+  grid-template-columns: 96px 115px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.itinerary-slot-editor > label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.itinerary-slot-editor .admin-field > input {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid #dcece7;
+  border-radius: 9px;
+  background: #fbfdfc;
+  font-size: 13px;
+  min-width: 0;
+  width: 100%;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.tour-row-thumb {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tour-row-thumb img {
+  width: 56px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid #dcece7;
+}
+
+.tour-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tour-status-filter {
+  flex: 0 1 190px;
+  margin: 0;
+}
+
+.tour-status-filter select {
+  min-height: 44px;
+}
+
+.tour-package-list-card {
+  overflow: hidden;
+}
+
+.tour-package-name {
+  display: grid;
+  gap: 4px;
+  min-width: 190px;
+}
+
+.tour-package-name strong {
+  color: #173c36;
+  font-size: 13px;
+}
+
+.tour-package-name small {
+  color: #728781;
+  overflow-wrap: anywhere;
+}
+
+.tour-package-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 220px;
+}
+
+.tour-package-actions .admin-row-btn.is-primary {
+  color: #fff;
+  background: #078b78;
+  border-color: #078b78;
+}
+
+.tour-package-actions .admin-row-btn.is-primary:hover {
+  background: #056d60;
+  border-color: #056d60;
+}
+
+.tour-package-actions .admin-row-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.tour-table-empty {
+  padding: 38px 20px !important;
+  color: #6b817b;
+  text-align: center;
+  font-weight: 600;
+}
+
+.tour-package-edit-form {
+  display: grid;
+  gap: 18px;
+}
+
+.tour-package-edit-form .admin-section-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 3px solid #08a88f;
+  border-radius: 0 10px 10px 0;
+  background: #eff9f6;
+  color: #456660;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.tour-package-edit-form .tour-faq-row > .admin-row-btn {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.tour-package-edit-form .tour-image-alt-edit {
+  flex: 1;
+  min-width: 130px;
+}
+
+.tour-package-edit-form .tour-image-alt-edit > input {
+  min-width: 0;
+  width: 100%;
+}
+
+@media (max-width: 720px) {
+  .tour-status-filter {
+    flex-basis: 100%;
+  }
+
+  .tour-package-actions {
+    min-width: 150px;
+  }
+
+  .tour-row-actions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 720px) {
+  .itinerary-slot-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .tour-studio-modal .tour-studio-modal-form {
+    padding: 16px;
+  }
+
+  .tour-studio-section {
+    gap: 15px;
+    padding: 16px;
+    border-radius: 14px;
+  }
+
+  .tour-studio-modal .itinerary-day-editor {
+    padding: 14px;
+  }
+
+  .tour-studio-modal .itinerary-slots-box {
+    padding: 12px;
+  }
+
+  .tour-studio-modal .admin-modal-footer {
+    margin-right: -16px;
+    margin-left: -16px;
+    margin-bottom: -16px;
+  }
+}

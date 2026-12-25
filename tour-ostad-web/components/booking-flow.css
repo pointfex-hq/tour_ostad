@@ -1,0 +1,233 @@
+.booking-card {
+  max-width: 720px;
+}
+
+.count-field {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fbfdfc;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.count-field:focus-within,
+.count-field.is-open {
+  z-index: 12;
+  border-color: #57c9b9;
+  box-shadow: 0 0 0 4px rgba(8, 184, 157, 0.09);
+  background: #fff;
+}
+
+.count-field.is-invalid {
+  border-color: var(--red);
+  box-shadow: 0 0 0 4px rgba(232, 69, 69, 0.1);
+}
+
+.count-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.count-field-head label {
+  display: block;
+  margin: 0;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-weight: 700;
+  cursor: text;
+}
+
+.count-price-hint {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--teal-dark);
+  white-space: nowrap;
+}
+
+.count-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.count-step {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.count-step:hover:not(:disabled) {
+  background: #eef9f7;
+  border-color: #8ad9cd;
+  color: var(--teal-dark);
+}
+
+.count-step:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.count-input {
+  flex: 1;
+  min-width: 38px;
+  width: 100%;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  padding: 0 4px;
+  outline: none;
+}
+
+.count-input:focus {
+  background: #f3fbf9;
+  border-color: #b7e6de;
+}
+
+.count-input:focus-visible {
+  outline: none;
+}
+
+.count-dropdown-toggle {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--teal-dark);
+  transition: background 0.15s ease;
+}
+
+.count-dropdown-toggle:hover {
+  background: #eef9f7;
+}
+
+.count-field .dropdown-menu {
+  left: 0;
+  right: 0;
+  min-width: 140px;
+  z-index: 20;
+}
+
+.count-field-error {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: #c51f33;
+}
+
+.booking-contact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.booking-contact-grid label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.booking-contact-grid label:last-child {
+  grid-column: 1 / -1;
+}
+
+.booking-contact-grid input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.booking-contact-grid input:focus-visible {
+  outline: 3px solid rgba(8, 184, 157, 0.2);
+  border-color: #57c9b9;
+}
+
+.booking-live-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 16px;
+  margin: 0 0 16px;
+  border-radius: 14px;
+  background: #eef9f7;
+  border: 1px solid #d5eee8;
+}
+
+.booking-live-summary span {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.booking-live-summary strong {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 20px;
+  color: var(--teal-dark);
+}
+
+.booking-capacity-note {
+  margin: 0 0 16px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: #fff5ea;
+  border: 1px solid #f7dec2;
+  color: #8c520d;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.booking-capacity-note a {
+  color: var(--teal-dark);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+  .count-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .booking-contact-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .booking-contact-grid label:last-child {
+    grid-column: auto;
+  }
+}

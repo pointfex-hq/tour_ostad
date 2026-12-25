@@ -1,0 +1,28 @@
+# CODEOWNERS — Tour Ostad (extends OT-01 workflow)
+# Reviewers are auto-requested on PRs touching these paths.
+# NOTE: patterns are gitignore-style (*, **, ? only). Later lines win.
+# Sakib (PM): fill in @usernames for Mostofa / Abonty / yourself where TBD.
+
+# --- Backend API + server libraries — Rahid (@fhrahid) ---
+# Correct the username if it differs from the commit author name.
+/tour-ostad-web/lib/server/ @fhrahid
+/tour-ostad-web/.env.example @fhrahid
+
+# --- Customer frontend — Sifat (@scoobydoosifat, from repo history) ---
+/tour-ostad-web/app/ @scoobydoosifat
+/tour-ostad-web/app/api/ @fhrahid
+/tour-ostad-web/components/ @scoobydoosifat
+/tour-ostad-web/lib/api-client.ts @scoobydoosifat
+/tour-ostad-web/lib/mock-data.ts @scoobydoosifat
+/tour-ostad-web/middleware.ts @scoobydoosifat
+
+# --- Admin/staff screens — Abonty (uncomment + add username once known) ---
+# Screens stay with Abonty; any API routes under admin/staff remain Rahid's
+# via the app/api/ rule above (API lives under app/api/, not app/admin/).
+# /tour-ostad-web/app/admin/ @abonty-username
+# /tour-ostad-web/app/staff/ @abonty-username
+
+# --- Shared roots — joint review ---
+/CONTRIBUTING.md @fhrahid
+/tour-ostad-web/package.json @fhrahid @scoobydoosifat
+/tour-ostad-web/tests/ @fhrahid @scoobydoosifat
